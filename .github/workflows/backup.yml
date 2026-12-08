@@ -1,0 +1,33 @@
+# Sauvegarde hebdomadaire de la base, conservée 90 jours dans l'onglet « Actions » du dépôt privé
+name: Sauvegarde base
+
+on:
+  schedule:
+    - cron: "0 2 * * 0" # dimanche, 3 h ou 4 h heure de Paris
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Export pg_dump
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          mkdir -p backups
+          docker run --rm -e SUPABASE_DB_URL \
+            -v "$PWD/backups:/backups" -v "$PWD/scripts/backup.sh:/backup.sh:ro" \
+            postgres:17 sh /backup.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sauvegarde-${{ github.run_number }}
+          path: backups/*.tar.gz
+          retention-days: 90
+          if-no-files-found: error

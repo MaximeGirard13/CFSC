@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/basics'
 import { useAction } from '@/components/ui/Toast'
 import { env } from '@/lib/env'
@@ -31,6 +32,9 @@ export function LoginScreen() {
       </Button>
       <p className="text-center text-xs text-slate-500">ou avec ton email</p>
       <EmailAuthForm />
+      <Link to="/confidentialite" className="text-center text-xs text-slate-500 underline">
+        Règles de confidentialité
+      </Link>
     </AuthLayout>
   )
 }

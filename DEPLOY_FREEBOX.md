@@ -1,4 +1,8 @@
-# Mettre « Five du Mercredi » en ligne
+# Mettre « Five du Mercredi » en ligne sur une Freebox
+
+> **Hébergement principal : voir `DEPLOY.md` (Cloudflare Pages, gratuit).**
+> Ce guide-ci ne sert que pour héberger soi-même sur une VM de Freebox Delta ou Ultra
+> (la Freebox Pop n'a pas de VM).
 
 Guide pas à pas, pensé pour un débutant. Coût : 0 € (en plus de l'abonnement Free).
 Compte 1 à 2 heures la première fois.
