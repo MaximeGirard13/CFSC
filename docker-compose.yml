@@ -1,0 +1,58 @@
+# Les profils « https » et « backup » sont activés par COMPOSE_PROFILES dans .env
+services:
+  web:
+    build:
+      context: .
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
+    image: five-du-mercredi:latest
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    mem_limit: 64m
+
+  # Évite la mise en pause du projet Supabase gratuit (7 jours sans activité)
+  keepalive:
+    image: curlimages/curl:latest
+    restart: unless-stopped
+    environment:
+      URL: ${VITE_SUPABASE_URL}
+      KEY: ${VITE_SUPABASE_ANON_KEY}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - 'while true; do curl -fsS -X POST "$$URL/rest/v1/rpc/ping" -H "apikey: $$KEY" -H "Content-Type: application/json" -d "{}" || echo " ping en échec"; echo; sleep 86400; done'
+    mem_limit: 16m
+
+  # HTTPS automatique (Let's Encrypt)
+  https:
+    profiles: ["https"]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to web:80
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+    depends_on:
+      - web
+
+  # Sauvegarde hebdomadaire de la base
+  backup:
+    profiles: ["backup"]
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      SUPABASE_DB_URL: ${SUPABASE_DB_URL:-}
+      TZ: Europe/Paris
+    volumes:
+      - ./backups:/backups
+      - ./scripts/backup.sh:/usr/local/bin/backup.sh:ro
+    # Chaque dimanche à 03h00, plus une sauvegarde au démarrage
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - 'sh /usr/local/bin/backup.sh; echo "0 3 * * 0 sh /usr/local/bin/backup.sh > /proc/1/fd/1 2>&1" | crontab - && exec crond -f'
+
+volumes:
+  caddy_data:

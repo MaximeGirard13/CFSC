@@ -1,0 +1,38 @@
+import { formatLongDate, formatTime } from './weeks'
+
+type Context = { kickoff: string; timezone: string; venue: string; address: string }
+
+const header = ({ kickoff, timezone, venue, address }: Context) => [
+  `📅 ${formatLongDate(kickoff, timezone)} à ${formatTime(kickoff, timezone)}`,
+  `📍 ${venue} — ${address}`,
+]
+
+const numbered = (names: string[]) => names.map((name, i) => `${i + 1}. ${name}`)
+
+export function selectionMessage(context: Context, starters: string[], substitutes: string[]) {
+  return [
+    '⚽ *Les 10 du match*',
+    ...header(context),
+    '',
+    ...numbered(starters),
+    ...(substitutes.length ? ['', '*Remplaçants*', ...numbered(substitutes)] : []),
+  ].join('\n')
+}
+
+export function compositionMessage(context: Context, title: string, turquoise: string[], noire: string[]) {
+  return [
+    `⚽ *${title}*`,
+    ...header(context),
+    '',
+    '🩵 *Turquoises*',
+    ...numbered(turquoise),
+    '',
+    '🖤 *Noires*',
+    ...numbered(noire),
+  ].join('\n')
+}
+
+export const inviteMessage = (groupName: string, link: string) =>
+  `⚽ Rejoins « ${groupName} » sur l'appli Five du Mercredi :\n${link}`
+
+export const whatsappUrl = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`

@@ -1,0 +1,36 @@
+import { Button } from '@/components/ui/basics'
+import { useAction } from '@/components/ui/Toast'
+import { env } from '@/lib/env'
+import { supabase, unwrap } from '@/lib/supabase'
+import { AuthLayout } from './AuthLayout'
+import { EmailAuthForm } from './EmailAuthForm'
+
+export function LoginScreen() {
+  const { busy, run } = useAction()
+
+  const google = () =>
+    run(() =>
+      unwrap(
+        supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo: window.location.origin, queryParams: { prompt: 'select_account' } },
+        }),
+      ),
+    )
+
+  return (
+    <AuthLayout title="Application privée — connecte-toi">
+      {!env.isConfigured && (
+        <p className="rounded-xl bg-amber-500/15 p-3 text-sm text-amber-200">
+          Supabase n’est pas encore configuré : renseigne <code>.env.local</code> (voir DEPLOY_FREEBOX.md).
+        </p>
+      )}
+      <Button variant="secondary" disabled={busy} onClick={google}>
+        <span aria-hidden className="grid size-5 place-items-center rounded-full bg-white text-xs font-black text-slate-900">G</span>
+        Continuer avec Google
+      </Button>
+      <p className="text-center text-xs text-slate-500">ou avec ton email</p>
+      <EmailAuthForm />
+    </AuthLayout>
+  )
+}

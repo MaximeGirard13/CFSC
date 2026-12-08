@@ -1,0 +1,63 @@
+// Exécute les migrations dans un Postgres embarqué (PGlite) et vérifie les règles de sécurité.
+import { readFileSync, readdirSync } from 'node:fs'
+import { PGlite } from '@electric-sql/pglite'
+import { scenarios } from './sql-scenarios.mjs'
+
+const db = new PGlite()
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
+
+// Simule ce que Supabase fournit d'office
+await db.exec(`
+  create role anon; create role authenticated;
+  create schema auth;
+  create table auth.users (id uuid primary key default gen_random_uuid(), email text,
+    email_confirmed_at timestamptz, raw_user_meta_data jsonb, created_at timestamptz default now());
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema auth, public to anon, authenticated;
+  grant execute on function auth.uid() to anon, authenticated;
+  alter default privileges in schema public grant all on tables to anon, authenticated;
+  alter default privileges in schema public grant execute on functions to anon, authenticated;
+  create publication supabase_realtime;
+`)
+
+const dir = '../supabase/migrations/'
+for (const file of readdirSync(new URL(dir, import.meta.url)).sort()) {
+  await db.exec(read(dir + file)).catch((e) => {
+    throw new Error(`${file}: ${e.message}`)
+  })
+}
+await db.exec(read('../supabase/seed.sql'))
+await db.exec(read('../supabase/seed.sql')) // idempotence
+
+let failures = 0
+const t = {
+  db,
+  async as(userId, sql, params) {
+    await db.exec(`set request.jwt.claim.sub = '${userId}'; set role authenticated;`)
+    try {
+      return (await db.query(sql, params)).rows
+    } finally {
+      await db.exec(`reset role; reset request.jwt.claim.sub;`)
+    }
+  },
+  async admin(sql, params) {
+    return (await db.query(sql, params)).rows
+  },
+  check(label, ok) {
+    console.log(`${ok ? 'OK  ' : 'FAIL'} ${label}`)
+    if (!ok) failures++
+  },
+  async rejects(label, userId, sql, params) {
+    try {
+      await this.as(userId, sql, params)
+      this.check(`${label} (aurait dû être refusé)`, false)
+    } catch {
+      this.check(label, true)
+    }
+  },
+}
+
+await scenarios(t)
+console.log(failures ? `\n${failures} échec(s)` : '\nTous les scénarios SQL passent')
+process.exit(failures ? 1 : 0)

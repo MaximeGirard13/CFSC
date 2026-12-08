@@ -1,0 +1,54 @@
+import { EmptyState, Spinner } from '@/components/ui/basics'
+import { useAction } from '@/components/ui/Toast'
+import { useApp } from '@/context/AppContext'
+import { canEditAvailability, countStatuses, effectiveStatus } from '@/domain/availability'
+import { isLocked, localParts } from '@/domain/weeks'
+import { useAvailabilities } from '@/hooks/useAvailabilities'
+import type { AvailabilityStatus } from '@/types/database.types'
+import { AvailabilityRow } from './AvailabilityRow'
+import { OpeningBanner } from './OpeningBanner'
+import { StatusCounters } from './StatusCounters'
+
+export function AvailabilityTab() {
+  const { me, roster, week, timezone } = useApp()
+  const match = week.match
+  const availabilities = useAvailabilities(match?.id)
+  const { busy, run } = useAction()
+
+  if (!match) return <EmptyState>Aucun match cette semaine.</EmptyState>
+  if (availabilities.loading) return <Spinner />
+
+  const day = localParts(match.scheduled_at, timezone).day
+  const past = isLocked(match, week.now)
+  const earlyIds = week.earlyIds(match.id)
+  const rows = roster.players.map((player) => ({
+    player,
+    status: effectiveStatus(player, availabilities.byPlayer.get(player.id), day),
+  }))
+  // Ma ligne en premier
+  rows.sort((a, b) => Number(b.player.id === me.id) - Number(a.player.id === me.id))
+
+  const change = (playerId: string, status: AvailabilityStatus | null) =>
+    void run(() => availabilities.setStatus(playerId, status))
+
+  return (
+    <>
+      <OpeningBanner match={match} />
+      <StatusCounters counts={countStatuses(rows.map((r) => r.status))} past={past} />
+      <ul className="space-y-2">
+        {rows.map(({ player, status }) => (
+          <AvailabilityRow
+            key={player.id}
+            player={player}
+            status={status}
+            past={past}
+            isMe={player.id === me.id}
+            editable={canEditAvailability(match, player.id, me, earlyIds, week.now)}
+            busy={busy}
+            onChange={(value) => change(player.id, value)}
+          />
+        ))}
+      </ul>
+    </>
+  )
+}

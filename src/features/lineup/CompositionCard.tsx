@@ -1,0 +1,73 @@
+import { Star, ThumbsUp, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { Badge, Button, Card, buttonClass } from '@/components/ui/basics'
+import { useAction } from '@/components/ui/Toast'
+import { useApp } from '@/context/AppContext'
+import { playersChanged } from '@/domain/lineup'
+import type { SlotKey } from '@/domain/selection'
+import { compositionMessage, whatsappUrl } from '@/domain/whatsapp'
+import type { Composition, useCompositions } from '@/hooks/useCompositions'
+import type { MatchRow } from '@/types/database.types'
+import { ArchiveForm } from './ArchiveForm'
+
+export function CompositionCard({ match, composition: c, starters, api, locked, played }: {
+  match: MatchRow; composition: Composition; starters: SlotKey[]
+  api: ReturnType<typeof useCompositions>; locked: boolean; played: boolean
+}) {
+  const { me, group, roster, timezone } = useApp()
+  const { busy, run } = useAction()
+  const [archiving, setArchiving] = useState(false)
+  const turquoise = c.team_turquoise.map(roster.nameOf)
+  const noire = c.team_noire.map(roster.nameOf)
+  const voted = c.voterIds.includes(me.id)
+  const changed = playersChanged({ turquoise: c.team_turquoise, noire: c.team_noire }, starters)
+  const message = compositionMessage(
+    { kickoff: match.scheduled_at, timezone, venue: group.venue_name, address: group.venue_address },
+    c.title, turquoise, noire,
+  )
+
+  return (
+    <Card title={c.title} className={c.is_final ? 'border-amber-500' : ''}
+      action={<Badge tone="emerald">{c.voterIds.length} vote{c.voterIds.length > 1 ? 's' : ''}</Badge>}>
+      <div className="mb-2 flex flex-wrap gap-1">
+        {c.is_final && <Badge tone="amber"><Star className="size-3" /> Compo définitive</Badge>}
+        {changed && <Badge tone="rose">Joueurs modifiés</Badge>}
+      </div>
+      <div className="grid grid-cols-2 gap-2 text-sm">
+        <ul className="rounded-xl bg-cyan-500/10 p-2">{turquoise.map((n, i) => <li key={i}>{n}</li>)}</ul>
+        <ul className="rounded-xl bg-black/40 p-2">{noire.map((n, i) => <li key={i}>{n}</li>)}</ul>
+      </div>
+      {c.voterIds.length > 0 && (
+        <p className="mt-2 text-xs text-slate-400">Votants : {c.voterIds.map(roster.nameOf).join(', ')}</p>
+      )}
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {!locked && (
+          <Button small variant={voted ? 'primary' : 'secondary'} disabled={busy} aria-pressed={voted}
+            onClick={() => void run(() => api.toggleVote(c))}>
+            <ThumbsUp className="size-4" /> {voted ? 'Voté' : 'Voter'}
+          </Button>
+        )}
+        <a href={whatsappUrl(message)} target="_blank" rel="noreferrer" className={buttonClass('whatsapp', true)}>
+          WhatsApp
+        </a>
+        {me.is_admin && !locked && !c.is_final && !changed && (
+          <Button small variant="secondary" disabled={busy}
+            onClick={() => void run(() => api.setFinal(c.id), 'Compo définitive enregistrée')}>
+            <Star className="size-4" /> Compo définitive
+          </Button>
+        )}
+        {me.is_admin && played && (
+          <Button small variant="secondary" onClick={() => setArchiving(true)}>Archiver dans l’Historique</Button>
+        )}
+        {!locked && (me.is_admin || c.author_player_id === me.id) && (
+          <Button small variant="ghost" disabled={busy} aria-label="Supprimer la compo"
+            onClick={() => window.confirm('Supprimer cette compo ?') && void run(() => api.remove(c.id))}>
+            <Trash2 className="size-4" />
+          </Button>
+        )}
+      </div>
+      {archiving && <ArchiveForm onClose={() => setArchiving(false)} onArchive={(t, n) => api.archive(c.id, t, n)} />}
+    </Card>
+  )
+}

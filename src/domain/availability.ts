@@ -1,0 +1,76 @@
+// Fenêtre de saisie (miroir de can_edit_availability en SQL) et statut effectif
+import type { AvailabilityStatus, DirectoryRow, MatchRow } from '@/types/database.types'
+import { isLocked, type DayKey } from './weeks'
+
+type Windowed = Pick<
+  MatchRow,
+  'scheduled_at' | 'duration_min' | 'availability_mode' | 'availability_opens_at' | 'cancelled_at'
+>
+
+export function isWindowOpen(match: Windowed, playerId: string, earlyIds: string[], now: Date) {
+  if (match.cancelled_at || isLocked(match, now)) return false
+  if (match.availability_mode === 'all') return true
+  if (match.availability_mode === 'players') return earlyIds.includes(playerId)
+  const opensAt = new Date(match.availability_opens_at ?? match.scheduled_at).getTime()
+  return now.getTime() >= opensAt
+}
+
+export function canEditAvailability(
+  match: Windowed,
+  targetId: string,
+  me: { id: string; is_admin: boolean },
+  earlyIds: string[],
+  now: Date,
+) {
+  if (match.cancelled_at || isLocked(match, now)) return false
+  if (me.is_admin) return true
+  return targetId === me.id && isWindowOpen(match, me.id, earlyIds, now)
+}
+
+export type EffectiveStatus = AvailabilityStatus | 'injured' | 'long_absent' | 'none'
+
+type Absences = Pick<
+  DirectoryRow,
+  | 'is_injured' | 'injured_since' | 'injured_until'
+  | 'is_long_absent' | 'long_absent_since' | 'long_absent_until'
+>
+
+const covers = (active: boolean, since: string | null, until: string | null, day: DayKey) =>
+  active && (!since || day >= since) && (!until || day <= until)
+
+export function absenceOn(player: Absences, day: DayKey): 'injured' | 'long_absent' | null {
+  if (covers(player.is_injured, player.injured_since, player.injured_until, day)) return 'injured'
+  if (covers(player.is_long_absent, player.long_absent_since, player.long_absent_until, day)) {
+    return 'long_absent'
+  }
+  return null
+}
+
+/** Une absence ou une blessure prime sur la disponibilité saisie */
+export function effectiveStatus(
+  player: Absences,
+  saved: AvailabilityStatus | undefined,
+  matchDay: DayKey,
+): EffectiveStatus {
+  return absenceOn(player, matchDay) ?? saved ?? 'none'
+}
+
+export function countStatuses(statuses: EffectiveStatus[]) {
+  const counts = { available: 0, unavailable: 0, absent: 0, none: 0 }
+  for (const status of statuses) {
+    if (status === 'injured' || status === 'long_absent') counts.absent++
+    else counts[status]++
+  }
+  return counts
+}
+
+export function statusLabel(status: EffectiveStatus, past: boolean) {
+  const labels: Record<EffectiveStatus, string> = {
+    available: 'Disponible',
+    unavailable: 'Indisponible',
+    injured: 'Blessé',
+    long_absent: 'Absent longue durée',
+    none: past ? 'Non répondu' : 'Sans statut',
+  }
+  return labels[status]
+}

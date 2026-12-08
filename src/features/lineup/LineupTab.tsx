@@ -1,0 +1,40 @@
+import { EmptyState, Spinner } from '@/components/ui/basics'
+import { useApp } from '@/context/AppContext'
+import { MAX_STARTERS } from '@/domain/selection'
+import { isLocked, isPlayed } from '@/domain/weeks'
+import { useCompositions } from '@/hooks/useCompositions'
+import { useSelection } from '@/hooks/useSelection'
+import type { MatchRow } from '@/types/database.types'
+import { CompositionList } from './CompositionList'
+import { LineupEditor } from './LineupEditor'
+
+export default function LineupTab() {
+  const { week } = useApp()
+  if (!week.match) return <EmptyState>Aucun match cette semaine.</EmptyState>
+  return <MatchLineups key={week.match.id} match={week.match} />
+}
+
+function MatchLineups({ match }: { match: MatchRow }) {
+  const { me, week } = useApp()
+  const selection = useSelection(match.id)
+  const compositions = useCompositions(match.id, me.id)
+  const locked = isLocked(match, week.now)
+
+  if (selection.loading || compositions.loading) return <Spinner />
+  const starters = selection.published.starters
+
+  return (
+    <>
+      {!locked && starters.length === MAX_STARTERS && (
+        <LineupEditor key={starters.join()} starters={starters} onPropose={compositions.propose} />
+      )}
+      {!locked && starters.length < MAX_STARTERS && (
+        <EmptyState>
+          Il faut les 10 enregistrés pour composer les équipes ({starters.length}/10 pour l’instant).
+        </EmptyState>
+      )}
+      <CompositionList match={match} starters={starters} api={compositions}
+        locked={locked} played={isPlayed(match, week.now)} />
+    </>
+  )
+}

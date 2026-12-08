@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest'
+import { canEditAvailability, effectiveStatus } from './availability'
+import { ageOn, nextBirthday } from './birthdays'
+import { deletionBlocker } from './gdpr'
+import { initialTeams, invertColors, isValidLineup, playersChanged, swap } from './lineup'
+import { addPlayer, emptyDraft, guestKey, removePlayer, withoutAbsent } from './selection'
+import { mvpWinners } from './stats'
+import { departureAdvice } from './traffic'
+import { localParts, matchPhase, toInstant, upcomingWeekKey, weekBounds, weekKeyOf } from './weeks'
+
+const TZ = 'Europe/Paris'
+const ten = Array.from({ length: 10 }, (_, i) => `p${i}`)
+
+describe('semaines', () => {
+  it('rattache chaque jour au mercredi de sa semaine', () => {
+    expect(weekKeyOf('2026-12-07')).toBe('2026-12-09')
+    expect(weekKeyOf('2026-12-13')).toBe('2026-12-09')
+    expect(weekBounds('2026-12-09')).toEqual({ monday: '2026-12-07', sunday: '2026-12-13' })
+  })
+  it('passe à la semaine suivante après le jour de match', () => {
+    expect(upcomingWeekKey(new Date('2026-12-09T10:00:00Z'), TZ, 3)).toBe('2026-12-09')
+    expect(upcomingWeekKey(new Date('2026-12-10T10:00:00Z'), TZ, 3)).toBe('2026-12-16')
+  })
+  it('gère heure d’été et d’hiver', () => {
+    expect(toInstant('2026-12-09', '19:30', TZ)).toBe('2026-12-09T18:30:00.000Z')
+    expect(toInstant('2026-07-08', '19:30', TZ)).toBe('2026-07-08T17:30:00.000Z')
+    expect(localParts('2026-07-08T17:30:00Z', TZ)).toEqual({ day: '2026-07-08', time: '19:30' })
+  })
+  it('distingue à venir, en cours, terminé', () => {
+    const match = { scheduled_at: '2026-12-09T18:30:00Z', duration_min: 60 }
+    expect(matchPhase(match, new Date('2026-12-09T18:00:00Z'))).toBe('upcoming')
+    expect(matchPhase(match, new Date('2026-12-09T19:00:00Z'))).toBe('live')
+    expect(matchPhase(match, new Date('2026-12-09T19:30:00Z'))).toBe('finished')
+  })
+})
+
+describe('disponibilités', () => {
+  const match = {
+    scheduled_at: '2026-12-09T18:30:00Z', duration_min: 60, cancelled_at: null,
+    availability_mode: 'default' as const, availability_opens_at: '2026-12-07T07:00:00Z',
+  }
+  const me = { id: 'a', is_admin: false }
+  it('respecte la date d’ouverture et le mode sélection', () => {
+    expect(canEditAvailability(match, 'a', me, [], new Date('2026-12-06T12:00:00Z'))).toBe(false)
+    expect(canEditAvailability(match, 'a', me, [], new Date('2026-12-07T12:00:00Z'))).toBe(true)
+    expect(canEditAvailability(match, 'b', me, [], new Date('2026-12-07T12:00:00Z'))).toBe(false)
+    const preview = { ...match, availability_mode: 'players' as const }
+    expect(canEditAvailability(preview, 'a', me, ['a'], new Date('2026-12-01T00:00:00Z'))).toBe(true)
+    expect(canEditAvailability(preview, 'a', me, [], new Date('2026-12-08T00:00:00Z'))).toBe(false)
+  })
+  it('verrouille même l’admin après le coup d’envoi', () => {
+    expect(canEditAvailability(match, 'a', { ...me, is_admin: true }, [], new Date('2026-12-09T19:00:00Z'))).toBe(false)
+  })
+  it('fait primer la blessure sur la saisie, sur la période seulement', () => {
+    const player = {
+      is_injured: true, injured_since: '2026-12-01', injured_until: '2026-12-10',
+      is_long_absent: false, long_absent_since: null, long_absent_until: null,
+    }
+    expect(effectiveStatus(player, 'available', '2026-12-09')).toBe('injured')
+    expect(effectiveStatus(player, 'available', '2026-12-16')).toBe('available')
+  })
+})
+
+describe('les 10', () => {
+  it('remplit titulaires puis remplaçants, jamais d’invité remplaçant', () => {
+    const full = [...ten, 's1'].reduce(addPlayer, emptyDraft)
+    expect(full.starters).toHaveLength(10)
+    expect(full.substitutes).toEqual(['s1'])
+    expect(addPlayer(full, guestKey('Zizou'))).toBe(full)
+  })
+  it('promeut le premier remplaçant à la même place', () => {
+    const draft = [...ten, 's1', 's2'].reduce(addPlayer, emptyDraft)
+    const next = removePlayer(draft, 'p3')
+    expect(next.starters[3]).toBe('s1')
+    expect(next.substitutes).toEqual(['s2'])
+    expect(withoutAbsent(draft, new Set(['p0', 's1'])).starters[0]).toBe('s2')
+  })
+})
+
+describe('compos', () => {
+  it('sépare les gardiens, échange et inverse', () => {
+    const teams = initialTeams(ten, (k) => (k === 'p4' || k === 'p9' ? 'Gardien' : 'Milieu'))
+    expect(teams.turquoise).toContain('p4')
+    expect(teams.noire).toContain('p9')
+    expect(isValidLineup(teams, ten)).toBe(true)
+    expect(swap(teams, 'p4', 'p9').turquoise).toContain('p9')
+    expect(invertColors(teams).noire).toEqual(teams.turquoise)
+    expect(playersChanged(teams, [...ten.slice(1), 'x'])).toBe(true)
+  })
+})
+
+describe('divers', () => {
+  it('calcule âge et prochain anniversaire', () => {
+    expect(ageOn('1994-12-18', '2026-12-08')).toBe(31)
+    expect(nextBirthday('1994-12-18', '2026-12-08')).toEqual({ date: '2026-12-18', daysUntil: 10, age: 32 })
+    expect(nextBirthday('1996-03-14', '2026-12-08').date).toBe('2027-03-14')
+  })
+  it('conseille un départ qui arrive 15 min avant', () => {
+    const advice = departureAdvice('2026-12-09T18:30:00Z', 20 * 60, TZ)
+    expect(advice.coefficient).toBe(1.45)
+    expect(advice.durationMin).toBe(29)
+    expect(advice.departure).toBe('2026-12-09T17:46:00.000Z')
+  })
+  it('protège admin principal et dernier admin', () => {
+    const boss = { id: '1', is_admin: true, is_protected_default: false }
+    expect(deletionBlocker(boss, [boss])).toMatch('dernier')
+    expect(deletionBlocker({ ...boss, is_protected_default: true }, [])).toMatch('principal')
+    expect(deletionBlocker(boss, [boss, { ...boss, id: '2' }])).toBeNull()
+  })
+  it('désigne les ex æquo à l’homme du match', () => {
+    const votes = ['a', 'b', 'a', 'b', 'c'].map((voted_player_id) => ({ voted_player_id }))
+    expect(mvpWinners(votes)).toEqual({ ids: ['a', 'b'], votes: 2 })
+  })
+})

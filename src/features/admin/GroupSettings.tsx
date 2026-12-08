@@ -1,0 +1,89 @@
+import { useState, type FormEvent } from 'react'
+import { Button, Card } from '@/components/ui/basics'
+import { Field, Input, Select, Toggle } from '@/components/ui/forms'
+import { useAction } from '@/components/ui/Toast'
+import { useApp } from '@/context/AppContext'
+import { AddressAutocomplete } from '@/features/route-weather/AddressAutocomplete'
+import { supabase, unwrap } from '@/lib/supabase'
+
+const WEEKDAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
+
+export function GroupSettings() {
+  const { group, refreshSession } = useApp()
+  const [form, setForm] = useState({
+    name: group.name,
+    venue_name: group.venue_name,
+    venue_address: group.venue_address,
+    venue_lat: group.venue_lat,
+    venue_lon: group.venue_lon,
+    match_weekday: group.match_weekday,
+    default_kickoff: group.default_kickoff.slice(0, 5),
+    match_duration_min: group.match_duration_min,
+    max_matches_per_week: group.max_matches_per_week,
+    default_open_weekday: group.default_open_weekday,
+    default_open_time: group.default_open_time.slice(0, 5),
+    mvp_vote_enabled: group.mvp_vote_enabled,
+  })
+  const { busy, run } = useAction()
+  const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
+
+  const save = (event: FormEvent) => {
+    event.preventDefault()
+    void run(async () => {
+      await unwrap(supabase.from('groups').update(form).eq('id', group.id))
+      await refreshSession()
+    }, 'Réglages enregistrés')
+  }
+
+  const weekdaySelect = (key: 'match_weekday' | 'default_open_weekday') => (
+    <Select value={form[key]} onChange={(e) => set({ [key]: Number(e.target.value) })}>
+      {WEEKDAYS.map((label, i) => <option key={label} value={i + 1}>{label}</option>)}
+    </Select>
+  )
+  const numberInput = (key: 'match_duration_min' | 'max_matches_per_week', min: number, max: number) => (
+    <Input type="number" inputMode="numeric" required min={min} max={max} value={form[key]}
+      onChange={(e) => set({ [key]: Number(e.target.value) })} />
+  )
+
+  return (
+    <form onSubmit={save} className="space-y-4">
+      <Card title="Groupe et terrain">
+        <div className="space-y-3">
+          <Field label="Nom du groupe">
+            <Input required value={form.name} onChange={(e) => set({ name: e.target.value })} />
+          </Field>
+          <Field label="Nom du complexe">
+            <Input value={form.venue_name} onChange={(e) => set({ venue_name: e.target.value })} />
+          </Field>
+          <Field label="Adresse du terrain" hint={`GPS : ${form.venue_lat}, ${form.venue_lon}`}>
+            <AddressAutocomplete value={form.venue_address} suggest
+              onChange={(venue_address) => set({ venue_address })}
+              onSelect={(a) => set({ venue_address: a.label, venue_lat: a.lat, venue_lon: a.lon })} />
+          </Field>
+        </div>
+      </Card>
+      <Card title="Matchs (valeurs par défaut)">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Jour">{weekdaySelect('match_weekday')}</Field>
+          <Field label="Coup d’envoi">
+            <Input type="time" required value={form.default_kickoff}
+              onChange={(e) => set({ default_kickoff: e.target.value })} />
+          </Field>
+          <Field label="Durée (min)">{numberInput('match_duration_min', 30, 240)}</Field>
+          <Field label="Matchs max / semaine">{numberInput('max_matches_per_week', 1, 7)}</Field>
+          <Field label="Ouverture des dispos">{weekdaySelect('default_open_weekday')}</Field>
+          <Field label="À partir de">
+            <Input type="time" required value={form.default_open_time}
+              onChange={(e) => set({ default_open_time: e.target.value })} />
+          </Field>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">Ces valeurs s’appliquent aux matchs créés à partir de maintenant.</p>
+      </Card>
+      <Card title="Options">
+        <Toggle label="Vote « Homme du match »" description="Ouvert aux 10 joueurs pendant 48 h après le match."
+          checked={form.mvp_vote_enabled} onChange={(mvp_vote_enabled) => set({ mvp_vote_enabled })} />
+      </Card>
+      <Button type="submit" disabled={busy} className="w-full">Enregistrer les réglages</Button>
+    </form>
+  )
+}

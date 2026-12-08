@@ -1,0 +1,76 @@
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
+
+const variants = {
+  primary: 'bg-emerald-500 text-slate-950 hover:bg-emerald-400',
+  secondary: 'bg-slate-800 text-slate-100 hover:bg-slate-700',
+  ghost: 'text-slate-300 hover:bg-slate-800',
+  danger: 'bg-rose-600 text-white hover:bg-rose-500',
+  whatsapp: 'bg-green-600 text-white hover:bg-green-500',
+}
+export type Variant = keyof typeof variants
+
+export const buttonClass = (variant: Variant = 'primary', small = false) =>
+  `inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+    small ? 'min-h-9 px-3 text-xs' : 'min-h-11 px-4 text-sm'
+  } ${variants[variant]}`
+
+export function Button({
+  variant, small, className = '', ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; small?: boolean }) {
+  return <button type="button" {...props} className={`${buttonClass(variant, small)} ${className}`} />
+}
+
+export function Card({ title, action, children, className = '' }: {
+  title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string
+}) {
+  return (
+    <section className={`rounded-2xl border border-slate-800 bg-slate-900 p-4 ${className}`}>
+      {(title || action) && (
+        <header className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-bold">{title}</h2>
+          {action}
+        </header>
+      )}
+      {children}
+    </section>
+  )
+}
+
+const tones = {
+  emerald: 'bg-emerald-500/15 text-emerald-300',
+  cyan: 'bg-cyan-500/15 text-cyan-300',
+  amber: 'bg-amber-500/15 text-amber-300',
+  sky: 'bg-sky-500/15 text-sky-300',
+  rose: 'bg-rose-500/15 text-rose-300',
+  slate: 'bg-slate-700/60 text-slate-300',
+}
+export type Tone = keyof typeof tones
+
+export function Badge({ tone = 'slate', children }: { tone?: Tone; children: ReactNode }) {
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${tones[tone]}`}>
+      {children}
+    </span>
+  )
+}
+
+export function Avatar({ name }: { name: string }) {
+  return (
+    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-800 text-sm font-bold text-cyan-300">
+      {name.slice(0, 2).toUpperCase()}
+    </span>
+  )
+}
+
+export const EmptyState = ({ children }: { children: ReactNode }) => (
+  <p className="rounded-2xl border border-dashed border-slate-700 p-6 text-center text-sm text-slate-400">
+    {children}
+  </p>
+)
+
+export const Spinner = ({ label = 'Chargement…' }: { label?: string }) => (
+  <div role="status" className="flex flex-col items-center gap-3 p-8 text-sm text-slate-400">
+    <span className="size-8 animate-spin rounded-full border-4 border-slate-700 border-t-emerald-400" />
+    {label}
+  </div>
+)

@@ -1,0 +1,140 @@
+// Types du schéma Supabase (voir supabase/migrations)
+
+export type PlayerPosition = 'Gardien' | 'Défenseur' | 'Milieu' | 'Attaquant' | 'Polyvalent'
+export type AvailabilityStatus = 'available' | 'unavailable'
+export type AvailabilityMode = 'default' | 'all' | 'players'
+export type RequestStatus = 'pending' | 'approved' | 'rejected'
+export type SlotType = 'starter' | 'substitute'
+export type NotificationType = 'match_rescheduled' | 'selection_published' | 'composition_final'
+export type NotificationPrefs = Record<NotificationType, { push: boolean; email: boolean }>
+export type SnapshotItem = { key: string; name: string }
+
+export type GroupRow = {
+  id: string; name: string; slug: string; logo_url: string | null
+  venue_name: string; venue_address: string; venue_lat: number; venue_lon: number
+  match_weekday: number; default_kickoff: string; match_duration_min: number
+  max_matches_per_week: number; mvp_vote_enabled: boolean
+  default_open_weekday: number; default_open_time: string
+  invite_code: string; timezone: string; is_default: boolean; roster_version: number; created_at: string
+}
+
+export type DirectoryRow = {
+  id: string; group_id: string; first_name: string; nickname: string | null
+  position: PlayerPosition; birth_date: string | null
+  is_admin: boolean; is_protected_default: boolean
+  is_long_absent: boolean; long_absent_since: string | null; long_absent_until: string | null
+  is_injured: boolean; injured_since: string | null; injured_until: string | null
+  email: string | null; has_account: boolean
+}
+
+export type PlayerRow = Omit<DirectoryRow, 'has_account'> & {
+  user_id: string | null; phone: string | null
+  home_address: string | null; home_lat: number | null; home_lon: number | null
+  share_contact_with_group: boolean; allow_external_geocoding: boolean
+  notification_prefs: NotificationPrefs; notifications_read_at: string
+  gdpr_consent_at: string | null; anonymized_at: string | null
+  deleted_at: string | null; deleted_reason: string | null
+  created_at: string; updated_at: string
+}
+
+export type AccountRequestRow = {
+  id: string; group_id: string; user_id: string; email: string; first_name: string
+  nickname: string | null; birth_date: string | null; position: PlayerPosition
+  gdpr_consent_at: string | null; status: RequestStatus
+  reviewed_by: string | null; reviewed_at: string | null; player_id: string | null; created_at: string
+}
+
+export type MatchRow = {
+  id: string; group_id: string; week_key: string; scheduled_at: string; duration_min: number
+  availability_mode: AvailabilityMode; availability_opens_at: string | null
+  cancelled_at: string | null; created_at: string
+}
+
+export type EarlyAccessRow = { match_id: string; player_id: string }
+export type AvailabilityRow = {
+  match_id: string; player_id: string; status: AvailabilityStatus
+  updated_by: string | null; updated_at: string
+}
+export type SelectionRow = { id: string; match_id: string; published_at: string; published_by: string | null }
+export type SelectionEntryRow = {
+  id: string; selection_id: string; slot_type: SlotType; rank: number
+  player_id: string | null; guest_name: string | null
+}
+export type CompositionRow = {
+  id: string; match_id: string; title: string; author_player_id: string | null
+  team_turquoise: string[]; team_noire: string[]
+  signature: string; selection_signature: string; is_final: boolean; created_at: string
+}
+export type VoteRow = { composition_id: string; player_id: string; created_at: string }
+export type HistoryRow = {
+  id: string; group_id: string; match_id: string; week_key: string; played_at: string; title: string
+  turquoise: SnapshotItem[]; noire: SnapshotItem[]
+  score_turquoise: number | null; score_noire: number | null
+  author_player_id: string | null; author_name: string; voters: SnapshotItem[]
+  archived_by: string | null; archived_at: string
+}
+export type MvpVoteRow = { match_id: string; voter_player_id: string; voted_player_id: string; created_at: string }
+export type NotificationRow = {
+  id: string; group_id: string; match_id: string | null; type: NotificationType
+  payload: { old?: string; new?: string; cancelled?: boolean; title?: string; starters?: number }
+  created_at: string
+}
+export type AuditLogRow = {
+  id: string; group_id: string; actor_hash: string | null; action: string
+  target_hash: string | null; details: Record<string, unknown>; created_at: string
+}
+
+type Table<R> = { Row: R; Insert: Partial<R>; Update: Partial<R>; Relationships: [] }
+type Fn<A, R> = { Args: A; Returns: R }
+
+export type Database = {
+  public: {
+    Tables: {
+      groups: Table<GroupRow>
+      players: Table<PlayerRow>
+      account_requests: Table<AccountRequestRow>
+      matches: Table<MatchRow>
+      match_early_access: Table<EarlyAccessRow>
+      availabilities: Table<AvailabilityRow>
+      weekly_selections: Table<SelectionRow>
+      selection_entries: Table<SelectionEntryRow>
+      compositions: Table<CompositionRow>
+      composition_votes: Table<VoteRow>
+      composition_history: Table<HistoryRow>
+      mvp_votes: Table<MvpVoteRow>
+      notifications_feed: Table<NotificationRow>
+      gdpr_audit_logs: Table<AuditLogRow>
+    }
+    Views: { players_directory: { Row: DirectoryRow; Relationships: [] } }
+    Functions: {
+      claim_player_profile: Fn<Record<string, never>, null>
+      submit_access_request: Fn<{
+        p_invite_code: string | null; p_first_name: string; p_nickname: string
+        p_birth_date: string | null; p_position: PlayerPosition; p_consent: boolean
+      }, null>
+      approve_account_request: Fn<{ p_request_id: string; p_merge_player_id: string | null }, string>
+      reject_account_request: Fn<{ p_request_id: string }, null>
+      remove_player: Fn<{ p_player_id: string; p_reason: string }, null>
+      bulk_create_players: Fn<{ p_group_id: string; p_names: string[] }, number>
+      regenerate_invite_code: Fn<{ p_group_id: string }, string>
+      ensure_week_matches: Fn<{ p_group_id: string; p_week_key: string }, null>
+      publish_selection: Fn<{
+        p_match_id: string
+        p_entries: { slot_type: SlotType; player_id: string | null; guest_name: string | null }[]
+      }, null>
+      propose_composition: Fn<
+        { p_match_id: string; p_turquoise: string[]; p_noire: string[]; p_title: string | null },
+        { id: string; duplicate: boolean }
+      >
+      set_final_composition: Fn<{ p_composition_id: string }, null>
+      archive_composition: Fn<{
+        p_composition_id: string; p_score_turquoise: number | null; p_score_noire: number | null
+      }, null>
+      anonymize_player: Fn<{ p_player_id: string }, null>
+      export_my_data: Fn<Record<string, never>, Record<string, unknown>>
+      purge_gdpr_data: Fn<{ p_group_id: string }, { requests: number; logs: number }>
+    }
+    Enums: Record<string, never>
+    CompositeTypes: Record<string, never>
+  }
+}

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dev-dist/
+.env
+.env.*
+!.env.example
+backups/
+*.log
+
+# Secrets et notes personnelles : ne jamais versionner
+Cl*Oauth*
+Cl*OAuth*
+*secret*
+*.pem
+*.key

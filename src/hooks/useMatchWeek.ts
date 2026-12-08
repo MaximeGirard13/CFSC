@@ -1,0 +1,72 @@
+import { useEffect, useMemo, useState } from 'react'
+import { addWeeks, nextMatch, upcomingWeekKey, weekKeyOf, localParts } from '@/domain/weeks'
+import { supabase, unwrap } from '@/lib/supabase'
+import type { EarlyAccessRow, GroupRow, MatchRow } from '@/types/database.types'
+import { useNow } from './useNow'
+import { useRealtimeQuery } from './useRealtimeQuery'
+
+async function loadMatches(groupId: string) {
+  const matches: MatchRow[] = await unwrap(
+    supabase.from('matches').select('*').eq('group_id', groupId).order('scheduled_at'),
+  )
+  const early: EarlyAccessRow[] = await unwrap(supabase.from('match_early_access').select('*'))
+  return { matches, early }
+}
+
+/** Semaine et match sélectionnés */
+export function useMatchWeek(group: GroupRow) {
+  const now = useNow()
+  const query = useRealtimeQuery(`matches:${group.id}`, () => loadMatches(group.id), [
+    'matches', 'match_early_access',
+  ])
+  const matches = useMemo(() => query.data?.matches ?? [], [query.data])
+  const [chosenWeek, setWeek] = useState<string | null>(null)
+  const [chosenMatch, setMatchId] = useState<string | null>(null)
+
+  const upcoming = nextMatch(matches, now)
+  const defaultWeek = upcomingWeekKey(now, group.timezone, group.match_weekday)
+  const currentWeek = weekKeyOf(localParts(now, group.timezone).day)
+  const homeWeek = upcoming && upcoming.week_key <= defaultWeek ? upcoming.week_key : defaultWeek
+  const weekKey = chosenWeek ?? homeWeek
+
+  const weekMatches = matches.filter((m) => m.week_key === weekKey && !m.cancelled_at)
+  const match =
+    weekMatches.find((m) => m.id === chosenMatch) ?? nextMatch(weekMatches, now) ?? weekMatches.at(-1)
+
+  // Crée le match par défaut des semaines courantes ou futures
+  const missing = Boolean(query.data) && weekKey >= currentWeek && !matches.some((m) => m.week_key === weekKey)
+  const { refresh } = query
+  useEffect(() => {
+    if (!missing) return
+    void supabase.rpc('ensure_week_matches', { p_group_id: group.id, p_week_key: weekKey })
+      .then(({ error }) => {
+        if (!error) void refresh()
+      })
+  }, [missing, group.id, weekKey, refresh])
+
+  return {
+    ...query,
+    now,
+    matches,
+    weekKey,
+    weekMatches,
+    match,
+    nextMatch: upcoming,
+    earlyIds: (matchId: string) =>
+      (query.data?.early ?? []).filter((e) => e.match_id === matchId).map((e) => e.player_id),
+    isHomeWeek: weekKey === homeWeek,
+    goToWeek: (key: string) => {
+      setWeek(key)
+      setMatchId(null)
+    },
+    shiftWeek: (step: number) => {
+      setWeek(addWeeks(weekKey, step))
+      setMatchId(null)
+    },
+    selectMatch: setMatchId,
+    goHome: () => {
+      setWeek(null)
+      setMatchId(null)
+    },
+  }
+}

@@ -1,0 +1,64 @@
+import { useEffect, useRef } from 'react'
+import { formatLongDate, formatTime } from '@/domain/weeks'
+import { supabase, unwrap } from '@/lib/supabase'
+import { showNotification } from '@/services/notifier'
+import type { NotificationRow, NotificationType, PlayerRow } from '@/types/database.types'
+import { useRealtimeQuery } from './useRealtimeQuery'
+
+export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
+  match_rescheduled: 'Changement de date ou d’heure',
+  selection_published: 'Les 10 sont enregistrés',
+  composition_final: 'Compo définitive enregistrée',
+}
+
+export function describeNotification(n: NotificationRow, timezone: string) {
+  const when = (iso?: string) => (iso ? `${formatLongDate(iso, timezone)} à ${formatTime(iso, timezone)}` : '')
+  if (n.type === 'match_rescheduled') {
+    return n.payload.cancelled
+      ? { title: 'Match annulé', body: `Le match du ${when(n.payload.old)} est annulé.` }
+      : { title: 'Match décalé', body: `Nouveau rendez-vous : ${when(n.payload.new)}.` }
+  }
+  if (n.type === 'selection_published') {
+    return { title: 'Les 10 sont enregistrés', body: 'Va voir si tu es dans la liste !' }
+  }
+  return { title: 'Compo définitive', body: `« ${n.payload.title ?? ''} » a été retenue.` }
+}
+
+export function useNotifications(me: PlayerRow, timezone: string) {
+  const query = useRealtimeQuery<NotificationRow[]>(
+    `notifications:${me.group_id}`,
+    () => unwrap(
+      supabase.from('notifications_feed').select('*').eq('group_id', me.group_id)
+        .order('created_at', { ascending: false }).limit(30),
+    ),
+    ['notifications_feed'],
+  )
+  const items = query.data ?? []
+  const unread = items.filter((n) => n.created_at > me.notifications_read_at)
+
+  // Notification système pour les nouveautés arrivées pendant la session
+  const seen = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    if (!query.data) return
+    if (seen.current) {
+      for (const n of query.data.filter((item) => !seen.current!.has(item.id))) {
+        if (me.notification_prefs[n.type]?.push) {
+          const { title, body } = describeNotification(n, timezone)
+          void showNotification(title, body, n.id)
+        }
+      }
+    }
+    seen.current = new Set(query.data.map((n) => n.id))
+  }, [query.data, me.notification_prefs, timezone])
+
+  return {
+    items,
+    unreadCount: unread.length,
+    markAllRead: async () => {
+      if (!unread.length) return
+      await unwrap(
+        supabase.from('players').update({ notifications_read_at: new Date().toISOString() }).eq('id', me.id),
+      )
+    },
+  }
+}
