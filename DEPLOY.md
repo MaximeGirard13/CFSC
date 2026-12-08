@@ -12,25 +12,28 @@ Hébergement : **Cloudflare Pages** (site), **Supabase Free** (base et connexion
 3. **Authentication > Sign In / Providers > Email** : **Confirm email** activé (obligatoire pour la sécurité).
 4. Noter l'**URL du projet** et la clé **publishable** (*Project Settings > API Keys*).
 
-## 2. Cloudflare Pages
+## 2. Cloudflare (Worker avec fichiers statiques)
+
+La configuration est dans `wrangler.jsonc` (site statique, toute adresse inconnue renvoie l'application).
 
 1. Crée un compte gratuit sur <https://dash.cloudflare.com/sign-up>.
-2. **Workers & Pages** > **Create** > onglet **Pages** > **Import an existing Git repository**.
+2. **Compute > Workers & Pages > Create application** > **Import a repository** (GitHub).
 3. **Connect GitHub** : autorise Cloudflare **uniquement sur le dépôt de l'application**
    (« Only select repositories »).
-4. Réglages du build :
-   - *Project name* : `five-du-mercredi` (donne l'adresse `https://five-du-mercredi.pages.dev`)
-   - *Production branch* : `main`
-   - *Framework preset* : **Vite** (ou *None*)
+4. Réglages :
+   - *Project name* : `five-du-mercredi` (**doit** correspondre au `name` de `wrangler.jsonc`)
    - *Build command* : `npm run build`
-   - *Build output directory* : `dist`
-5. **Environment variables** (Production) :
+   - *Deploy command* : `npx wrangler deploy`
+   - *Enable Preview builds* : désactivé
+5. **Advanced settings > Build variables** :
    - `VITE_SUPABASE_URL` = URL du projet Supabase
    - `VITE_SUPABASE_ANON_KEY` = clé publishable
    - `NODE_VERSION` = `22`
-6. **Save and Deploy**. Environ 2 minutes plus tard, le site est en ligne.
+6. **Deploy**. Environ 2 minutes plus tard, le site est en ligne sur
+   `https://five-du-mercredi.<ton-sous-domaine>.workers.dev`.
 
 À chaque envoi de code sur `main`, Cloudflare reconstruit et publie automatiquement.
+Dans la suite du guide, remplace `https://five-du-mercredi.pages.dev` par cette adresse.
 
 ## 3. Brancher l'adresse publique
 

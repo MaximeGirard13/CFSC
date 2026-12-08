@@ -1,0 +1,10 @@
+// Hébergement Cloudflare Workers (fichiers statiques uniquement, aucun code serveur)
+{
+  "name": "five-du-mercredi",
+  "compatibility_date": "2026-06-01",
+  "assets": {
+    "directory": "./dist",
+    // Toute adresse inconnue renvoie index.html (navigation gérée par l'application)
+    "not_found_handling": "single-page-application"
+  }
+}
