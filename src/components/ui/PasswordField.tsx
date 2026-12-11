@@ -9,10 +9,12 @@ type Props = {
   onChange: (value: string) => void
   /** Création ou changement : affiche les règles et autorise le nouveau mot de passe */
   creating?: boolean
+  /** Champ de confirmation : nouveau mot de passe attendu, mais sans rappeler les règles */
+  confirming?: boolean
 }
 
 /** Champ mot de passe avec bouton afficher/masquer et, à la création, la liste des règles */
-export function PasswordField({ label, value, onChange, creating = false }: Props) {
+export function PasswordField({ label, value, onChange, creating = false, confirming = false }: Props) {
   const [visible, setVisible] = useState(false)
   const rules = passwordRules(value)
 
@@ -22,7 +24,7 @@ export function PasswordField({ label, value, onChange, creating = false }: Prop
         <div className="relative">
           <Input
             type={visible ? 'text' : 'password'} required className="pr-12"
-            autoComplete={creating ? 'new-password' : 'current-password'}
+            autoComplete={creating || confirming ? 'new-password' : 'current-password'}
             value={value} onChange={(e) => onChange(e.target.value)}
           />
           <button type="button" onClick={() => setVisible((v) => !v)}

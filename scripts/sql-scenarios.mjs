@@ -114,6 +114,30 @@ export async function scenarios(t) {
   await t.rejects('match passé : dispos verrouillées', boss, setAvailable, [match.id, bossId])
   await t.as(boss, 'select archive_composition($1, 5::smallint, 3::smallint)', [first.r.id])
   t.check('historique archivé', (await t.as(member, 'select * from composition_history')).length === 1)
+
+  // Correction des équipes d'un match archivé
+  const [{ id: historyId }] = await t.admin('select id from composition_history')
+  const fixTeams = 'select update_history_teams($1, $2, $3)'
+  const [a, b] = [ids.slice(0, 5), ids.slice(5, 10)]
+  await t.rejects('membre : ne corrige pas les équipes archivées', member, fixTeams,
+    [historyId, JSON.stringify(a), JSON.stringify(b)])
+  await t.rejects('joueur en double refusé', boss, fixTeams,
+    [historyId, JSON.stringify(a), JSON.stringify([a[0], ...b.slice(1)])])
+  await t.rejects('équipe de plus de 5 refusée', boss, fixTeams,
+    [historyId, JSON.stringify([...a, ids[10]]), JSON.stringify(b)])
+  await t.rejects('équipe vide refusée', boss, fixTeams, [historyId, JSON.stringify([]), JSON.stringify(b)])
+  await t.rejects('joueur inconnu refusé', boss, fixTeams,
+    [historyId, JSON.stringify(a), JSON.stringify([...b.slice(1), '00000000-0000-0000-0000-000000000000'])])
+  await t.admin('alter table matches disable trigger all')
+  await t.admin(`insert into mvp_votes (match_id, voter_player_id, voted_player_id) values ($1, $2, $3), ($1, $3, $2)`,
+    [match.id, ids[0], ids[5]])
+  await t.admin('alter table matches enable trigger all')
+  await t.as(boss, fixTeams, [historyId, JSON.stringify(a), JSON.stringify([...b.slice(1), 'guest:Karim'])])
+  const [fixed] = await t.admin('select turquoise, noire, score_turquoise from composition_history')
+  t.check('équipes corrigées (invité ajouté, score conservé)',
+    fixed.noire.some((p) => p.key === 'guest:Karim' && p.name === 'Karim') &&
+    !fixed.noire.some((p) => p.key === ids[5]) && fixed.score_turquoise === 5)
+  t.check('votes du joueur retiré supprimés', (await t.admin('select * from mvp_votes')).length === 0)
   const types = [...new Set((await t.as(member, 'select type from notifications_feed')).map((r) => r.type))].sort()
   t.check('notifications créées', types.join() ===
     'availability_opened,match_rescheduled,selection_published,composition_final'.split(',').sort().join())

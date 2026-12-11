@@ -23,6 +23,9 @@ export function usePlayers(groupId: string) {
     return path ? avatarUrls.get(path) : undefined
   }
 
+  /** Photo d'un sélectionné : jamais pour un invité */
+  const photoOf = (key: SlotKey) => (isGuest(key) ? undefined : avatarOf(key))
+
   /** Nom affiché d'un sélectionné (joueur ou invité) */
   const nameOf = (key: SlotKey) => {
     if (isGuest(key)) return `${guestName(key)} (invité)`
@@ -30,5 +33,5 @@ export function usePlayers(groupId: string) {
     return player ? displayName(player) : 'Ancien joueur'
   }
 
-  return { ...query, players, byId, nameOf, avatarOf }
+  return { ...query, players, byId, nameOf, avatarOf, photoOf }
 }

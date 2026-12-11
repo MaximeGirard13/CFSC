@@ -155,6 +155,7 @@ export type Database = {
       archive_composition: Fn<{
         p_composition_id: string; p_score_turquoise: number | null; p_score_noire: number | null
       }, null>
+      update_history_teams: Fn<{ p_history_id: string; p_turquoise: string[]; p_noire: string[] }, null>
       anonymize_player: Fn<{ p_player_id: string }, null>
       export_my_data: Fn<Record<string, never>, Record<string, unknown>>
       purge_gdpr_data: Fn<{ p_group_id: string }, { requests: number; logs: number }>

@@ -12,7 +12,7 @@ self.addEventListener('push', (event) => {
       body: data.body || '',
       tag: data.tag,
       icon: '/pwa-192x192.png',
-      badge: '/pwa-64x64.png',
+      badge: '/badge-96x96.png',
       data: { url: data.url || '/' },
     }),
   )

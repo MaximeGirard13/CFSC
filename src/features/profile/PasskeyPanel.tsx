@@ -4,7 +4,9 @@ import { Button, Card } from '@/components/ui/basics'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { formatShortDate } from '@/domain/weeks'
-import { deletePasskey, listPasskeys, passkeysSupported, registerPasskey } from '@/lib/passkeys'
+import {
+  deletePasskey, listPasskeys, passkeyOnThisDevice, passkeysSupported, registerPasskey,
+} from '@/lib/passkeys'
 
 type Passkey = { id: string; friendly_name?: string; created_at: string }
 
@@ -52,9 +54,13 @@ export function PasskeyPanel() {
           ))}
         </ul>
       )}
-      <Button variant="secondary" disabled={busy} onClick={() => void add()}>
-        <Fingerprint className="size-4" /> Activer sur cet appareil
-      </Button>
+      {passkeyOnThisDevice() ? (
+        <p className="text-sm font-semibold text-emerald-400">Empreinte déjà activée sur cet appareil</p>
+      ) : (
+        <Button variant="secondary" disabled={busy} onClick={() => void add()}>
+          <Fingerprint className="size-4" /> Activer sur cet appareil
+        </Button>
+      )}
     </Card>
   )
 }

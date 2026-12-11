@@ -1,6 +1,6 @@
 import { Star, ThumbsUp, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Badge, Button, Card, buttonClass } from '@/components/ui/basics'
+import { Badge, Button, Card, Photo, buttonClass } from '@/components/ui/basics'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { playersChanged } from '@/domain/lineup'
@@ -34,8 +34,16 @@ export function CompositionCard({ match, composition: c, starters, api, locked, 
         {changed && <Badge tone="rose">Joueurs modifiés</Badge>}
       </div>
       <div className="grid grid-cols-2 gap-2 text-sm">
-        <ul className="rounded-xl bg-cyan-500/10 p-2">{turquoise.map((n, i) => <li key={i}>{n}</li>)}</ul>
-        <ul className="rounded-xl bg-black/40 p-2">{noire.map((n, i) => <li key={i}>{n}</li>)}</ul>
+        {([[c.team_turquoise, 'bg-cyan-500/10'], [c.team_noire, 'bg-black/40']] as const).map(([keys, tone]) => (
+          <ul key={tone} className={`space-y-1 rounded-xl p-2 ${tone}`}>
+            {keys.map((key) => (
+              <li key={key} className="flex items-center gap-1.5">
+                <Photo src={roster.photoOf(key)} className="size-5" />
+                <span className="truncate">{roster.nameOf(key)}</span>
+              </li>
+            ))}
+          </ul>
+        ))}
       </div>
       {c.voterIds.length > 0 && (
         <p className="mt-2 text-xs text-slate-400">Votants : {c.voterIds.map(roster.nameOf).join(', ')}</p>

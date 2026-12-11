@@ -9,7 +9,7 @@ export async function requestNotificationPermission() {
 
 export async function showNotification(title: string, body: string, tag: string) {
   if (!notificationsSupported() || Notification.permission !== 'granted') return
-  const options = { body, tag, icon: '/pwa-192x192.png', badge: '/pwa-64x64.png' }
+  const options = { body, tag, icon: '/pwa-192x192.png', badge: '/badge-96x96.png' }
   // Sur Android, seule la voie du Service Worker est autorisée
   const registration = await navigator.serviceWorker?.getRegistration()
   if (registration) await registration.showNotification(title, options)

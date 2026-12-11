@@ -10,7 +10,9 @@ import { PasskeyPanel } from './PasskeyPanel'
 export function SecurityPanel() {
   const [account, setAccount] = useState<{ email: string; providers: string[] }>({ email: '', providers: [] })
   const [password, setPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
   const { busy, run } = useAction()
+  const mismatch = confirmation !== '' && confirmation !== password
 
   useEffect(() => {
     void supabase.auth.getUser().then(({ data }) => {
@@ -24,18 +26,16 @@ export function SecurityPanel() {
   const change = async (event: FormEvent) => {
     event.preventDefault()
     const saved = await run(async () => {
+      if (password !== confirmation) throw new Error('Les deux mots de passe ne sont pas identiques')
       const problem = await newPasswordError(password)
       if (problem) throw new Error(problem)
       await unwrap(supabase.auth.updateUser({ password }))
     }, 'Mot de passe mis à jour')
-    if (saved) setPassword('')
+    if (saved) {
+      setPassword('')
+      setConfirmation('')
+    }
   }
-
-  const reset = () =>
-    run(
-      () => unwrap(supabase.auth.resetPasswordForEmail(account.email, { redirectTo: window.location.origin })),
-      'Email de réinitialisation envoyé',
-    )
 
   return (
     <>
@@ -50,12 +50,12 @@ export function SecurityPanel() {
       <Card title="Mot de passe">
         <form onSubmit={change} className="space-y-3">
           <PasswordField label="Nouveau mot de passe" value={password} onChange={setPassword} creating />
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={busy || !isStrongPassword(password)}>Changer</Button>
-            <Button variant="secondary" disabled={busy || !account.email} onClick={reset}>
-              Réinitialiser par email
-            </Button>
-          </div>
+          <PasswordField label="Confirme le nouveau mot de passe" value={confirmation}
+            onChange={setConfirmation} confirming />
+          {mismatch && <p role="alert" className="text-xs text-rose-400">Les deux mots de passe ne sont pas identiques.</p>}
+          <Button type="submit" disabled={busy || !isStrongPassword(password) || password !== confirmation}>
+            Changer
+          </Button>
         </form>
       </Card>
       <Button variant="secondary" className="w-full" onClick={() => void supabase.auth.signOut()}>

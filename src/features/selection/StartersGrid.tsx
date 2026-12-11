@@ -1,5 +1,5 @@
 import { ArrowDown, X } from 'lucide-react'
-import { Badge, Card } from '@/components/ui/basics'
+import { Badge, Card, Photo } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
 import { demote, isGuest, MAX_STARTERS, removePlayer } from '@/domain/selection'
 import type { SelectionProps } from './types'
@@ -17,6 +17,7 @@ export function StartersGrid({ draft, editable, apply, statusOf }: SelectionProp
             key ? 'bg-slate-800' : 'border border-dashed border-slate-700 text-slate-500'
           } ${key === me.id ? 'ring-2 ring-emerald-500' : ''}`}>
             <span className="text-xs font-bold text-slate-500">{i + 1}</span>
+            {key && <Photo src={roster.photoOf(key)} />}
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{key ? roster.nameOf(key) : 'Libre'}</span>
               {key && !isGuest(key) && statusOf(key) === 'unavailable' && (

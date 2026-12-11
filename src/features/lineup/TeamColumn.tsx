@@ -1,4 +1,5 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core'
+import { Photo } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
 import type { SlotKey } from '@/domain/selection'
 
@@ -29,7 +30,10 @@ function PlayerChip({ id, className, picked, onPick }: {
           picked ? 'ring-4 ring-amber-400' : ''
         } ${drop.isOver && !drag.isDragging ? 'ring-2 ring-emerald-400' : ''} ${drag.isDragging ? 'opacity-80 shadow-2xl' : ''}`}
       >
-        {roster.nameOf(id)}
+        <span className="flex items-center justify-center gap-1.5">
+          <Photo src={roster.photoOf(id)} className="size-5" />
+          <span className="truncate">{roster.nameOf(id)}</span>
+        </span>
         <span className="block text-[10px] font-medium opacity-70">{roster.byId.get(id)?.position ?? 'Invité'}</span>
       </button>
     </li>

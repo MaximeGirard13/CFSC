@@ -26,6 +26,14 @@ export function useHistory(groupId: string) {
       )
       await query.refresh()
     },
+    setTeams: async (id: string, teams: { turquoise: string[]; noire: string[] }) => {
+      await unwrap(
+        supabase.rpc('update_history_teams', {
+          p_history_id: id, p_turquoise: teams.turquoise, p_noire: teams.noire,
+        }),
+      )
+      await query.refresh()
+    },
     voteMvp: async (matchId: string, voterId: string, votedId: string) => {
       await unwrap(
         supabase.from('mvp_votes')

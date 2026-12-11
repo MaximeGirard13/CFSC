@@ -69,7 +69,13 @@ export function Avatar({ name, src, size = 'sm' }: { name: string; src?: string;
   )
 }
 
-export const EmptyState = ({ children }: { children: ReactNode }) => (
+/** Mini photo à côté d'un nom : n'affiche rien si le joueur n'en a pas ajouté */
+export function Photo({ src, className = 'size-6' }: { src?: string; className?: string }) {
+  if (!src) return null
+  return <img src={src} alt="" className={`${className} shrink-0 rounded-full object-cover`} />
+}
+
+export const EmptyState =({ children }: { children: ReactNode }) => (
   <p className="rounded-2xl border border-dashed border-slate-700 p-6 text-center text-sm text-slate-400">
     {children}
   </p>

@@ -1,6 +1,6 @@
 import { Cake } from 'lucide-react'
 import { Link } from 'react-router'
-import { Badge, Card } from '@/components/ui/basics'
+import { Badge, Card, Photo } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
 import { upcomingBirthdays } from '@/domain/birthdays'
 import { formatDay, localParts } from '@/domain/weeks'
@@ -16,9 +16,12 @@ export function BirthdaysCard() {
       <ul className="space-y-2">
         {birthdays.map(({ player, date, daysUntil, age }) => (
           <li key={player.id} className="flex items-center justify-between gap-2 text-sm">
-            <span>
-              <span className="font-semibold">{displayName(player)}</span>
-              <span className="text-slate-400"> · {formatDay(date)} · {age} ans</span>
+            <span className="flex min-w-0 items-center gap-2">
+              <Photo src={roster.avatarOf(player.id)} />
+              <span>
+                <span className="font-semibold">{displayName(player)}</span>
+                <span className="text-slate-400"> · {formatDay(date)} · {age} ans</span>
+              </span>
             </span>
             <Badge tone={daysUntil === 0 ? 'amber' : 'slate'}>
               {daysUntil === 0 ? 'Aujourd’hui 🎉' : `J-${daysUntil}`}
