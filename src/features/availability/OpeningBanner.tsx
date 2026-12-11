@@ -1,11 +1,13 @@
 import { Lock, LockOpen } from 'lucide-react'
 import { useApp } from '@/context/AppContext'
-import { isWindowOpen } from '@/domain/availability'
+import { isOpenForEveryone, isWindowOpen } from '@/domain/availability'
+import { availabilityOpenMessage, whatsappUrl } from '@/domain/whatsapp'
+import { buttonClass } from '@/components/ui/basics'
 import { formatShortDate, formatTime, isLocked } from '@/domain/weeks'
 import type { MatchRow } from '@/types/database.types'
 
 export function OpeningBanner({ match }: { match: MatchRow }) {
-  const { me, week, timezone } = useApp()
+  const { me, group, week, timezone } = useApp()
   const open = isWindowOpen(match, me.id, week.earlyIds(match.id), week.now)
   const locked = isLocked(match, week.now)
 
@@ -20,15 +22,28 @@ export function OpeningBanner({ match }: { match: MatchRow }) {
           : 'La saisie n’est pas encore ouverte.'
 
   const Icon = open ? LockOpen : Lock
+  const shareable = me.is_admin && isOpenForEveryone(match, week.now)
+  const shareMessage = availabilityOpenMessage(
+    { kickoff: match.scheduled_at, timezone, venue: group.venue_name, address: group.venue_address },
+    window.location.origin,
+  )
   return (
-    <p className={`flex items-start gap-2 rounded-xl p-3 text-sm ${
-      open ? 'bg-emerald-500/10 text-emerald-200' : 'bg-slate-900 text-slate-300'
-    }`}>
-      <Icon className="mt-0.5 size-4 shrink-0" />
-      <span>
-        {message}
-        {me.is_admin && !locked && !open && ' En tant qu’admin, tu peux quand même modifier.'}
-      </span>
-    </p>
+    <div className="space-y-2">
+      <p className={`flex items-start gap-2 rounded-xl p-3 text-sm ${
+        open ? 'bg-emerald-500/10 text-emerald-200' : 'bg-slate-900 text-slate-300'
+      }`}>
+        <Icon className="mt-0.5 size-4 shrink-0" />
+        <span>
+          {message}
+          {me.is_admin && !locked && !open && ' En tant qu’admin, tu peux quand même modifier.'}
+        </span>
+      </p>
+      {shareable && (
+        <a href={whatsappUrl(shareMessage)} target="_blank" rel="noreferrer"
+          className={`${buttonClass('whatsapp')} w-full`}>
+          Prévenir le groupe sur WhatsApp
+        </a>
+      )}
+    </div>
   )
 }

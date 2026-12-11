@@ -15,6 +15,14 @@ export function isWindowOpen(match: Windowed, playerId: string, earlyIds: string
   return now.getTime() >= opensAt
 }
 
+/** Ouvert à tout le groupe (et non à une sélection de joueurs) */
+export function isOpenForEveryone(match: Windowed, now: Date) {
+  if (match.cancelled_at || isLocked(match, now)) return false
+  if (match.availability_mode === 'all') return true
+  if (match.availability_mode === 'players') return false
+  return now.getTime() >= new Date(match.availability_opens_at ?? match.scheduled_at).getTime()
+}
+
 export function canEditAvailability(
   match: Windowed,
   targetId: string,

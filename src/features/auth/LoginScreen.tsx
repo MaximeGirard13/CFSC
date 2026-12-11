@@ -1,7 +1,9 @@
+import { Fingerprint } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/basics'
 import { useAction } from '@/components/ui/Toast'
 import { env } from '@/lib/env'
+import { passkeysSupported, signInWithPasskey } from '@/lib/passkeys'
 import { supabase, unwrap } from '@/lib/supabase'
 import { AuthLayout } from './AuthLayout'
 import { EmailAuthForm } from './EmailAuthForm'
@@ -30,6 +32,12 @@ export function LoginScreen() {
         <span aria-hidden className="grid size-5 place-items-center rounded-full bg-white text-xs font-black text-slate-900">G</span>
         Continuer avec Google
       </Button>
+      {passkeysSupported() && (
+        <Button variant="secondary" disabled={busy} onClick={() => void run(signInWithPasskey)}>
+          <Fingerprint className="size-5" />
+          Empreinte digitale / Face ID
+        </Button>
+      )}
       <p className="text-center text-xs text-slate-500">ou avec ton email</p>
       <EmailAuthForm />
       <Link to="/confidentialite" className="text-center text-xs text-slate-500 underline">

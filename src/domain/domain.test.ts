@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { canEditAvailability, effectiveStatus } from './availability'
+import { canEditAvailability, effectiveStatus, isOpenForEveryone } from './availability'
 import { ageOn, nextBirthday } from './birthdays'
 import { deletionBlocker } from './gdpr'
+import { isStrongPassword, passwordRules } from './password'
 import { initialTeams, invertColors, isValidLineup, playersChanged, swap } from './lineup'
 import { addPlayer, emptyDraft, guestKey, removePlayer, withoutAbsent } from './selection'
 import { mvpWinners } from './stats'
@@ -110,5 +111,39 @@ describe('divers', () => {
   it('désigne les ex æquo à l’homme du match', () => {
     const votes = ['a', 'b', 'a', 'b', 'c'].map((voted_player_id) => ({ voted_player_id }))
     expect(mvpWinners(votes)).toEqual({ ids: ['a', 'b'], votes: 2 })
+  })
+})
+
+describe('ouverture des dispos à tout le groupe', () => {
+  const base = {
+    scheduled_at: '2026-12-09T18:30:00Z', duration_min: 60, cancelled_at: null,
+    availability_mode: 'default' as const, availability_opens_at: '2026-12-07T07:00:00Z',
+  }
+  it('suit l’heure d’ouverture en mode par défaut', () => {
+    expect(isOpenForEveryone(base, new Date('2026-12-07T06:59:00Z'))).toBe(false)
+    expect(isOpenForEveryone(base, new Date('2026-12-07T07:00:00Z'))).toBe(true)
+  })
+  it('n’est jamais ouvert à tous en avant-première, ni après le coup d’envoi', () => {
+    expect(isOpenForEveryone({ ...base, availability_mode: 'players' }, new Date('2026-12-08T10:00:00Z'))).toBe(false)
+    expect(isOpenForEveryone({ ...base, availability_mode: 'all' }, new Date('2026-12-09T19:00:00Z'))).toBe(false)
+    expect(isOpenForEveryone({ ...base, availability_mode: 'all' }, new Date('2026-12-05T10:00:00Z'))).toBe(true)
+  })
+})
+
+describe('règles de mot de passe', () => {
+  it('accepte 12 caractères avec les 4 types', () => {
+    expect(isStrongPassword('Foot-du-Mercredi7')).toBe(true)
+    expect(isStrongPassword('Ab1!Ab1!Ab1!')).toBe(true)
+  })
+  it('refuse un mot de passe trop court ou incomplet', () => {
+    expect(isStrongPassword('Ab1!Ab1!Ab1')).toBe(false)
+    expect(isStrongPassword('motdepasselong1!')).toBe(false)
+    expect(isStrongPassword('MOTDEPASSELONG1!')).toBe(false)
+    expect(isStrongPassword('MotDePasseLong!!')).toBe(false)
+    expect(isStrongPassword('MotDePasseLong12')).toBe(false)
+  })
+  it('détaille chaque règle pour l’affichage', () => {
+    expect(passwordRules('abc').filter((r) => r.ok).map((r) => r.id)).toEqual(['lower'])
+    expect(passwordRules('é1!').find((r) => r.id === 'lower')?.ok).toBe(true)
   })
 })

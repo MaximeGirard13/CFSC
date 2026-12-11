@@ -5,7 +5,8 @@ export type AvailabilityStatus = 'available' | 'unavailable'
 export type AvailabilityMode = 'default' | 'all' | 'players'
 export type RequestStatus = 'pending' | 'approved' | 'rejected'
 export type SlotType = 'starter' | 'substitute'
-export type NotificationType = 'match_rescheduled' | 'selection_published' | 'composition_final'
+export type NotificationType =
+  | 'match_rescheduled' | 'selection_published' | 'composition_final' | 'availability_opened'
 export type NotificationPrefs = Record<NotificationType, { push: boolean; email: boolean }>
 export type SnapshotItem = { key: string; name: string }
 
@@ -19,7 +20,7 @@ export type GroupRow = {
 }
 
 export type DirectoryRow = {
-  id: string; group_id: string; first_name: string; nickname: string | null
+  id: string; group_id: string; first_name: string; last_name: string | null; nickname: string | null
   position: PlayerPosition; birth_date: string | null
   is_admin: boolean; is_protected_default: boolean
   is_long_absent: boolean; long_absent_since: string | null; long_absent_until: string | null
@@ -38,7 +39,7 @@ export type PlayerRow = Omit<DirectoryRow, 'has_account'> & {
 }
 
 export type AccountRequestRow = {
-  id: string; group_id: string; user_id: string; email: string; first_name: string
+  id: string; group_id: string; user_id: string; email: string; first_name: string; last_name: string | null
   nickname: string | null; birth_date: string | null; position: PlayerPosition
   gdpr_consent_at: string | null; status: RequestStatus
   reviewed_by: string | null; reviewed_at: string | null; player_id: string | null; created_at: string
@@ -47,7 +48,7 @@ export type AccountRequestRow = {
 export type MatchRow = {
   id: string; group_id: string; week_key: string; scheduled_at: string; duration_min: number
   availability_mode: AvailabilityMode; availability_opens_at: string | null
-  cancelled_at: string | null; created_at: string
+  cancelled_at: string | null; availability_announced_at: string | null; created_at: string
 }
 
 export type EarlyAccessRow = { match_id: string; player_id: string }
@@ -56,6 +57,10 @@ export type AvailabilityRow = {
   updated_by: string | null; updated_at: string
 }
 export type SelectionRow = { id: string; match_id: string; published_at: string; published_by: string | null }
+export type DraftEntry = { slot_type: SlotType; player_id: string | null; guest_name: string | null }
+export type SelectionDraftRow = {
+  match_id: string; entries: DraftEntry[]; updated_by: string | null; updated_at: string
+}
 export type SelectionEntryRow = {
   id: string; selection_id: string; slot_type: SlotType; rank: number
   player_id: string | null; guest_name: string | null
@@ -76,7 +81,9 @@ export type HistoryRow = {
 export type MvpVoteRow = { match_id: string; voter_player_id: string; voted_player_id: string; created_at: string }
 export type NotificationRow = {
   id: string; group_id: string; match_id: string | null; type: NotificationType
-  payload: { old?: string; new?: string; cancelled?: boolean; title?: string; starters?: number }
+  payload: {
+    old?: string; new?: string; cancelled?: boolean; title?: string; starters?: number; scheduled_at?: string
+  }
   created_at: string
 }
 export type AuditLogRow = {
@@ -98,6 +105,7 @@ export type Database = {
       availabilities: Table<AvailabilityRow>
       weekly_selections: Table<SelectionRow>
       selection_entries: Table<SelectionEntryRow>
+      selection_drafts: Table<SelectionDraftRow>
       compositions: Table<CompositionRow>
       composition_votes: Table<VoteRow>
       composition_history: Table<HistoryRow>
@@ -110,18 +118,21 @@ export type Database = {
       claim_player_profile: Fn<Record<string, never>, null>
       submit_access_request: Fn<{
         p_invite_code: string | null; p_first_name: string; p_nickname: string
-        p_birth_date: string | null; p_position: PlayerPosition; p_consent: boolean
+        p_birth_date: string | null; p_position: PlayerPosition; p_consent: boolean; p_last_name: string | null
       }, null>
       approve_account_request: Fn<{ p_request_id: string; p_merge_player_id: string | null }, string>
       reject_account_request: Fn<{ p_request_id: string }, null>
       remove_player: Fn<{ p_player_id: string; p_reason: string }, null>
       bulk_create_players: Fn<{ p_group_id: string; p_names: string[] }, number>
       regenerate_invite_code: Fn<{ p_group_id: string }, string>
+      announce_open_availability: Fn<Record<string, never>, number>
       ensure_week_matches: Fn<{ p_group_id: string; p_week_key: string }, null>
       publish_selection: Fn<{
         p_match_id: string
         p_entries: { slot_type: SlotType; player_id: string | null; guest_name: string | null }[]
       }, null>
+      save_selection_draft: Fn<{ p_match_id: string; p_entries: DraftEntry[] }, null>
+      discard_selection_draft: Fn<{ p_match_id: string }, null>
       propose_composition: Fn<
         { p_match_id: string; p_turquoise: string[]; p_noire: string[]; p_title: string | null },
         { id: string; duplicate: boolean }

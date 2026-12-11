@@ -1,5 +1,5 @@
 // Les 10 titulaires + file d'attente des remplaçants
-import type { SelectionEntryRow, SlotType } from '@/types/database.types'
+import type { DraftEntry, SlotType } from '@/types/database.types'
 
 export const MAX_STARTERS = 10
 
@@ -13,16 +13,17 @@ export const guestKey = (name: string): SlotKey => `guest:${name.trim()}`
 export const isGuest = (key: SlotKey) => key.startsWith('guest:')
 export const guestName = (key: SlotKey) => key.slice('guest:'.length)
 
-export function fromEntries(entries: SelectionEntryRow[]): Draft {
+/** Entrées publiées (triées par rang) ou brouillon (déjà dans l’ordre) */
+export function fromEntries(entries: (DraftEntry & { rank?: number })[]): Draft {
   const keys = (type: SlotType) =>
     entries
       .filter((e) => e.slot_type === type)
-      .sort((a, b) => a.rank - b.rank)
+      .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
       .map((e) => e.player_id ?? guestKey(e.guest_name ?? ''))
   return { starters: keys('starter'), substitutes: keys('substitute') }
 }
 
-export function toEntries(draft: Draft) {
+export function toEntries(draft: Draft): DraftEntry[] {
   const entry = (slot_type: SlotType) => (key: SlotKey) => ({
     slot_type,
     player_id: isGuest(key) ? null : key,

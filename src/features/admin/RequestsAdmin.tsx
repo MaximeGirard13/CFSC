@@ -45,7 +45,7 @@ function RequestCard({ request, onDone }: { request: AccountRequestRow; onDone: 
     }, success)
 
   return (
-    <Card title={request.first_name || 'Sans prénom'}>
+    <Card title={[request.first_name, request.last_name].filter(Boolean).join(' ') || 'Sans prénom'}>
       <p className="text-sm break-all text-slate-300">{request.email}</p>
       <p className="mb-3 text-xs text-slate-400">
         {request.position}

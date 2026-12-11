@@ -1,37 +1,56 @@
 import { useMemo } from 'react'
 import { emptyDraft, fromEntries, toEntries, type Draft } from '@/domain/selection'
 import { supabase, unwrap } from '@/lib/supabase'
-import type { SelectionEntryRow, SelectionRow } from '@/types/database.types'
+import type { SelectionDraftRow, SelectionEntryRow, SelectionRow } from '@/types/database.types'
 import { useRealtimeQuery } from './useRealtimeQuery'
 
 async function loadSelection(matchId: string) {
-  const selections: SelectionRow[] = await unwrap(
-    supabase.from('weekly_selections').select('*').eq('match_id', matchId),
-  )
+  const [selections, drafts]: [SelectionRow[], SelectionDraftRow[]] = await Promise.all([
+    unwrap(supabase.from('weekly_selections').select('*').eq('match_id', matchId)),
+    // Vide pour les membres : seuls les admins voient le brouillon
+    unwrap(supabase.from('selection_drafts').select('*').eq('match_id', matchId)),
+  ])
   const selection = selections[0]
   const entries: SelectionEntryRow[] = selection
     ? await unwrap(supabase.from('selection_entries').select('*').eq('selection_id', selection.id))
     : []
-  return { selection, entries }
+  return { selection, entries, draft: drafts[0] }
 }
 
-/** Sélection publiée d'un match */
+/** Sélection publiée d'un match, et brouillon enregistré (admins) */
 export function useSelection(matchId: string | undefined) {
   const query = useRealtimeQuery(
     matchId ? `selection:${matchId}` : null,
     () => loadSelection(matchId!),
-    ['weekly_selections', 'selection_entries'],
+    ['weekly_selections', 'selection_entries', 'selection_drafts'],
   )
   const published = useMemo(
     () => (query.data ? fromEntries(query.data.entries) : emptyDraft),
     [query.data],
   )
+  const saved = useMemo(
+    () => (query.data?.draft ? fromEntries(query.data.draft.entries) : null),
+    [query.data],
+  )
 
-  const publish = async (draft: Draft) => {
-    if (!matchId) return
-    await unwrap(supabase.rpc('publish_selection', { p_match_id: matchId, p_entries: toEntries(draft) }))
+  const run = async (request: PromiseLike<{ data: unknown; error: { message: string } | null }>) => {
+    await unwrap(request)
     await query.refresh()
   }
+  const publish = (draft: Draft) =>
+    run(supabase.rpc('publish_selection', { p_match_id: matchId!, p_entries: toEntries(draft) }))
+  const saveDraft = (draft: Draft) =>
+    run(supabase.rpc('save_selection_draft', { p_match_id: matchId!, p_entries: toEntries(draft) }))
+  const discardDraft = () => run(supabase.rpc('discard_selection_draft', { p_match_id: matchId! }))
 
-  return { ...query, published, publishedAt: query.data?.selection?.published_at, publish }
+  return {
+    ...query,
+    published,
+    publishedAt: query.data?.selection?.published_at,
+    saved,
+    savedAt: query.data?.draft?.updated_at,
+    publish,
+    saveDraft,
+    discardDraft,
+  }
 }

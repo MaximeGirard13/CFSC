@@ -33,7 +33,8 @@ export function BenchList({ draft, editable, apply, statusOf, past }: SelectionP
                 {editable && section.canAdd && (
                   <>
                     {draft.starters.length < 10 && (
-                      <Button small onClick={() => apply((d) => addPlayer(d, p.id))}>+ 10</Button>
+                      <Button small onClick={() => apply((d) => addPlayer(d, p.id))}
+                        aria-label="Ajouter aux 10" title="Ajouter aux 10">+</Button>
                     )}
                     <Button small variant="secondary" onClick={() => apply((d) => addSubstitute(d, p.id))}>
                       + Remp.

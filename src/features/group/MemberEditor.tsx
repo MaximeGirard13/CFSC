@@ -13,6 +13,7 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
   const player: DirectoryRow | undefined = playerId ? roster.byId.get(playerId) : undefined
   const [form, setForm] = useState({
     first_name: player?.first_name ?? '',
+    last_name: player?.last_name ?? '',
     nickname: player?.nickname ?? '',
     email: player?.email ?? '',
     position: (player?.position ?? 'Polyvalent') as PlayerPosition,
@@ -38,6 +39,7 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
     event.preventDefault()
     const values = {
       ...form,
+      last_name: form.last_name.trim() || null,
       nickname: form.nickname.trim() || null,
       email: form.email.trim() || null,
       birth_date: form.birth_date || null,
@@ -67,6 +69,9 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
       <form onSubmit={save} className="space-y-3">
         <Field label="Prénom">
           <Input required maxLength={60} value={form.first_name} onChange={(e) => set({ first_name: e.target.value })} />
+        </Field>
+        <Field label="Nom de famille (facultatif)">
+          <Input maxLength={60} autoComplete="family-name" value={form.last_name} onChange={(e) => set({ last_name: e.target.value })} />
         </Field>
         <Field label="Surnom">
           <Input maxLength={40} value={form.nickname} onChange={(e) => set({ nickname: e.target.value })} />

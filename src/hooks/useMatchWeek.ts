@@ -20,6 +20,14 @@ export function useMatchWeek(group: GroupRow) {
     'matches', 'match_early_access',
   ])
   const matches = useMemo(() => query.data?.matches ?? [], [query.data])
+
+  // Annonce les ouvertures de dispos arrivées à l'heure prévue (sans doublon côté serveur)
+  useEffect(() => {
+    const announce = () => void supabase.rpc('announce_open_availability')
+    announce()
+    const timer = window.setInterval(announce, 120_000)
+    return () => window.clearInterval(timer)
+  }, [group.id])
   const [chosenWeek, setWeek] = useState<string | null>(null)
   const [chosenMatch, setMatchId] = useState<string | null>(null)
 

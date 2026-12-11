@@ -32,6 +32,14 @@ export function compositionMessage(context: Context, title: string, turquoise: s
   ].join('\n')
 }
 
+export const availabilityOpenMessage = (context: Context, link: string) =>
+  [
+    '📣 *Les dispos sont ouvertes !*',
+    ...header(context),
+    '',
+    `Indique si tu viens ou non ici :\n${link}`,
+  ].join('\n')
+
 export const inviteMessage = (groupName: string, link: string) =>
   `⚽ Rejoins « ${groupName} » sur l'appli Five du Mercredi :\n${link}`
 

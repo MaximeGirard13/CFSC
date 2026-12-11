@@ -3,7 +3,11 @@ import type { Database } from '@/types/database.types'
 import { env } from './env'
 
 export const supabase = createClient<Database>(env.supabaseUrl, env.supabaseAnonKey, {
-  auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: true },
+  auth: {
+    flowType: 'pkce', persistSession: true, detectSessionInUrl: true,
+    // Connexion par empreinte digitale / Face ID (passkeys, bêta Supabase)
+    experimental: { passkey: true },
+  },
 })
 
 /** Renvoie les données ou lève l'erreur Supabase */

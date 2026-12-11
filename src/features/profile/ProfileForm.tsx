@@ -13,6 +13,7 @@ export function ProfileForm() {
   const { busy, update } = useUpdateMe()
   const [form, setForm] = useState({
     first_name: me.first_name,
+    last_name: me.last_name ?? '',
     nickname: me.nickname ?? '',
     birth_date: me.birth_date ?? '',
     position: me.position as PlayerPosition,
@@ -34,6 +35,7 @@ export function ProfileForm() {
     )) return
     void update({
       ...rest,
+      last_name: form.last_name.trim() || null,
       nickname: form.nickname.trim() || null,
       birth_date: form.birth_date || null,
       phone: form.phone.trim() || null,
@@ -68,6 +70,9 @@ export function ProfileForm() {
         <form onSubmit={save} className="space-y-3">
           <Field label="Prénom">
             <Input required maxLength={60} value={form.first_name} onChange={(e) => set({ first_name: e.target.value })} />
+          </Field>
+          <Field label="Nom de famille">
+            <Input required maxLength={60} autoComplete="family-name" value={form.last_name} onChange={(e) => set({ last_name: e.target.value })} />
           </Field>
           <Field label="Surnom">
             <Input maxLength={40} value={form.nickname} onChange={(e) => set({ nickname: e.target.value })} />

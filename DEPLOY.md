@@ -33,24 +33,24 @@ La configuration est dans `wrangler.jsonc` (site statique, toute adresse inconnu
    `https://five-du-mercredi.<ton-sous-domaine>.workers.dev`.
 
 À chaque envoi de code sur `main`, Cloudflare reconstruit et publie automatiquement.
-Dans la suite du guide, remplace `https://five-du-mercredi.pages.dev` par cette adresse.
+Dans la suite du guide, remplace `https://five-du-mercredi.maxime-g-13.workers.dev` par cette adresse.
 
 ## 3. Brancher l'adresse publique
 
-Remplace `https://five-du-mercredi.pages.dev` par ton adresse réelle si le nom diffère.
+Remplace `https://five-du-mercredi.maxime-g-13.workers.dev` par ton adresse réelle si le nom diffère.
 
 **Supabase > Authentication > URL Configuration**
-- *Site URL* : `https://five-du-mercredi.pages.dev`
-- *Redirect URLs* : garder `http://localhost:5173/**` et ajouter `https://five-du-mercredi.pages.dev/**`
+- *Site URL* : `https://five-du-mercredi.maxime-g-13.workers.dev`
+- *Redirect URLs* : garder `http://localhost:5173/**` et ajouter `https://five-du-mercredi.maxime-g-13.workers.dev/**`
 
 **Google Cloud > Clients > ton client Web**
-- *Origines JavaScript autorisées* : ajouter `https://five-du-mercredi.pages.dev`
+- *Origines JavaScript autorisées* : ajouter `https://five-du-mercredi.maxime-g-13.workers.dev`
 - (l'URI de redirection Supabase ne change pas)
 
 **Google Cloud > Branding**
-- *Page d'accueil* : `https://five-du-mercredi.pages.dev`
-- *Règles de confidentialité* : `https://five-du-mercredi.pages.dev/confidentialite`
-- *Domaines autorisés* : ajouter `five-du-mercredi.pages.dev`
+- *Page d'accueil* : `https://five-du-mercredi.maxime-g-13.workers.dev`
+- *Règles de confidentialité* : `https://five-du-mercredi.maxime-g-13.workers.dev/confidentialite`
+- *Domaines autorisés* : ajouter `maxime-g-13.workers.dev` (Google exige le domaine de premier niveau)
 - Puis **Audience > Publier l'application** : tout le monde peut alors utiliser « Continuer avec Google ».
 
 ## 4. Envoi des emails (fortement conseillé)
@@ -60,6 +60,46 @@ de l'équipe du projet). Pour les confirmations d'inscription et « mot de passe
 **Supabase > Authentication > Emails > SMTP Settings** avec Gmail :
 validation en deux étapes activée sur le compte Google, « mot de passe d'application » créé,
 hôte `smtp.gmail.com`, port `465`, identifiant = l'adresse Gmail.
+
+### Règles de mot de passe (CNIL)
+
+L'appli impose, à la création ou au changement d'un mot de passe : **12 caractères minimum** avec
+majuscule, minuscule, chiffre et caractère spécial, et refuse les mots de passe connus dans des fuites
+(contrôle anonyme Have I Been Pwned). C'est la recommandation de la CNIL (délibération 2022-100) pour
+un mot de passe utilisé seul. Pour que **le serveur** applique la même règle (et pas seulement l'appli) :
+
+**Supabase > Authentication > Sign In / Providers > Email** (ou *Providers > Email*) :
+- *Minimum password length* : `12`
+- *Password requirements* : `Lowercase, uppercase letters, digits and symbols`
+- Laisser *Confirm email* activé.
+
+Les mots de passe déjà créés avec l'ancienne règle (8 caractères) continuent de fonctionner pour se
+connecter, mais seront refusés au prochain changement. La CNIL ne recommande plus de forcer un
+renouvellement périodique. Le blocage après trop d'essais est assuré par Supabase (limites de débit
+intégrées). Les connexions Google et par empreinte évitent d'avoir un mot de passe à retenir.
+
+### Notification « dispos ouvertes » à l'heure exacte (facultatif)
+
+Sans réglage, l'annonce part dès qu'un admin ouvre à tout le groupe, ou au plus tard 2 minutes après
+l'heure d'ouverture si l'appli est ouverte chez quelqu'un. Pour qu'elle parte à la minute près même
+si personne n'a l'appli ouverte : **Supabase > Integrations > Cron** (activer pg_cron), puis dans le
+SQL Editor :
+
+```sql
+select cron.schedule('annonce-dispos', '*/5 * * * *', $$ select private.announce_open_availability() $$);
+```
+
+### Empreinte digitale / Face ID (passkeys)
+
+**Supabase > Authentication > Passkeys** : activer *Enable Passkey authentication*, puis :
+- *Relying Party Display Name* : `Five du Mercredi`
+- *Relying Party ID* : `five-du-mercredi.maxime-g-13.workers.dev` (sans https://)
+- *Relying Party Origins* : `https://five-du-mercredi.maxime-g-13.workers.dev`
+
+Ne plus changer ces valeurs ensuite : un changement d'identifiant ou de domaine rend inutilisables
+toutes les empreintes déjà enregistrées. L'empreinte ne fonctionne donc que sur le site en ligne,
+pas sur `localhost`. Chaque joueur l'active dans *Mon compte > Sécurité*, après une première
+connexion par Google ou email.
 
 ## 5. Tâches automatiques GitHub
 

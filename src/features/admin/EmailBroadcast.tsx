@@ -19,7 +19,7 @@ export function EmailBroadcast() {
     () => unwrap(supabase.from('players').select('*').eq('group_id', group.id).is('deleted_at', null)),
     ['players'],
   )
-  const emails = (data ?? []).flatMap((p) => (p.email && p.notification_prefs[type].email ? [p.email] : []))
+  const emails = (data ?? []).flatMap((p) => (p.email && p.notification_prefs[type]?.email ? [p.email] : []))
   const match = week.match
   const when = match
     ? `${formatLongDate(match.scheduled_at, timezone)} à ${formatTime(match.scheduled_at, timezone)}`

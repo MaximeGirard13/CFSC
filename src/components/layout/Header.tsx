@@ -1,4 +1,4 @@
-import { Shield, UserRound } from 'lucide-react'
+import { LogOut, Shield, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useApp } from '@/context/AppContext'
@@ -46,6 +46,10 @@ export function Header() {
             <Link to="/admin" className={iconLink} aria-label="Administration"><Shield className="size-5" /></Link>
           )}
           <Link to="/compte" className={iconLink} aria-label="Mon compte"><UserRound className="size-5" /></Link>
+          <button type="button" className={iconLink} aria-label="Se déconnecter" title="Se déconnecter"
+            onClick={() => window.confirm('Te déconnecter ?') && void supabase.auth.signOut()}>
+            <LogOut className="size-5" />
+          </button>
         </div>
         <WeekSelector />
       </div>

@@ -7,8 +7,9 @@ import { useRealtimeQuery } from './useRealtimeQuery'
 
 export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
   match_rescheduled: 'Changement de date ou d’heure',
-  selection_published: 'Les 10 sont enregistrés',
+  selection_published: 'Les 10 sont publiés',
   composition_final: 'Compo définitive enregistrée',
+  availability_opened: 'Les dispos sont ouvertes',
 }
 
 export function describeNotification(n: NotificationRow, timezone: string) {
@@ -18,8 +19,14 @@ export function describeNotification(n: NotificationRow, timezone: string) {
       ? { title: 'Match annulé', body: `Le match du ${when(n.payload.old)} est annulé.` }
       : { title: 'Match décalé', body: `Nouveau rendez-vous : ${when(n.payload.new)}.` }
   }
+  if (n.type === 'availability_opened') {
+    return {
+      title: 'Les dispos sont ouvertes',
+      body: `Dis si tu viens au match du ${when(n.payload.scheduled_at)}.`,
+    }
+  }
   if (n.type === 'selection_published') {
-    return { title: 'Les 10 sont enregistrés', body: 'Va voir si tu es dans la liste !' }
+    return { title: 'Les 10 sont publiés', body: 'Va voir si tu es dans la liste !' }
   }
   return { title: 'Compo définitive', body: `« ${n.payload.title ?? ''} » a été retenue.` }
 }
@@ -42,7 +49,7 @@ export function useNotifications(me: PlayerRow, timezone: string) {
     if (!query.data) return
     if (seen.current) {
       for (const n of query.data.filter((item) => !seen.current!.has(item.id))) {
-        if (me.notification_prefs[n.type]?.push) {
+        if (me.notification_prefs[n.type]?.push ?? true) {
           const { title, body } = describeNotification(n, timezone)
           void showNotification(title, body, n.id)
         }

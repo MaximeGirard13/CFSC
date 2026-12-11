@@ -42,6 +42,7 @@ function RequestForm({ request, onSubmitted }: { request?: AccountRequestRow; on
   const [form, setForm] = useState({
     code: readInviteCode() ?? '',
     firstName: request?.first_name ?? '',
+    lastName: request?.last_name ?? '',
     nickname: request?.nickname ?? '',
     birthDate: request?.birth_date ?? '',
     position: (request?.position ?? 'Polyvalent') as PlayerPosition,
@@ -57,6 +58,7 @@ function RequestForm({ request, onSubmitted }: { request?: AccountRequestRow; on
         supabase.rpc('submit_access_request', {
           p_invite_code: form.code || null, p_first_name: form.firstName, p_nickname: form.nickname,
           p_birth_date: form.birthDate || null, p_position: form.position, p_consent: form.consent,
+          p_last_name: form.lastName.trim() || null,
         }),
       )
       await onSubmitted()
@@ -68,6 +70,9 @@ function RequestForm({ request, onSubmitted }: { request?: AccountRequestRow; on
       <p className="text-sm text-slate-300">Présente-toi pour que l’administrateur puisse te valider.</p>
       <Field label="Prénom">
         <Input required maxLength={60} value={form.firstName} onChange={(e) => set({ firstName: e.target.value })} />
+      </Field>
+      <Field label="Nom de famille">
+        <Input required maxLength={60} autoComplete="family-name" value={form.lastName} onChange={(e) => set({ lastName: e.target.value })} />
       </Field>
       <Field label="Surnom (facultatif)">
         <Input maxLength={40} value={form.nickname} onChange={(e) => set({ nickname: e.target.value })} />

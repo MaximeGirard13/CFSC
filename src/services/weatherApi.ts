@@ -1,4 +1,4 @@
-// Prévisions Open-Meteo autour du match, par tranches de 30 minutes
+// Prévisions Open-Meteo le soir du match, par tranches de 30 minutes
 
 export type WeatherSlot = {
   time: string
@@ -13,16 +13,16 @@ export type WeatherSlot = {
 const VARIABLES = 'temperature_2m,apparent_temperature,precipitation_probability,wind_speed_10m,weather_code,is_day'
 const HALF_HOUR = 1800
 
-/** De 30 min avant le coup d'envoi à 2 h 30 après */
-export function slotTimes(kickoff: string) {
-  const start = Math.round(new Date(kickoff).getTime() / 1000 / 900) * 900 - HALF_HOUR
-  return Array.from({ length: 7 }, (_, i) => start + i * HALF_HOUR)
+/** 8 créneaux de 30 min à partir de l'heure donnée (20h30 → minuit) */
+export function slotTimes(start: string) {
+  const first = Math.round(new Date(start).getTime() / 1000 / 900) * 900
+  return Array.from({ length: 8 }, (_, i) => first + i * HALF_HOUR)
 }
 
 type Response15 = { minutely_15?: Record<string, (number | null)[]> }
 
-export async function matchForecast(lat: number, lon: number, kickoff: string, signal?: AbortSignal) {
-  const times = slotTimes(kickoff)
+export async function matchForecast(lat: number, lon: number, start: string, signal?: AbortSignal) {
+  const times = slotTimes(start)
   const iso = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 16)
   const params = new URLSearchParams({
     latitude: String(lat), longitude: String(lon), minutely_15: VARIABLES, timeformat: 'unixtime',

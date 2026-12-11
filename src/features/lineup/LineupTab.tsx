@@ -30,7 +30,7 @@ function MatchLineups({ match }: { match: MatchRow }) {
       )}
       {!locked && starters.length < MAX_STARTERS && (
         <EmptyState>
-          Il faut les 10 enregistrés pour composer les équipes ({starters.length}/10 pour l’instant).
+          Il faut que les 10 soient publiés pour composer les équipes ({starters.length}/10 pour l’instant).
         </EmptyState>
       )}
       <CompositionList match={match} starters={starters} api={compositions}

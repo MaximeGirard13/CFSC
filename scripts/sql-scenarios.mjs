@@ -34,7 +34,7 @@ export async function scenarios(t) {
 
   await t.rejects('demande sans consentement refusée', stranger,
     `select submit_access_request(null, 'Chris', null, null, 'Milieu', false)`)
-  await t.as(stranger, `select submit_access_request(null, 'Chris', null, null, 'Milieu', true)`)
+  await t.as(stranger, `select submit_access_request(null, 'Chris', null, null, 'Milieu', true, ' Durand ')`)
   const names = ['Chris', 'Alex', 'Flo', 'Ju', 'Nico', 'Seb', 'Tom', 'Ben', 'Lucas', 'Hugo', 'chris']
   const [{ n }] = await t.as(boss, 'select bulk_create_players($1, $2) as n', [GROUP, names])
   t.check('import rapide dédoublonné', n === 10)
@@ -42,6 +42,8 @@ export async function scenarios(t) {
   const [{ id: requestId }] = await t.admin(`select id from account_requests where status = 'pending'`)
   await t.as(boss, 'select approve_account_request($1, $2)', [requestId, chrisId])
   t.check('fusion avec la fiche existante', (await playerOf(stranger)) === chrisId)
+    t.check('nom de famille repris de la demande',
+    (await t.as(member, 'select last_name from players_directory where id = $1', [chrisId]))[0]?.last_name === 'Durand')
 
   const [{ week }] = await t.admin(`select (date_trunc('week', now())::date + 16) as week`)
   await t.as(member, 'select ensure_week_matches($1, $2)', [GROUP, week])
@@ -54,7 +56,15 @@ export async function scenarios(t) {
 
   const setAvailable = `insert into availabilities (match_id, player_id, status) values ($1, $2, 'available')`
   await t.rejects('dispos fermées avant ouverture', member, setAvailable, [match.id, memberId])
+  t.check('dispos fermées : aucune annonce', (await t.as(member, 'select announce_open_availability() as n'))[0].n === 0)
   await t.as(boss, `update matches set availability_mode = 'all' where id = $1`, [match.id])
+  t.check('ouverture à tous : une annonce', (await t.admin(`select * from notifications_feed where type = 'availability_opened'`)).length === 1)
+  t.check('membre : voit l’annonce', (await t.as(member, `select * from notifications_feed where type = 'availability_opened'`)).length === 1)
+  t.check('aucune annonce en double', (await t.as(member, 'select announce_open_availability() as n'))[0].n === 0 &&
+    (await t.admin(`select * from notifications_feed where type = 'availability_opened'`)).length === 1)
+  await t.as(boss, `update matches set availability_mode = 'players' where id = $1`, [match.id])
+  await t.as(boss, `update matches set availability_mode = 'all' where id = $1`, [match.id])
+  t.check('réouverture : nouvelle annonce', (await t.admin(`select * from notifications_feed where type = 'availability_opened'`)).length === 2)
   await t.as(member, setAvailable, [match.id, memberId])
   await t.rejects('membre : pas la dispo d’un autre', member, setAvailable, [match.id, chrisId])
   await t.as(boss, setAvailable, [match.id, chrisId])
@@ -65,7 +75,19 @@ export async function scenarios(t) {
   await t.rejects('membre : ne publie pas les 10', member, 'select publish_selection($1, $2)', [match.id, JSON.stringify(entries)])
   await t.rejects('invité jamais remplaçant', boss, 'select publish_selection($1, $2)',
     [match.id, JSON.stringify([{ slot_type: 'substitute', guest_name: 'Invité' }])])
+  const saveDraft = 'select save_selection_draft($1, $2)'
+  await t.rejects('membre : pas de brouillon', member, saveDraft, [match.id, JSON.stringify(entries)])
+  await t.as(boss, saveDraft, [match.id, JSON.stringify(entries)])
+  await t.as(boss, saveDraft, [match.id, JSON.stringify(entries.slice(0, 3))])
+  const draftOf = (uid) => t.as(uid, 'select * from selection_drafts where match_id = $1', [match.id])
+  t.check('brouillon visible de l’admin', (await draftOf(boss))[0]?.entries.length === 3)
+  t.check('brouillon invisible des membres', (await draftOf(member)).length === 0)
+  await t.rejects('membre : écriture directe du brouillon interdite', member,
+    `insert into selection_drafts (match_id) values ($1)`, [match.id])
+  t.check('brouillon sans notification',
+    (await t.admin(`select * from notifications_feed where type = 'selection_published'`)).length === 0)
   await t.as(boss, 'select publish_selection($1, $2)', [match.id, JSON.stringify(entries)])
+  t.check('publier efface le brouillon', (await draftOf(boss)).length === 0)
 
   const teams = [ids.slice(0, 5), ids.slice(5, 10)].map((x) => JSON.stringify(x))
   const propose = 'select propose_composition($1, $2, $3) as r'
@@ -92,13 +114,16 @@ export async function scenarios(t) {
   await t.rejects('match passé : dispos verrouillées', boss, setAvailable, [match.id, bossId])
   await t.as(boss, 'select archive_composition($1, 5::smallint, 3::smallint)', [first.r.id])
   t.check('historique archivé', (await t.as(member, 'select * from composition_history')).length === 1)
-  const types = (await t.as(member, 'select type from notifications_feed')).map((r) => r.type).sort()
-  t.check('notifications créées', types.join() === 'match_rescheduled,selection_published,composition_final'
-    .split(',').sort().join())
+  const types = [...new Set((await t.as(member, 'select type from notifications_feed')).map((r) => r.type))].sort()
+  t.check('notifications créées', types.join() ===
+    'availability_opened,match_rescheduled,selection_published,composition_final'.split(',').sort().join())
 
   const [exported] = await t.as(member, 'select export_my_data() as d')
   t.check('export JSON', exported.d.profiles.length === 1)
+  await t.as(member, "update players set last_name = 'Girard' where id = $1", [memberId])
   await t.as(member, 'select anonymize_player($1)', [memberId])
+  t.check('nom de famille effacé à l’anonymisation',
+    (await t.admin('select last_name from players where id = $1', [memberId]))[0].last_name === null)
   const [history] = await t.admin('select * from composition_history')
   t.check('anonymisation des archives', JSON.stringify(history).includes('Joueur anonymisé') &&
     !JSON.stringify(history).includes('Maxime 2'))

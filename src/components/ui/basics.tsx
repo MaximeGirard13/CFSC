@@ -20,14 +20,17 @@ export function Button({
   return <button type="button" {...props} className={`${buttonClass(variant, small)} ${className}`} />
 }
 
-export function Card({ title, action, children, className = '' }: {
-  title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string
+export function Card({ title, subtitle, action, children, className = '' }: {
+  title?: ReactNode; subtitle?: ReactNode; action?: ReactNode; children: ReactNode; className?: string
 }) {
   return (
     <section className={`rounded-2xl border border-slate-800 bg-slate-900 p-4 ${className}`}>
       {(title || action) && (
         <header className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-base font-bold">{title}</h2>
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-bold">{title}</h2>
+            {subtitle && <p className="text-xs text-slate-400">{subtitle}</p>}
+          </div>
           {action}
         </header>
       )}

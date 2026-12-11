@@ -16,7 +16,11 @@ export function NotificationPrefs() {
     void update({
       notification_prefs: {
         ...me.notification_prefs,
-        [type]: { ...me.notification_prefs[type], [channel]: value },
+        [type]: {
+          push: me.notification_prefs[type]?.push ?? true,
+          email: me.notification_prefs[type]?.email ?? false,
+          [channel]: value,
+        },
       },
     })
 
@@ -37,9 +41,9 @@ export function NotificationPrefs() {
       {(Object.keys(NOTIFICATION_LABELS) as NotificationType[]).map((type) => (
         <fieldset key={type} className="mt-3 border-t border-slate-800 pt-2">
           <legend className="text-sm font-bold">{NOTIFICATION_LABELS[type]}</legend>
-          <Toggle label="Notification sur l’appareil" checked={me.notification_prefs[type].push} disabled={busy}
+          <Toggle label="Notification sur l’appareil" checked={me.notification_prefs[type]?.push ?? true} disabled={busy}
             onChange={(v) => toggle(type, 'push', v)} />
-          <Toggle label="Par email (envoyé par un admin)" checked={me.notification_prefs[type].email} disabled={busy}
+          <Toggle label="Par email (envoyé par un admin)" checked={me.notification_prefs[type]?.email ?? false} disabled={busy}
             onChange={(v) => toggle(type, 'email', v)} />
         </fieldset>
       ))}

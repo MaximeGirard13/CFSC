@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/basics'
 import { Field, Input } from '@/components/ui/forms'
+import { PasswordField } from '@/components/ui/PasswordField'
+import { isStrongPassword } from '@/domain/password'
+import { newPasswordError } from '@/lib/passwordPolicy'
 import { useAction, useToast } from '@/components/ui/Toast'
 import { supabase, unwrap } from '@/lib/supabase'
 import { readInviteCode } from './invite'
@@ -20,6 +23,8 @@ export function EmailAuthForm() {
       if (mode === 'signin') {
         await unwrap(supabase.auth.signInWithPassword({ email, password }))
       } else if (mode === 'signup') {
+        const problem = await newPasswordError(password)
+        if (problem) throw new Error(problem)
         await unwrap(
           supabase.auth.signUp({
             email,
@@ -45,15 +50,11 @@ export function EmailAuthForm() {
         <Input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </Field>
       {mode !== 'forgot' && (
-        <Field label="Mot de passe" hint={mode === 'signup' ? '8 caractères minimum' : undefined}>
-          <Input
-            type="password" required minLength={mode === 'signup' ? 8 : undefined}
-            autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-            value={password} onChange={(e) => setPassword(e.target.value)}
-          />
-        </Field>
+        <PasswordField label="Mot de passe" value={password} onChange={setPassword} creating={mode === 'signup'} />
       )}
-      <Button type="submit" disabled={busy} className="w-full">{submitLabel}</Button>
+      <Button type="submit" disabled={busy || (mode === 'signup' && !isStrongPassword(password))} className="w-full">
+        {submitLabel}
+      </Button>
       <div className="flex justify-between text-sm text-cyan-300">
         <button type="button" onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')}>
           {mode === 'signin' ? 'Créer un compte' : 'J’ai déjà un compte'}

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Button, EmptyState, Spinner, buttonClass } from '@/components/ui/basics'
+import { EmptyState, Spinner, buttonClass } from '@/components/ui/basics'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { absenceOn, effectiveStatus } from '@/domain/availability'
@@ -9,6 +9,7 @@ import { useAvailabilities } from '@/hooks/useAvailabilities'
 import { useSelection } from '@/hooks/useSelection'
 import type { MatchRow } from '@/types/database.types'
 import { BenchList } from './BenchList'
+import { DraftBar } from './DraftBar'
 import { GuestPlayerForm } from './GuestPlayerForm'
 import { StartersGrid } from './StartersGrid'
 import { SubstitutesList } from './SubstitutesList'
@@ -32,7 +33,7 @@ function MatchSelection({ match }: { match: MatchRow }) {
     () => new Set(locked ? [] : roster.players.filter((p) => absenceOn(p, day)).map((p) => p.id)),
     [roster.players, day, locked],
   )
-  const { draft, dirty, apply, reset } = useSelectionDraft(selection.published, absentIds)
+  const { draft, dirty, apply, reset } = useSelectionDraft(selection.saved ?? selection.published, absentIds)
   const { busy, run } = useAction()
   const editable = me.is_admin && !locked
 
@@ -44,7 +45,14 @@ function MatchSelection({ match }: { match: MatchRow }) {
   }
 
   const publish = async () => {
-    if (await run(() => selection.publish(draft), 'Les 10 sont enregistrés')) reset()
+    if (await run(() => selection.publish(draft), 'Les 10 sont publiés')) reset()
+  }
+  const saveDraft = async () => {
+    if (await run(() => selection.saveDraft(draft), 'Brouillon enregistré')) reset()
+  }
+  const discardDraft = async () => {
+    if (!window.confirm('Abandonner le brouillon et revenir à la version publiée ?')) return
+    if (await run(() => selection.discardDraft(), 'Brouillon abandonné')) reset()
   }
 
   const message = selectionMessage(
@@ -55,7 +63,7 @@ function MatchSelection({ match }: { match: MatchRow }) {
 
   return (
     <>
-      {!selection.publishedAt && !editable && <EmptyState>Les 10 ne sont pas encore enregistrés.</EmptyState>}
+      {!selection.publishedAt && !editable && <EmptyState>Les 10 ne sont pas encore publiés.</EmptyState>}
       {(selection.publishedAt || editable) && (
         <>
           <StartersGrid draft={draft} editable={editable} apply={apply} statusOf={statusOf} />
@@ -65,19 +73,16 @@ function MatchSelection({ match }: { match: MatchRow }) {
       {editable && <GuestPlayerForm draft={draft} apply={apply} />}
       <BenchList draft={draft} editable={editable} apply={apply} statusOf={statusOf} past={locked} />
 
-      {selection.publishedAt && !dirty && (
+      {selection.publishedAt && !dirty && !selection.saved && (
         <a href={whatsappUrl(message)} target="_blank" rel="noreferrer" className={`${buttonClass('whatsapp')} w-full`}>
           Partager sur WhatsApp
         </a>
       )}
-      {editable && (dirty || !selection.publishedAt) && (
-        <div className="sticky bottom-20 flex gap-2 rounded-2xl border border-amber-500/40 bg-slate-900 p-3">
-          <p className="flex-1 self-center text-xs text-amber-200">Brouillon non publié</p>
-          {dirty && <Button small variant="ghost" onClick={reset}>Annuler</Button>}
-          <Button small disabled={busy || draft.starters.length === 0} onClick={() => void publish()}>
-            Enregistrer
-          </Button>
-        </div>
+      {editable && (
+        <DraftBar dirty={dirty} savedAt={selection.savedAt} published={Boolean(selection.publishedAt)}
+          empty={draft.starters.length === 0} busy={busy} timezone={timezone}
+          onCancel={reset} onSave={() => void saveDraft()}
+          onDiscard={() => void discardDraft()} onPublish={() => void publish()} />
       )}
     </>
   )

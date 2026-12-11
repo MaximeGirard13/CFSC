@@ -2,9 +2,10 @@ import { Card } from '@/components/ui/basics'
 
 export const GDPR_SECTIONS = [
   ['Finalité', 'Organiser les matchs du groupe : disponibilités, sélection, équipes, historique.'],
-  ['Données', 'Prénom, email et poste. Facultatif : surnom, date de naissance, téléphone, adresse. Le statut « blessé » est visible du groupe tant que tu l’actives.'],
+  ['Données', 'Prénom, nom de famille, email et poste. Facultatif : surnom, date de naissance, téléphone, adresse. Le statut « blessé » est visible du groupe tant que tu l’actives.'],
   ['Qui voit quoi', 'Les membres voient prénom, surnom, poste, date de naissance et statuts. Ton email seulement si tu l’autorises. Téléphone et adresse : toi et les administrateurs.'],
-  ['Hébergement', 'Données chez Supabase. Services externes : Open-Meteo (météo du terrain) et, avec ton accord, API Adresse et OSRM (trajet).'],
+  ['Connexion', 'Ton mot de passe est stocké sous forme chiffrée (hachage) : personne ne peut le lire, pas même les administrateurs. À sa création, il est comparé à une liste de mots de passe déjà piratés (Have I Been Pwned) : seuls 5 caractères d’une empreinte anonyme sont envoyés, jamais le mot de passe. Si tu actives l’empreinte digitale ou Face ID, elle reste sur ton appareil.'],
+  ['Hébergement', 'Données chez Supabase. Services externes : Open-Meteo (météo du terrain), Have I Been Pwned (contrôle anonyme des mots de passe) et, avec ton accord, API Adresse et OSRM (trajet).'],
   ['Durées', 'Demandes d’inscription purgées après 30 jours, journal d’audit après 90 jours.'],
   ['Tes droits', 'Accès, rectification, export et effacement depuis Mon compte > Données & RGPD, ou auprès d’un administrateur. Réclamation possible auprès de la CNIL.'],
 ] as const
