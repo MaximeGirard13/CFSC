@@ -7,12 +7,12 @@
 // SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis automatiquement.
 //
 // Quota gratuit Footbar : 100 requêtes par semaine pour toute l'appli. Chaque recherche de séance en coûte 2
-// (liste + détail) : le résultat est donc conservé, et une nouvelle recherche n'est faite qu'au bout de 10 minutes.
+// (liste + détail) : le résultat est donc conservé, et une nouvelle recherche n'est faite qu'au bout de 2 minutes.
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const API = 'https://api.footbar.com'
-const MIN_DELAY_MS = 10 * 60_000
+const MIN_DELAY_MS = 2 * 60_000
 const WINDOW_MARGIN_MS = 3 * 3600_000
 const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 
@@ -90,14 +90,18 @@ async function footbarGet(token: string, path: string) {
 
 const isoUtc = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z')
 
-type SessionSummary = { id: number; start_date: string; stop_date: string; match_type: string }
+type SessionSummary = {
+  id: number; start_date: string; stop_date: string | null; match_type: string; duration: number | null
+}
 
-/** La séance qui recouvre le plus le créneau du match */
+/** La séance qui recouvre le plus le créneau du match (fin déduite de la durée si Footbar ne la donne pas) */
 function bestSession(sessions: SessionSummary[], from: number, to: number) {
   let best: SessionSummary | null = null
   let bestOverlap = 60_000
   for (const s of sessions) {
-    const overlap = Math.min(Date.parse(s.stop_date), to) - Math.max(Date.parse(s.start_date), from)
+    const start = Date.parse(s.start_date)
+    const stop = s.stop_date ? Date.parse(s.stop_date) : start + (s.duration ?? 0) * 1000
+    const overlap = Math.min(stop, to) - Math.max(start, from)
     if (overlap > bestOverlap) { best = s; bestOverlap = overlap }
   }
   return best
@@ -135,7 +139,8 @@ async function sync(userId: string, matchId: string) {
   const { data: cached } = await supabase
     .from('footbar_sessions').select('data').eq('user_id', userId).eq('match_id', matchId).maybeSingle()
   const recent = connection.last_sync_at && Date.now() - Date.parse(connection.last_sync_at) < MIN_DELAY_MS
-  if (cached || recent) return reply({ session: cached?.data ?? null, cached: true })
+  if (cached) return reply({ session: cached.data, cached: true })
+  if (recent) return reply({ session: null, throttled: true })
 
   try {
     const token = await freshAccessToken(userId, connection.tokens_enc)
@@ -147,8 +152,11 @@ async function sync(userId: string, matchId: string) {
         `&start_date_before=${encodeURIComponent(isoUtc(end + WINDOW_MARGIN_MS))}`,
     )
     await supabase.from('footbar_connections').update({ last_sync_at: new Date().toISOString() }).eq('user_id', userId)
-    const found = bestSession(list.results ?? [], start, end)
-    if (!found) return reply({ session: null })
+    const sessions: SessionSummary[] = list.results ?? []
+    console.log(`Footbar : ${sessions.length} séance(s) dans la fenêtre du match ${matchId}`)
+    const found = bestSession(sessions, start, end)
+    // « seen » : combien de séances Footbar a renvoyées autour du match (pour expliquer l'absence de résultat)
+    if (!found) return reply({ session: null, seen: sessions.length })
 
     const detail = await footbarGet(token, `/v2/session/detail/?id=${found.id}`)
     const session = Array.isArray(detail.results) ? detail.results[0] : detail

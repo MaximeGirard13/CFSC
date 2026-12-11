@@ -90,9 +90,13 @@ export default function StatsTab() {
             </>
           ) : (
             <p className="text-sm text-slate-300">
-              {footbar.searched
-                ? 'Aucune séance Footbar trouvée pour ce match. Synchronise ton capteur dans l’appli Footbar, puis touche « Actualiser ».'
-                : 'Touche « Actualiser » pour aller chercher ta séance de ce match.'}
+              {!footbar.searched && 'Touche « Actualiser » pour aller chercher ta séance de ce match.'}
+              {footbar.searched && footbar.outcome.throttled &&
+                'Une recherche vient d’être faite : patiente environ 2 minutes avant de réessayer.'}
+              {footbar.searched && !footbar.outcome.throttled && footbar.outcome.seen === 0 &&
+                'Footbar ne renvoie aucune séance autour de l’heure de ce match. Synchronise ton capteur dans l’appli Footbar, puis touche « Actualiser ».'}
+              {footbar.searched && !footbar.outcome.throttled && (footbar.outcome.seen ?? 0) > 0 &&
+                `Footbar a renvoyé ${footbar.outcome.seen} séance(s) autour du match, mais aucune ne recoupe son horaire.`}
             </p>
           )}
           <div className="mt-3">{attribution}</div>

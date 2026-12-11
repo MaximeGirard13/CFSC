@@ -79,7 +79,7 @@ export async function completeFootbarAuth(params: URLSearchParams) {
 
 /** Cherche (ou relit) la séance Footbar du joueur pour ce match */
 export const syncFootbarSession = (matchId: string) =>
-  call<{ session: FootbarSession | null }>({ action: 'sync', match_id: matchId })
+  call<{ session: FootbarSession | null; seen?: number; throttled?: boolean }>({ action: 'sync', match_id: matchId })
 
 export async function disconnectFootbar() {
   const { error } = await supabase.rpc('disconnect_footbar')

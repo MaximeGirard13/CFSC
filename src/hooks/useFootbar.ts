@@ -7,6 +7,8 @@ export function useFootbar(matchId: string | undefined) {
   const [connected, setConnected] = useState<boolean | null>(null)
   const [session, setSession] = useState<FootbarSession | null>(null)
   const [searched, setSearched] = useState(false)
+  // Pourquoi aucune séance : combien Footbar en a vu autour du match, ou recherche trop récente
+  const [outcome, setOutcome] = useState<{ seen?: number; throttled?: boolean }>({})
 
   const load = useCallback(async () => {
     const connection = await unwrap(
@@ -30,9 +32,10 @@ export function useFootbar(matchId: string | undefined) {
     if (!matchId) return
     const result = await syncFootbarSession(matchId)
     setSession(result.session)
+    setOutcome({ seen: result.seen, throttled: result.throttled })
     setSearched(true)
     await load()
   }
 
-  return { connected, session, searched, sync, reload: load }
+  return { connected, session, searched, outcome, sync, reload: load }
 }
