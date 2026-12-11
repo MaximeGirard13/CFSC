@@ -37,7 +37,7 @@ export function MemberList() {
           const s = stats.get(p.id)
           return (
             <li key={p.id} className="flex items-center gap-3 py-3">
-              <Avatar name={displayName(p)} />
+              <Avatar name={displayName(p)} src={roster.avatarOf(p.id)} />
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-1 text-sm font-semibold">
                   {p.first_name}{p.last_name && ` ${p.last_name}`}

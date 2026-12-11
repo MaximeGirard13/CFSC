@@ -21,6 +21,7 @@ export type GroupRow = {
 
 export type DirectoryRow = {
   id: string; group_id: string; first_name: string; last_name: string | null; nickname: string | null
+  avatar_path: string | null
   position: PlayerPosition; birth_date: string | null
   is_admin: boolean; is_protected_default: boolean
   is_long_absent: boolean; long_absent_since: string | null; long_absent_until: string | null
@@ -116,6 +117,19 @@ export type Database = {
     Views: { players_directory: { Row: DirectoryRow; Relationships: [] } }
     Functions: {
       claim_player_profile: Fn<Record<string, never>, null>
+      join_group: Fn<{
+        p_invite_code: string; p_first_name: string; p_last_name: string | null; p_nickname: string | null
+        p_birth_date: string | null; p_position: PlayerPosition; p_consent: boolean
+        p_claim_player_id: string | null
+      }, string>
+      list_claimable_players: Fn<
+        { p_invite_code: string }, { id: string; first_name: string; nickname: string | null }[]
+      >
+      create_group: Fn<{ p_name: string }, string>
+      save_push_subscription: Fn<{
+        p_player_id: string; p_endpoint: string; p_p256dh: string; p_auth: string; p_user_agent: string | null
+      }, null>
+      delete_push_subscription: Fn<{ p_endpoint: string }, null>
       submit_access_request: Fn<{
         p_invite_code: string | null; p_first_name: string; p_nickname: string
         p_birth_date: string | null; p_position: PlayerPosition; p_consent: boolean; p_last_name: string | null

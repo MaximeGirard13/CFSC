@@ -23,7 +23,8 @@ export function InvitePanel() {
   return (
     <Card title="Inviter dans le groupe">
       <p className="mb-2 text-sm text-slate-400">
-        Partage ce lien sur WhatsApp. Chaque inscription arrive dans « Demandes » pour validation.
+        Partage ce lien sur WhatsApp : toute personne qui l’ouvre et s’inscrit rejoint le groupe directement.
+        S’il circule trop, génère un nouveau lien : l’ancien ne marchera plus.
       </p>
       <p className="mb-3 rounded-xl bg-slate-950 p-3 text-xs break-all text-cyan-300">{link}</p>
       <div className="flex flex-wrap gap-2">

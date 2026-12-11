@@ -5,6 +5,7 @@ import { Field, Input, Toggle } from '@/components/ui/forms'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { DELETE_CONFIRMATION, deletionBlocker } from '@/domain/gdpr'
+import { removeAvatarFile } from '@/lib/avatars'
 import { supabase, unwrap } from '@/lib/supabase'
 import { GdprCharter } from './GdprCharter'
 import { useUpdateMe } from './useUpdateMe'
@@ -26,15 +27,17 @@ export function GdprPanel() {
     })
 
   const eraseOptional = () => {
-    if (!window.confirm('Effacer surnom, date de naissance, téléphone et adresse ?')) return
+    if (!window.confirm('Effacer surnom, photo, date de naissance, téléphone et adresse ?')) return
+    void removeAvatarFile(me.avatar_path)
     void update({
-      nickname: null, birth_date: null, phone: null, home_address: null, home_lat: null, home_lon: null,
+      avatar_path: null, nickname: null, birth_date: null, phone: null, home_address: null, home_lat: null, home_lon: null,
       share_contact_with_group: false, allow_external_geocoding: false,
     }, 'Données facultatives effacées')
   }
 
   const deleteAccount = () =>
     action.run(async () => {
+      await removeAvatarFile(me.avatar_path)
       await unwrap(supabase.rpc('anonymize_player', { p_player_id: me.id }))
       await supabase.auth.signOut({ scope: 'local' })
     })

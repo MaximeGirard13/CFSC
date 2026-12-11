@@ -1,6 +1,6 @@
 // Hébergement Cloudflare Workers (fichiers statiques uniquement, aucun code serveur)
 {
-  "name": "five-du-mercredi",
+  "name": "cfsc",
   "compatibility_date": "2026-06-01",
   "assets": {
     "directory": "./dist",

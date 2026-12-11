@@ -5,6 +5,7 @@ import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { AddressAutocomplete } from '@/features/route-weather/AddressAutocomplete'
 import { supabase, unwrap } from '@/lib/supabase'
+import { GroupLogo } from './GroupLogo'
 
 const WEEKDAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
 
@@ -47,6 +48,7 @@ export function GroupSettings() {
 
   return (
     <form onSubmit={save} className="space-y-4">
+      <GroupLogo />
       <Card title="Groupe et terrain">
         <div className="space-y-3">
           <Field label="Nom du groupe">

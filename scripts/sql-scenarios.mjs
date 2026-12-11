@@ -118,12 +118,89 @@ export async function scenarios(t) {
   t.check('notifications créées', types.join() ===
     'availability_opened,match_rescheduled,selection_published,composition_final'.split(',').sort().join())
 
+  // Inscription directe par code d'invitation
+  const [{ invite_code: code }] = await t.admin('select invite_code from groups where id = $1', [GROUP])
+  const newbie = await signUp('nouveau@example.com')
+  const joinArgs = (c, consent = true, claim = null) =>
+    [c, 'Nouveau', 'Dupont', null, null, 'Milieu', consent, claim]
+  const join = 'select join_group($1, $2, $3, $4, $5, $6, $7, $8) as gid'
+  await t.rejects('code inconnu refusé', newbie, join, joinArgs('nimportequoi'))
+  await t.rejects('sans consentement refusé', newbie, join, joinArgs(code, false))
+  const claimable = await t.as(newbie, 'select * from list_claimable_players($1)', [code])
+  t.check('fiches reprenables : sans compte seulement',
+    claimable.some((r) => r.first_name === 'Alex') && !claimable.some((r) => r.first_name === 'Chris'))
+  const alex = claimable.find((r) => r.first_name === 'Alex')
+  await t.rejects('fiche déjà liée non reprenable', newbie, join, joinArgs(code, true, chrisId))
+  const [{ gid: joined }] = await t.as(newbie, join, joinArgs(code, true, alex.id))
+  t.check('reprise de fiche par le lien', joined === GROUP && (await playerOf(newbie)) === alex.id)
+  const newbie2 = await signUp('nouveau2@example.com')
+  await t.as(newbie2, join, joinArgs(code))
+  t.check('nouvelle fiche créée', Boolean(await playerOf(newbie2)))
+  t.check('inscription : membre voit l’annuaire',
+    (await t.as(newbie2, 'select * from players_directory')).length > 5)
+
+  // Création d'un groupe
+  const loner = await signUp('seul@example.com')
+  await t.rejects('sans groupe : pas de création', loner, 'select create_group($1)', ['Mon équipe'])
+  const [{ create_group: mine }] = await t.as(newbie2, 'select create_group($1)', ['Les Lions d’été'])
+  const created = (await t.admin('select * from groups where id = $1', [mine]))[0]
+  t.check('groupe créé avec un identifiant lisible', created.slug === 'les-lions-d-ete' && created.invite_code.length === 12)
+  t.check('le créateur est admin du nouveau groupe',
+    (await t.admin('select is_admin from players where group_id = $1 and user_id = $2', [mine, newbie2]))[0]?.is_admin === true)
+  t.check('les autres groupes restent invisibles',
+    (await t.as(member, 'select * from groups where id = $1', [mine])).length === 0)
+
+  // Stockage : photos de profil et logos
+  const putObject = (bucket, name) =>
+    ['insert into storage.objects (bucket_id, name) values ($1, $2)', [bucket, name]]
+  await t.as(member, ...putObject('avatars', `${GROUP}/${memberId}-1.jpg`))
+  t.check('membre : sa photo enregistrée', true)
+  await t.rejects('membre : pas la photo d’un autre', member, ...putObject('avatars', `${GROUP}/${chrisId}-1.jpg`))
+  await t.rejects('membre : pas de photo dans un autre groupe', member, ...putObject('avatars', `${mine}/${memberId}-1.jpg`))
+  await t.as(boss, ...putObject('avatars', `${GROUP}/${chrisId}-1.jpg`))
+  t.check('admin : photo d’un autre joueur', true)
+  t.check('membre du groupe : voit les photos',
+    (await t.as(newbie, "select * from storage.objects where bucket_id = 'avatars'")).length === 2)
+  t.check('hors groupe : ne voit aucune photo',
+    (await t.as(loner, "select * from storage.objects where bucket_id = 'avatars'")).length === 0)
+  await t.rejects('membre : pas de logo', member, ...putObject('group-logos', `${GROUP}/logo-1.jpg`))
+  await t.as(boss, ...putObject('group-logos', `${GROUP}/logo-1.jpg`))
+  t.check('admin : logo du groupe', true)
+  await t.rejects('admin : pas le logo d’un autre groupe', boss, ...putObject('group-logos', `${mine}/logo-1.jpg`))
+  await t.as(member, 'update players set avatar_path = $2 where id = $1', [memberId, `${GROUP}/${memberId}-1.jpg`])
+
+  // Notifications push : abonnements des appareils
+  const save = 'select save_push_subscription($1, $2, $3, $4, $5)'
+  await t.as(member, save, [memberId, 'https://push.example/abc', 'key', 'auth', 'test'])
+  await t.rejects('pas d’abonnement pour la fiche d’un autre', member, save,
+    [chrisId, 'https://push.example/xyz', 'key', 'auth', 'test'])
+  await t.as(boss, save, [bossId, 'https://push.example/boss', 'key', 'auth', 'test'])
+  t.check('chacun ne voit que ses appareils',
+    (await t.as(member, 'select * from push_subscriptions')).length === 1)
+  await t.rejects('écriture directe des abonnements interdite', member,
+    "insert into push_subscriptions (player_id, endpoint, p256dh, auth) values ($1, 'https://x', 'k', 'a')", [memberId])
+  await t.admin("insert into private.push_config (id, url, secret) values (true, 'https://example.invalid', 'secret')")
+  await t.admin("insert into notifications_feed (group_id, type) values ($1, 'composition_final')", [GROUP])
+  t.check('envoi indisponible : la notification est quand même créée', true)
+  await t.admin('delete from private.push_config')
+
+  // Seules les 5 dernières notifications sont gardées
+  for (let i = 0; i < 7; i++) {
+    await t.admin(`insert into notifications_feed (group_id, type) values ($1, 'composition_final')`, [GROUP])
+  }
+  t.check('5 notifications gardées par groupe',
+    (await t.admin('select * from notifications_feed where group_id = $1', [GROUP])).length === 5)
+
   const [exported] = await t.as(member, 'select export_my_data() as d')
   t.check('export JSON', exported.d.profiles.length === 1)
   await t.as(member, "update players set last_name = 'Girard' where id = $1", [memberId])
   await t.as(member, 'select anonymize_player($1)', [memberId])
+  t.check('appareils retirés à l’anonymisation',
+    (await t.admin('select * from push_subscriptions where player_id = $1', [memberId])).length === 0)
   t.check('nom de famille effacé à l’anonymisation',
     (await t.admin('select last_name from players where id = $1', [memberId]))[0].last_name === null)
+  t.check('photo détachée à l’anonymisation',
+    (await t.admin('select avatar_path from players where id = $1', [memberId]))[0].avatar_path === null)
   const [history] = await t.admin('select * from composition_history')
   t.check('anonymisation des archives', JSON.stringify(history).includes('Joueur anonymisé') &&
     !JSON.stringify(history).includes('Maxime 2'))

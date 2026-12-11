@@ -1,0 +1,94 @@
+// Fonction Edge Supabase : envoie une notification push aux téléphones abonnés du groupe.
+// Appelée par la base (trigger sur notifications_feed) avec l'en-tête secret x-webhook-secret.
+//
+// Secrets à définir (Supabase > Edge Functions > Secrets) :
+//   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:…), WEBHOOK_SECRET
+// SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis automatiquement.
+//
+// Déploiement : désactiver « Verify JWT » (l'appel est protégé par WEBHOOK_SECRET).
+
+import { createClient } from 'npm:@supabase/supabase-js@2'
+import webpush from 'npm:web-push@3.6.7'
+
+type NotificationRecord = {
+  id: string
+  group_id: string
+  type: 'match_rescheduled' | 'selection_published' | 'composition_final' | 'availability_opened'
+  payload: Record<string, unknown>
+}
+
+const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+webpush.setVapidDetails(
+  Deno.env.get('VAPID_SUBJECT')!,
+  Deno.env.get('VAPID_PUBLIC_KEY')!,
+  Deno.env.get('VAPID_PRIVATE_KEY')!,
+)
+
+const when = (iso: unknown, timeZone: string) => {
+  if (typeof iso !== 'string') return ''
+  const date = new Date(iso)
+  const day = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(date)
+  const time = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone }).format(date)
+  return `${day} à ${time}`
+}
+
+/** Mêmes textes que dans l'appli (describeNotification) */
+function describe(record: NotificationRecord, timeZone: string) {
+  const { payload } = record
+  switch (record.type) {
+    case 'match_rescheduled':
+      return payload.cancelled
+        ? { title: 'Match annulé', body: `Le match du ${when(payload.old, timeZone)} est annulé.` }
+        : { title: 'Match décalé', body: `Nouveau rendez-vous : ${when(payload.new, timeZone)}.` }
+    case 'availability_opened':
+      return { title: 'Les dispos sont ouvertes', body: `Dis si tu viens au match du ${when(payload.scheduled_at, timeZone)}.` }
+    case 'selection_published':
+      return { title: 'Les 10 sont publiés', body: 'Va voir si tu es dans la liste !' }
+    default:
+      return { title: 'Compo définitive', body: `« ${String(payload.title ?? '')} » a été retenue.` }
+  }
+}
+
+Deno.serve(async (request) => {
+  if (request.headers.get('x-webhook-secret') !== Deno.env.get('WEBHOOK_SECRET')) {
+    return new Response('forbidden', { status: 403 })
+  }
+  const { record } = (await request.json()) as { record?: NotificationRecord }
+  if (!record?.group_id) return new Response('ignored', { status: 200 })
+
+  const { data: group } = await supabase.from('groups').select('timezone').eq('id', record.group_id).single()
+  const { data: players } = await supabase
+    .from('players').select('id, notification_prefs')
+    .eq('group_id', record.group_id).is('deleted_at', null).is('anonymized_at', null)
+
+  // Une personne qui a désactivé ce type de notification n'est pas dérangée
+  const wanted = (players ?? [])
+    .filter((p) => (p.notification_prefs as Record<string, { push?: boolean }>)?.[record.type]?.push !== false)
+    .map((p) => p.id)
+  if (wanted.length === 0) return new Response('nobody', { status: 200 })
+
+  const { data: subscriptions } = await supabase
+    .from('push_subscriptions').select('id, endpoint, p256dh, auth').in('player_id', wanted)
+
+  const message = JSON.stringify({ ...describe(record, group?.timezone ?? 'Europe/Paris'), tag: record.id, url: '/' })
+  const expired: string[] = []
+  let sent = 0
+
+  await Promise.all((subscriptions ?? []).map(async (s) => {
+    try {
+      await webpush.sendNotification(
+        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+        message,
+        { TTL: 60 * 60 * 12 },
+      )
+      sent++
+    } catch (error) {
+      const status = (error as { statusCode?: number }).statusCode
+      if (status === 404 || status === 410) expired.push(s.id) // appareil désinscrit
+      else console.error('push failed', status)
+    }
+  }))
+
+  if (expired.length) await supabase.from('push_subscriptions').delete().in('id', expired)
+  return new Response(JSON.stringify({ sent, removed: expired.length }), { status: 200 })
+})

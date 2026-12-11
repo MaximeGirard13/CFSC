@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { formatLongDate, formatTime } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import { showNotification } from '@/services/notifier'
+import { pushEnabledHere } from '@/services/push'
 import type { NotificationRow, NotificationType, PlayerRow } from '@/types/database.types'
 import { useRealtimeQuery } from './useRealtimeQuery'
 
@@ -49,7 +50,7 @@ export function useNotifications(me: PlayerRow, timezone: string) {
     if (!query.data) return
     if (seen.current) {
       for (const n of query.data.filter((item) => !seen.current!.has(item.id))) {
-        if (me.notification_prefs[n.type]?.push ?? true) {
+        if (!pushEnabledHere() && (me.notification_prefs[n.type]?.push ?? true)) {
           const { title, body } = describeNotification(n, timezone)
           void showNotification(title, body, n.id)
         }

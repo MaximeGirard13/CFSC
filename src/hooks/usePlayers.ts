@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { guestName, isGuest, type SlotKey } from '@/domain/selection'
 import { supabase, unwrap } from '@/lib/supabase'
+import { useAvatarUrls } from './useAvatarUrls'
 import type { DirectoryRow } from '@/types/database.types'
 import { useRealtimeQuery } from './useRealtimeQuery'
 
@@ -15,6 +16,12 @@ export function usePlayers(groupId: string) {
   )
   const players = useMemo(() => query.data ?? [], [query.data])
   const byId = useMemo(() => new Map(players.map((p) => [p.id, p])), [players])
+  const avatarUrls = useAvatarUrls(useMemo(() => players.map((p) => p.avatar_path), [players]))
+  /** Adresse de la photo d'un joueur (undefined s'il n'en a pas) */
+  const avatarOf = (id: string) => {
+    const path = byId.get(id)?.avatar_path
+    return path ? avatarUrls.get(path) : undefined
+  }
 
   /** Nom affiché d'un sélectionné (joueur ou invité) */
   const nameOf = (key: SlotKey) => {
@@ -23,5 +30,5 @@ export function usePlayers(groupId: string) {
     return player ? displayName(player) : 'Ancien joueur'
   }
 
-  return { ...query, players, byId, nameOf }
+  return { ...query, players, byId, nameOf, avatarOf }
 }

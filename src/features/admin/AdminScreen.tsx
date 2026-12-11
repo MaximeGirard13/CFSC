@@ -7,12 +7,10 @@ import { GdprDashboard } from './GdprDashboard'
 import { GroupSettings } from './GroupSettings'
 import { InvitePanel } from './InvitePanel'
 import { MatchAdmin } from './MatchAdmin'
-import { RequestsAdmin } from './RequestsAdmin'
 
 const tabs = [
   { id: 'members', label: 'Membres' },
   { id: 'match', label: 'Match & dispos' },
-  { id: 'requests', label: 'Demandes' },
   { id: 'gdpr', label: 'RGPD' },
   { id: 'settings', label: 'Réglages' },
 ] as const
@@ -32,7 +30,6 @@ export default function AdminScreen() {
         </>
       )}
       {tab === 'match' && <MatchAdmin />}
-      {tab === 'requests' && <RequestsAdmin />}
       {tab === 'gdpr' && <GdprDashboard />}
       {tab === 'settings' && <GroupSettings />}
     </>

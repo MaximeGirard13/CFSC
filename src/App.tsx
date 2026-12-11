@@ -39,7 +39,10 @@ function Member({ userId, email }: { userId: string; email: string }) {
     )
   }
   if (!session.me || !session.group) {
-    return <AccessRequestScreen request={session.request} email={email} onSubmitted={session.refresh} />
+    return (
+      <AccessRequestScreen request={session.request} email={email}
+        onJoined={async (groupId) => { session.selectGroup(groupId); await session.refresh() }} />
+    )
   }
 
   return (

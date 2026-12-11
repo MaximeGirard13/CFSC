@@ -2,9 +2,10 @@ import { Card } from '@/components/ui/basics'
 
 export const GDPR_SECTIONS = [
   ['Finalité', 'Organiser les matchs du groupe : disponibilités, sélection, équipes, historique.'],
-  ['Données', 'Prénom, nom de famille, email et poste. Facultatif : surnom, date de naissance, téléphone, adresse. Le statut « blessé » est visible du groupe tant que tu l’actives.'],
-  ['Qui voit quoi', 'Les membres voient prénom, surnom, poste, date de naissance et statuts. Ton email seulement si tu l’autorises. Téléphone et adresse : toi et les administrateurs.'],
+  ['Données', 'Prénom, nom de famille, email et poste. Facultatif : surnom, photo, date de naissance, téléphone, adresse. Le statut « blessé » est visible du groupe tant que tu l’actives.'],
+  ['Qui voit quoi', 'Les membres voient prénom, nom, surnom, photo, poste, date de naissance et statuts. Ton email seulement si tu l’autorises. Téléphone et adresse : toi et les administrateurs.'],
   ['Connexion', 'Ton mot de passe est stocké sous forme chiffrée (hachage) : personne ne peut le lire, pas même les administrateurs. À sa création, il est comparé à une liste de mots de passe déjà piratés (Have I Been Pwned) : seuls 5 caractères d’une empreinte anonyme sont envoyés, jamais le mot de passe. Si tu actives l’empreinte digitale ou Face ID, elle reste sur ton appareil.'],
+  ['Notifications', 'Si tu actives les notifications sur ton téléphone, l’adresse technique de l’appareil est enregistrée et sert uniquement à t’envoyer les alertes du groupe (acheminées par Google, Apple ou Mozilla selon ton navigateur). Tu peux les désactiver à tout moment ; elles sont supprimées si tu effaces ton compte.'],
   ['Hébergement', 'Données chez Supabase. Services externes : Open-Meteo (météo du terrain), Have I Been Pwned (contrôle anonyme des mots de passe) et, avec ton accord, API Adresse et OSRM (trajet).'],
   ['Durées', 'Demandes d’inscription purgées après 30 jours, journal d’audit après 90 jours.'],
   ['Tes droits', 'Accès, rectification, export et effacement depuis Mon compte > Données & RGPD, ou auprès d’un administrateur. Réclamation possible auprès de la CNIL.'],

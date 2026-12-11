@@ -57,9 +57,13 @@ export function Badge({ tone = 'slate', children }: { tone?: Tone; children: Rea
   )
 }
 
-export function Avatar({ name }: { name: string }) {
+const avatarSizes = { sm: 'size-9 text-sm', lg: 'size-20 text-2xl' } as const
+
+export function Avatar({ name, src, size = 'sm' }: { name: string; src?: string; size?: keyof typeof avatarSizes }) {
+  const box = `${avatarSizes[size]} shrink-0 rounded-full`
+  if (src) return <img src={src} alt="" className={`${box} object-cover`} />
   return (
-    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-800 text-sm font-bold text-cyan-300">
+    <span aria-hidden className={`${box} grid place-items-center bg-slate-800 font-bold text-cyan-300`}>
       {name.slice(0, 2).toUpperCase()}
     </span>
   )

@@ -4,6 +4,7 @@ import { Field, Input, PositionSelect, Toggle } from '@/components/ui/forms'
 import { Modal } from '@/components/ui/Modal'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
+import { removeAvatarFile } from '@/lib/avatars'
 import { supabase, unwrap } from '@/lib/supabase'
 import type { DirectoryRow, PlayerPosition } from '@/types/database.types'
 
@@ -58,6 +59,7 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
 
   const remove = async () => {
     if (!player || !window.confirm(`Retirer ${player.first_name} du groupe ?`)) return
+    await removeAvatarFile(player.avatar_path)
     await done(await run(
       () => unwrap(supabase.rpc('remove_player', { p_player_id: player.id, p_reason: reason })),
       'Joueur retiré',

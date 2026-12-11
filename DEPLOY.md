@@ -21,7 +21,7 @@ La configuration est dans `wrangler.jsonc` (site statique, toute adresse inconnu
 3. **Connect GitHub** : autorise Cloudflare **uniquement sur le dépôt de l'application**
    (« Only select repositories »).
 4. Réglages :
-   - *Project name* : `five-du-mercredi` (**doit** correspondre au `name` de `wrangler.jsonc`)
+   - *Project name* : `cfsc` (**doit** correspondre au `name` de `wrangler.jsonc`)
    - *Build command* : `npm run build`
    - *Deploy command* : `npx wrangler deploy`
    - *Enable Preview builds* : désactivé
@@ -30,27 +30,27 @@ La configuration est dans `wrangler.jsonc` (site statique, toute adresse inconnu
    - `VITE_SUPABASE_ANON_KEY` = clé publishable
    - `NODE_VERSION` = `22`
 6. **Deploy**. Environ 2 minutes plus tard, le site est en ligne sur
-   `https://five-du-mercredi.<ton-sous-domaine>.workers.dev`.
+   `https://cfsc.<ton-sous-domaine>.workers.dev`.
 
 À chaque envoi de code sur `main`, Cloudflare reconstruit et publie automatiquement.
-Dans la suite du guide, remplace `https://five-du-mercredi.maxime-g-13.workers.dev` par cette adresse.
+Dans la suite du guide, remplace `https://cfsc.foot-club.workers.dev` par cette adresse.
 
 ## 3. Brancher l'adresse publique
 
-Remplace `https://five-du-mercredi.maxime-g-13.workers.dev` par ton adresse réelle si le nom diffère.
+Remplace `https://cfsc.foot-club.workers.dev` par ton adresse réelle si le nom diffère.
 
 **Supabase > Authentication > URL Configuration**
-- *Site URL* : `https://five-du-mercredi.maxime-g-13.workers.dev`
-- *Redirect URLs* : garder `http://localhost:5173/**` et ajouter `https://five-du-mercredi.maxime-g-13.workers.dev/**`
+- *Site URL* : `https://cfsc.foot-club.workers.dev`
+- *Redirect URLs* : garder `http://localhost:5173/**` et ajouter `https://cfsc.foot-club.workers.dev/**`
 
 **Google Cloud > Clients > ton client Web**
-- *Origines JavaScript autorisées* : ajouter `https://five-du-mercredi.maxime-g-13.workers.dev`
+- *Origines JavaScript autorisées* : ajouter `https://cfsc.foot-club.workers.dev`
 - (l'URI de redirection Supabase ne change pas)
 
 **Google Cloud > Branding**
-- *Page d'accueil* : `https://five-du-mercredi.maxime-g-13.workers.dev`
-- *Règles de confidentialité* : `https://five-du-mercredi.maxime-g-13.workers.dev/confidentialite`
-- *Domaines autorisés* : ajouter `maxime-g-13.workers.dev` (Google exige le domaine de premier niveau)
+- *Page d'accueil* : `https://cfsc.foot-club.workers.dev`
+- *Règles de confidentialité* : `https://cfsc.foot-club.workers.dev/confidentialite`
+- *Domaines autorisés* : ajouter `foot-club.workers.dev` (Google exige le domaine de premier niveau)
 - Puis **Audience > Publier l'application** : tout le monde peut alors utiliser « Continuer avec Google ».
 
 ## 4. Envoi des emails (fortement conseillé)
@@ -89,12 +89,31 @@ SQL Editor :
 select cron.schedule('annonce-dispos', '*/5 * * * *', $$ select private.announce_open_availability() $$);
 ```
 
+### Notifications sur le téléphone, appli fermée (Web Push)
+
+Une fois le script SQL des migrations 012 à 014 passé :
+
+1. Ouvre le fichier `cles_push_A_SUPPRIMER.txt` (dossier temporaire de la session). Il contient les clés
+   générées pour toi. **Ne le partage à personne, supprime-le quand tu as fini.**
+2. **Supabase > Edge Functions > Secrets** : ajoute les 4 secrets du fichier
+   (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `WEBHOOK_SECRET`).
+3. **Supabase > Edge Functions > Deploy a new function > Via Editor** : nom `send-push`, colle le contenu de
+   `supabase/functions/send-push/index.ts`, puis déploie. Dans les réglages de la fonction, désactive
+   « Verify JWT » (l'appel est protégé par `WEBHOOK_SECRET`).
+4. **SQL Editor** : exécute `create extension if not exists pg_net with schema extensions;` puis le bloc
+   `insert into private.push_config …` du fichier de clés.
+5. Chaque joueur active l'option dans **Mon compte > Notifications > Sur ce téléphone, même appli fermée**.
+   Sur iPhone, l'appli doit d'abord être ajoutée à l'écran d'accueil (iOS 16.4 minimum).
+
+La clé publique est déjà dans l'appli (`src/lib/env.ts`). Si tu régénères les clés, change-la aussi (ou définis
+`VITE_VAPID_PUBLIC_KEY` dans les variables de build Cloudflare) : les anciens abonnements ne marcheront plus.
+
 ### Empreinte digitale / Face ID (passkeys)
 
 **Supabase > Authentication > Passkeys** : activer *Enable Passkey authentication*, puis :
 - *Relying Party Display Name* : `Five du Mercredi`
-- *Relying Party ID* : `five-du-mercredi.maxime-g-13.workers.dev` (sans https://)
-- *Relying Party Origins* : `https://five-du-mercredi.maxime-g-13.workers.dev`
+- *Relying Party ID* : `cfsc.foot-club.workers.dev` (sans https://)
+- *Relying Party Origins* : `https://cfsc.foot-club.workers.dev`
 
 Ne plus changer ces valeurs ensuite : un changement d'identifiant ou de domaine rend inutilisables
 toutes les empreintes déjà enregistrées. L'empreinte ne fonctionne donc que sur le site en ligne,

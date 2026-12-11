@@ -6,6 +6,7 @@ import { ageOn } from '@/domain/birthdays'
 import { localParts } from '@/domain/weeks'
 import { AddressAutocomplete } from '@/features/route-weather/AddressAutocomplete'
 import type { PlayerPosition } from '@/types/database.types'
+import { ProfilePhoto } from './ProfilePhoto'
 import { useUpdateMe } from './useUpdateMe'
 
 export function ProfileForm() {
@@ -46,6 +47,7 @@ export function ProfileForm() {
 
   return (
     <>
+      <ProfilePhoto />
       <Card title="Disponibilité durable">
         <p className="text-xs text-slate-400">Modifiable à tout moment. Tu es retiré automatiquement des matchs concernés.</p>
         <Toggle label="Blessé" checked={me.is_injured} disabled={busy}

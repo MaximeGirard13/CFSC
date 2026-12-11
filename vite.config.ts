@@ -33,6 +33,8 @@ export default defineConfig({
         // Réseau d'abord pour la page ; les données Supabase ne sont jamais mises en cache.
         globPatterns: ['**/*.{js,css,ico,png,jpg,svg,woff2}'],
         navigateFallback: null,
+        // Réception des notifications push, même appli fermée
+        importScripts: ['push-sw.js'],
         runtimeCaching: [
           {
             urlPattern: ({ request }) => request.mode === 'navigate',

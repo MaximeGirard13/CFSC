@@ -5,4 +5,7 @@ export const env = {
   supabaseUrl: url || 'http://localhost:54321',
   supabaseAnonKey: anonKey || 'not-configured',
   isConfigured: Boolean(url && anonKey),
+  // Clé publique (non secrète) des notifications push
+  vapidPublicKey: (import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined) ||
+    'BKmVEEkiJIcU0-mdraEHEq-d4_LAYfPk4MvK7PaKgZpCxR1Eub8eDdfwei0s_5jE1Q9r5qXpFrgk2xX_kow68q8',
 }
