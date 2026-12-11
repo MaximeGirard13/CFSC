@@ -44,6 +44,7 @@ export function useCompositions(matchId: string | undefined, playerId: string) {
           : supabase.from('composition_votes').insert({ composition_id: c.id, player_id: playerId }),
       )),
     setFinal: (id: string) => then(unwrap(supabase.rpc('set_final_composition', { p_composition_id: id }))),
+    unsetFinal: (id: string) => then(unwrap(supabase.rpc('unset_final_composition', { p_composition_id: id }))),
     archive: (id: string, turquoise: number | null, noire: number | null) =>
       then(unwrap(supabase.rpc('archive_composition', {
         p_composition_id: id, p_score_turquoise: turquoise, p_score_noire: noire,

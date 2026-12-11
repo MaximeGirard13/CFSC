@@ -1,4 +1,4 @@
-import { Star, ThumbsUp, Trash2 } from 'lucide-react'
+import { Star, ThumbsUp, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, Button, Card, Photo, buttonClass } from '@/components/ui/basics'
 import { useAction } from '@/components/ui/Toast'
@@ -19,6 +19,7 @@ export function CompositionCard({ match, composition: c, starters, api, locked, 
   const [archiving, setArchiving] = useState(false)
   const turquoise = c.team_turquoise.map(roster.nameOf)
   const noire = c.team_noire.map(roster.nameOf)
+  const hasFinal = api.compositions.some((x) => x.is_final)
   const voted = c.voterIds.includes(me.id)
   const changed = playersChanged({ turquoise: c.team_turquoise, noire: c.team_noire }, starters)
   const message = compositionMessage(
@@ -50,7 +51,7 @@ export function CompositionCard({ match, composition: c, starters, api, locked, 
       )}
 
       <div className="mt-3 flex flex-wrap gap-2">
-        {!locked && (
+        {!locked && !hasFinal && (
           <Button small variant={voted ? 'primary' : 'secondary'} disabled={busy} aria-pressed={voted}
             onClick={() => void run(() => api.toggleVote(c))}>
             <ThumbsUp className="size-4" /> {voted ? 'Voté' : 'Voter'}
@@ -59,10 +60,16 @@ export function CompositionCard({ match, composition: c, starters, api, locked, 
         <a href={whatsappUrl(message)} target="_blank" rel="noreferrer" className={buttonClass('whatsapp', true)}>
           WhatsApp
         </a>
-        {me.is_admin && !locked && !c.is_final && !changed && (
+        {me.is_admin && !locked && !hasFinal && !changed && (
           <Button small variant="secondary" disabled={busy}
-            onClick={() => void run(() => api.setFinal(c.id), 'Compo définitive enregistrée')}>
+            onClick={() => void run(() => api.setFinal(c.id), 'Compo définitive enregistrée : les votes sont fermés')}>
             <Star className="size-4" /> Compo définitive
+          </Button>
+        )}
+        {me.is_admin && !locked && c.is_final && (
+          <Button small variant="secondary" disabled={busy}
+            onClick={() => void run(() => api.unsetFinal(c.id), 'Compo définitive annulée : les votes sont rouverts')}>
+            <Undo2 className="size-4" /> Annuler la compo définitive
           </Button>
         )}
         {me.is_admin && played && (

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { notificationPath } from '@/domain/notificationPath'
 import { formatLongDate, formatTime } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import { showNotification } from '@/services/notifier'
@@ -52,7 +53,7 @@ export function useNotifications(me: PlayerRow, timezone: string) {
       for (const n of query.data.filter((item) => !seen.current!.has(item.id))) {
         if (!pushEnabledHere() && (me.notification_prefs[n.type]?.push ?? true)) {
           const { title, body } = describeNotification(n, timezone)
-          void showNotification(title, body, n.id)
+          void showNotification(title, body, n.id, notificationPath(n.type))
         }
       }
     }

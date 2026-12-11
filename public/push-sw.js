@@ -18,13 +18,19 @@ self.addEventListener('push', (event) => {
   )
 })
 
+// Toucher la notification ouvre l'onglet concerné : appli déjà ouverte (on lui demande de changer de page)
+// ou fermée (on l'ouvre directement sur la bonne adresse)
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const url = (event.notification.data && event.notification.data.url) || '/'
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
       for (const client of windows) {
-        if ('focus' in client) return client.focus()
+        if ('focus' in client) {
+          const focused = await client.focus()
+          focused.postMessage({ type: 'navigate', url })
+          return
+        }
       }
       return self.clients.openWindow(url)
     }),

@@ -17,6 +17,7 @@ import { useCurrentGroup } from '@/hooks/useCurrentGroup'
 
 const LineupTab = lazy(() => import('@/features/lineup/LineupTab'))
 const HistoryTab = lazy(() => import('@/features/history/HistoryTab'))
+const StatsTab = lazy(() => import('@/features/stats/StatsTab'))
 const RouteWeatherTab = lazy(() => import('@/features/route-weather/RouteWeatherTab'))
 const ProfileScreen = lazy(() => import('@/features/profile/ProfileScreen'))
 const AdminScreen = lazy(() => import('@/features/admin/AdminScreen'))
@@ -55,6 +56,7 @@ function Member({ userId, email }: { userId: string; email: string }) {
           <Route path="les-10" element={<SelectionTab />} />
           <Route path="compos" element={<LineupTab />} />
           <Route path="historique" element={<HistoryTab />} />
+          <Route path="stats" element={<StatsTab />} />
           <Route path="trajet" element={<RouteWeatherTab />} />
           <Route path="compte" element={<ProfileScreen />} />
           <Route path="admin" element={session.me.is_admin ? <AdminScreen /> : <Navigate to="/" replace />} />

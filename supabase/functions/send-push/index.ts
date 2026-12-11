@@ -49,6 +49,14 @@ function describe(record: NotificationRecord, timeZone: string) {
   }
 }
 
+/** Onglet ouvert au toucher de la notification (même table que notificationPath dans l'appli) */
+const PATHS: Record<NotificationRecord['type'], string> = {
+  composition_final: '/compos',
+  selection_published: '/les-10',
+  availability_opened: '/dispos',
+  match_rescheduled: '/',
+}
+
 Deno.serve(async (request) => {
   if (request.headers.get('x-webhook-secret') !== Deno.env.get('WEBHOOK_SECRET')) {
     return new Response('forbidden', { status: 403 })
@@ -70,7 +78,7 @@ Deno.serve(async (request) => {
   const { data: subscriptions } = await supabase
     .from('push_subscriptions').select('id, endpoint, p256dh, auth').in('player_id', wanted)
 
-  const message = JSON.stringify({ ...describe(record, group?.timezone ?? 'Europe/Paris'), tag: record.id, url: '/' })
+  const message = JSON.stringify({ ...describe(record, group?.timezone ?? 'Europe/Paris'), tag: record.id, url: PATHS[record.type] ?? '/' })
   const expired: string[] = []
   let sent = 0
 

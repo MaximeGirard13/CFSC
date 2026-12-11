@@ -1,6 +1,6 @@
 import { ChevronDown, LogOut, Shield, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { useApp } from '@/context/AppContext'
 import { GroupSwitcher } from '@/features/group/GroupSwitcher'
 import { supabase } from '@/lib/supabase'
@@ -22,6 +22,7 @@ function useRealtimeStatus() {
 export function Header() {
   const { me, group } = useApp()
   const [switching, setSwitching] = useState(false)
+  const { pathname } = useLocation()
   const connected = useRealtimeStatus()
   const iconLink = 'rounded-full p-2 hover:bg-slate-800'
 
@@ -54,7 +55,8 @@ export function Header() {
             <LogOut className="size-5" />
           </button>
         </div>
-        <WeekSelector />
+        {/* L'Historique couvre tous les matchs : le sélecteur de semaine n'y a pas de sens */}
+        {pathname !== '/historique' && <WeekSelector />}
       </div>
       {switching && <GroupSwitcher onClose={() => setSwitching(false)} />}
     </header>

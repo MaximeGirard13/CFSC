@@ -108,6 +108,26 @@ Une fois le script SQL des migrations 012 à 014 passé :
 La clé publique est déjà dans l'appli (`src/lib/env.ts`). Si tu régénères les clés, change-la aussi (ou définis
 `VITE_VAPID_PUBLIC_KEY` dans les variables de build Cloudflare) : les anciens abonnements ne marcheront plus.
 
+### Stats Footbar (onglet Stats)
+
+Chaque joueur connecte son propre compte Footbar et retrouve la séance du match. Gratuit : l'offre « Discovery » de
+l'API Footbar autorise 100 requêtes par semaine pour toute l'appli (chaque recherche de séance en coûte 2, et le
+résultat est conservé). Seul le secret de l'application reste côté serveur.
+
+1. Va sur **developers.footbar.com/register** (ton compte Footbar actuel convient), puis **developers.footbar.com/apps/create**.
+2. Remplis : *Name* `Five du Mercredi`, *Description* (affichée au joueur sur l'écran de consentement),
+   *Redirect URIs* `https://cfsc.foot-club.workers.dev/stats` (exactement, avec https), *Scope* `read`.
+3. **Note tout de suite le Client secret** : il ne sera plus affichable. Le Client id reste visible ensuite.
+4. **Supabase > Edge Functions > Secrets** : ajoute `FOOTBAR_CLIENT_ID`, `FOOTBAR_CLIENT_SECRET` et `FOOTBAR_TOKEN_KEY`
+   (clé de chiffrement, déjà générée dans `cles_push_A_SUPPRIMER.txt`).
+5. **Edge Functions > Deploy a new function > Via Editor** : nom `footbar`, colle `supabase/functions/footbar/index.ts`.
+   Cette fois, **laisse « Verify JWT » activé** (la fonction n'est appelée que par un joueur connecté).
+6. Le Client id (public) est ensuite renseigné dans l'appli : dans `src/lib/env.ts`, ou `VITE_FOOTBAR_CLIENT_ID`
+   dans les variables de build Cloudflare.
+
+Règles Footbar à respecter (déjà appliquées) : consentement explicite du joueur, mention « stats powered by Footbar »,
+jetons chiffrés, suppression des données sur demande, aucune publicité ni transfert à des tiers.
+
 ### Empreinte digitale / Face ID (passkeys)
 
 **Supabase > Authentication > Passkeys** : activer *Enable Passkey authentication*, puis :

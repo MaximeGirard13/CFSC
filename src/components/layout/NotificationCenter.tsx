@@ -1,5 +1,8 @@
 import { Bell } from 'lucide-react'
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
+import { notificationPath } from '@/domain/notificationPath'
+import type { NotificationType } from '@/types/database.types'
 import { EmptyState } from '@/components/ui/basics'
 import { Modal } from '@/components/ui/Modal'
 import { useApp } from '@/context/AppContext'
@@ -10,9 +13,16 @@ export function NotificationCenter() {
   const { items, unreadCount, markAllRead } = useNotifications(me, timezone)
   const [open, setOpen] = useState(false)
 
+  const navigate = useNavigate()
+
   const close = () => {
     setOpen(false)
     void markAllRead().then(refreshSession)
+  }
+  /** Toucher une notification ouvre l'onglet concerné */
+  const open_ = (type: NotificationType) => {
+    close()
+    void navigate(notificationPath(type))
   }
 
   return (
@@ -33,13 +43,14 @@ export function NotificationCenter() {
             const { title, body } = describeNotification(n, timezone)
             const unread = n.created_at > me.notifications_read_at
             return (
-              <article key={n.id} className={`rounded-xl p-3 ${unread ? 'bg-emerald-500/10' : 'bg-slate-800/50'}`}>
+              <button key={n.id} type="button" onClick={() => open_(n.type)}
+                className={`block w-full rounded-xl p-3 text-left ${unread ? 'bg-emerald-500/10' : 'bg-slate-800/50'} hover:bg-slate-800`}>
                 <h3 className="text-sm font-bold">{title}</h3>
                 <p className="text-sm text-slate-300">{body}</p>
                 <time className="text-xs text-slate-500" dateTime={n.created_at}>
                   {new Date(n.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}
                 </time>
-              </article>
+              </button>
             )
           })}
         </Modal>

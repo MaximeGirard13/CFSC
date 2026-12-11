@@ -22,10 +22,17 @@ function MatchLineups({ match }: { match: MatchRow }) {
 
   if (selection.loading || compositions.loading) return <Spinner />
   const starters = selection.published.starters
+  const hasFinal = compositions.compositions.some((c) => c.is_final)
 
   return (
     <>
-      {!locked && starters.length === MAX_STARTERS && (
+      {!locked && hasFinal && (
+        <p className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200">
+          La compo définitive est choisie : les votes et les nouvelles propositions sont fermés.
+          {me.is_admin && ' Tu peux l’annuler pour les rouvrir.'}
+        </p>
+      )}
+      {!locked && !hasFinal && starters.length === MAX_STARTERS && (
         <LineupEditor key={starters.join()} starters={starters} onPropose={compositions.propose} />
       )}
       {!locked && starters.length < MAX_STARTERS && (

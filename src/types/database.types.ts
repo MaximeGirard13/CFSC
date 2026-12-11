@@ -92,7 +92,14 @@ export type AuditLogRow = {
   target_hash: string | null; details: Record<string, unknown>; created_at: string
 }
 
-type Table<R> = { Row: R; Insert: Partial<R>; Update: Partial<R>; Relationships: [] }
+/** Les jetons de connexion ne sont jamais lisibles depuis l'appli */
+export type FootbarConnectionRow = { user_id: string; connected_at: string; last_sync_at: string | null }
+export type FootbarSessionRow = {
+  user_id: string; session_id: number; match_id: string | null; start_date: string
+  data: import('@/services/footbar').FootbarSession; fetched_at: string
+}
+
+type Table<R> ={ Row: R; Insert: Partial<R>; Update: Partial<R>; Relationships: [] }
 type Fn<A, R> = { Args: A; Returns: R }
 
 export type Database = {
@@ -113,6 +120,8 @@ export type Database = {
       mvp_votes: Table<MvpVoteRow>
       notifications_feed: Table<NotificationRow>
       gdpr_audit_logs: Table<AuditLogRow>
+      footbar_connections: Table<FootbarConnectionRow>
+      footbar_sessions: Table<FootbarSessionRow>
     }
     Views: { players_directory: { Row: DirectoryRow; Relationships: [] } }
     Functions: {
@@ -155,6 +164,8 @@ export type Database = {
       archive_composition: Fn<{
         p_composition_id: string; p_score_turquoise: number | null; p_score_noire: number | null
       }, null>
+      disconnect_footbar: Fn<Record<string, never>, null>
+      unset_final_composition: Fn<{ p_composition_id: string }, null>
       update_history_teams: Fn<{ p_history_id: string; p_turquoise: string[]; p_noire: string[] }, null>
       anonymize_player: Fn<{ p_player_id: string }, null>
       export_my_data: Fn<Record<string, never>, Record<string, unknown>>

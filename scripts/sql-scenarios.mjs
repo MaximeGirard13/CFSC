@@ -96,6 +96,20 @@ export async function scenarios(t) {
   t.check('anti-doublon : même compo = vote', second.r.duplicate && second.r.id === first.r.id)
   t.check('2 votes', (await t.admin('select * from composition_votes')).length === 2)
   await t.as(boss, 'select set_final_composition($1)', [first.r.id])
+
+  // Compo définitive : votes et propositions fermés, annulable par un admin
+  const removeVote = 'delete from composition_votes where composition_id = $1 and player_id = $2 returning 1'
+  t.check('compo définitive : retrait de vote impossible',
+    (await t.as(member, removeVote, [first.r.id, memberId])).length === 0)
+  await t.rejects('compo définitive : plus de vote', member,
+    'insert into composition_votes (composition_id, player_id) values ($1, $2)', [first.r.id, chrisId])
+  await t.rejects('compo définitive : plus de proposition', member, propose, [match.id, ...teams])
+  await t.rejects('membre : n’annule pas la compo définitive', member, 'select unset_final_composition($1)', [first.r.id])
+  await t.as(boss, 'select unset_final_composition($1)', [first.r.id])
+  t.check('compo définitive annulée', (await t.admin('select * from compositions where is_final')).length === 0)
+  t.check('votes rouverts', (await t.as(member, removeVote, [first.r.id, memberId])).length === 1)
+  await t.as(member, propose, [match.id, ...teams])
+  await t.as(boss, 'select set_final_composition($1)', [first.r.id])
   await t.rejects('archivage avant le match refusé', boss, 'select archive_composition($1)', [first.r.id])
 
   const starter = ids[0]
@@ -215,6 +229,24 @@ export async function scenarios(t) {
   t.check('5 notifications gardées par groupe',
     (await t.admin('select * from notifications_feed where group_id = $1', [GROUP])).length === 5)
 
+  // Stats Footbar : privées, jetons illisibles, effacées à la déconnexion et à l'anonymisation
+  for (const [uid, sid] of [[member, 11], [boss, 12]]) {
+    await t.admin("insert into footbar_connections (user_id, tokens_enc) values ($1, 'secret-chiffre')", [uid])
+    await t.admin(`insert into footbar_sessions (user_id, session_id, match_id, start_date, data)
+                   values ($1, $2, $3, now(), '{"distance": 4200}')`, [uid, sid, match.id])
+  }
+  t.check('Footbar : chacun ne voit que ses stats',
+    (await t.as(member, 'select * from footbar_sessions')).length === 1 &&
+    (await t.as(member, 'select user_id, connected_at from footbar_connections')).length === 1)
+  await t.rejects('Footbar : jetons illisibles depuis l’appli', member, 'select tokens_enc from footbar_connections')
+  await t.rejects('Footbar : écriture directe interdite', member,
+    "insert into footbar_sessions (user_id, session_id, start_date, data) values ($1, 99, now(), '{}')", [member])
+  await t.as(boss, 'select disconnect_footbar()')
+  t.check('Footbar : déconnexion efface connexion et stats',
+    (await t.admin('select * from footbar_sessions where user_id = $1', [boss])).length === 0 &&
+    (await t.admin('select * from footbar_connections where user_id = $1', [boss])).length === 0 &&
+    (await t.admin('select * from footbar_sessions where user_id = $1', [member])).length === 1)
+
   const [exported] = await t.as(member, 'select export_my_data() as d')
   t.check('export JSON', exported.d.profiles.length === 1)
   await t.as(member, "update players set last_name = 'Girard' where id = $1", [memberId])
@@ -229,6 +261,9 @@ export async function scenarios(t) {
   t.check('anonymisation des archives', JSON.stringify(history).includes('Joueur anonymisé') &&
     !JSON.stringify(history).includes('Maxime 2'))
   t.check('compte de connexion supprimé', (await t.admin('select 1 from auth.users where id = $1', [member])).length === 0)
+  t.check('Footbar : stats effacées à l’anonymisation',
+    (await t.admin('select * from footbar_sessions where user_id = $1', [member])).length === 0 &&
+    (await t.admin('select * from footbar_connections where user_id = $1', [member])).length === 0)
   t.check('journal d’audit alimenté', (await t.as(boss, 'select * from gdpr_audit_logs')).length > 0)
   await t.rejects('anonyme : aucune RPC', '', 'select export_my_data()')
 }
