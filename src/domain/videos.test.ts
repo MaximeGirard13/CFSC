@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  formatClock, isHttpsUrl, parseSlice, sliceFileHint, sliceLabel, sliceTiming, sliceWindow, suggestLabel,
+  formatClock, isHttpsUrl, parsePastedVideos, parseSlice, sliceFileHint, sliceLabel, sliceTiming, sliceWindow, suggestLabel,
   videoFolderName, videoSource,
 } from './videos'
 
@@ -70,5 +70,27 @@ describe('vidéos des matchs', () => {
     it('donne la plage horaire des fichiers à prendre', () => {
       expect(sliceWindow(kickoff, 60, TZ)).toEqual({ from: '18h30', to: '20h30' })
     })
+  })
+})
+
+describe('collage de plusieurs vidéos', () => {
+  it('un lien par ligne, avec le nom du fichier éventuel, sans doublon', () => {
+    expect(parsePastedVideos([
+      'https://youtu.be/aaaaaaaaaaa',
+      'Terrain 3 Camera 1-20261209-185958.mp4 https://youtu.be/bbbbbbbbbbb.',
+      '',
+      'https://youtu.be/aaaaaaaaaaa',
+    ].join('\n'))).toEqual([
+      { url: 'https://youtu.be/aaaaaaaaaaa', name: '' },
+      { url: 'https://youtu.be/bbbbbbbbbbb', name: 'Terrain 3 Camera 1-20261209-185958' },
+    ])
+  })
+
+  it('un nom de fichier seul pointe vers le dossier du club, s’il est renseigné', () => {
+    const line = 'Terrain 3 Camera 2-20261209-185958.mp4'
+    expect(parsePastedVideos(line, 'https://nas.example/sharing/abc'))
+      .toEqual([{ url: 'https://nas.example/sharing/abc', name: 'Terrain 3 Camera 2-20261209-185958' }])
+    expect(parsePastedVideos(line)).toEqual([])
+    expect(parsePastedVideos('bonjour', 'https://nas.example/sharing/abc')).toEqual([])
   })
 })

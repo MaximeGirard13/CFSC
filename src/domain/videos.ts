@@ -126,3 +126,35 @@ export function sliceFileHint(slice: Slice, timezone: string) {
 /** Tranche décrite par une vidéo : d'après son lien, sinon d'après son nom */
 export const videoSlice = (video: { url: string; label: string }, timezone: string) =>
   parseSlice(video.url, timezone) ?? parseSlice(video.label, timezone)
+
+/** Vidéo collée par un admin : un lien, et le nom du fichier s'il est sur la même ligne */
+export type PastedVideo = { url: string; name: string }
+
+const HTTPS_LINK = /https:\/\/[^\s<>"]+/g
+const VIDEO_EXTENSION = /\.(mp4|m4v|webm|mov)$/i
+
+/**
+ * Lit un collage de plusieurs vidéos, une par ligne :
+ * - « https://youtu.be/… » seul (le nom sera lu sur YouTube) ;
+ * - « Terrain 3 Camera 1-20261209-185958 https://youtu.be/… » (texte partagé depuis l'appli YouTube, par exemple) ;
+ * - « Terrain 3 Camera 1-20261209-185958.mp4 » seul : rattaché au dossier de partage du club s'il est renseigné.
+ * Les doublons sont ignorés.
+ */
+export function parsePastedVideos(text: string, fallbackUrl?: string | null): PastedVideo[] {
+  const videos: PastedVideo[] = []
+  const seen = new Set<string>()
+  for (const line of text.split(/\r?\n/)) {
+    const links = (line.match(HTTPS_LINK) ?? []).map((l) => l.replace(/[),.;:!?]+$/, '')).filter(isHttpsUrl)
+    const name = line.replace(HTTPS_LINK, ' ').replace(/\s+/g, ' ').trim().replace(VIDEO_EXTENSION, '')
+    const entries = links.length
+      ? links.map((url) => ({ url, name: links.length === 1 ? name : '' }))
+      : fallbackUrl && name && SLICE_NAME.test(name) ? [{ url: fallbackUrl, name }] : []
+    for (const entry of entries) {
+      const key = `${entry.url}|${entry.name}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      videos.push(entry)
+    }
+  }
+  return videos
+}
