@@ -1,8 +1,9 @@
-import { Mail, Pencil, UserPlus } from 'lucide-react'
+import { Mail, Pencil, Search, UserPlus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Avatar, Badge, Button, Card } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
 import { effectiveStatus } from '@/domain/availability'
+import { matchesSearch } from '@/domain/names'
 import { playerStats } from '@/domain/stats'
 import { formatShortDate, isLocked, localParts } from '@/domain/weeks'
 import { useAvailabilities } from '@/hooks/useAvailabilities'
@@ -19,6 +20,9 @@ export function MemberList() {
   const { history } = useHistory(group.id)
   const stats = useMemo(() => playerStats(history), [history])
   const [editing, setEditing] = useState<string | 'new' | null>(null)
+  const [query, setQuery] = useState('')
+  const shown = useMemo(() => roster.players.filter((p) => matchesSearch(p, query)), [roster.players, query])
+  const searching = query.trim() !== ''
   const nextDay = next && localParts(next.scheduled_at, timezone).day
   const past = next ? isLocked(next, week.now) : false
 
@@ -32,8 +36,31 @@ export function MemberList() {
         </Button>
       )}
     >
+      <div role="search" className="relative mb-1">
+        <label htmlFor="member-search" className="sr-only">Rechercher un membre</label>
+        <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
+        <input
+          id="member-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape') setQuery('') }}
+          placeholder="Rechercher un membre" autoComplete="off" enterKeyHint="search"
+          className="min-h-10 w-full rounded-xl border border-slate-700 bg-slate-950 pl-9 pr-10 text-sm text-slate-100 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+        />
+        {searching && (
+          <button type="button" aria-label="Effacer la recherche" onClick={() => setQuery('')}
+            className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full p-2 text-slate-400 hover:bg-slate-800">
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+      {searching && (
+        <p aria-live="polite" className="py-2 text-xs text-slate-400">
+          {shown.length === 0
+            ? 'Aucun membre trouvé'
+            : `${shown.length} membre${shown.length > 1 ? 's' : ''} sur ${roster.players.length}`}
+        </p>
+      )}
       <ul className="divide-y divide-slate-800">
-        {roster.players.map((p) => {
+        {shown.map((p) => {
           const s = stats.get(p.id)
           return (
             <li key={p.id} className="flex items-center gap-3 py-3">
