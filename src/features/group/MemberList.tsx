@@ -2,11 +2,10 @@ import { Mail, Pencil, Search, UserPlus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Avatar, Badge, Button, Card } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
-import { effectiveStatus } from '@/domain/availability'
+import { absenceOn } from '@/domain/availability'
 import { matchesSearch } from '@/domain/names'
 import { playerStats } from '@/domain/stats'
-import { formatShortDate, isLocked, localParts } from '@/domain/weeks'
-import { useAvailabilities } from '@/hooks/useAvailabilities'
+import { localParts } from '@/domain/weeks'
 import { useHistory } from '@/hooks/useHistory'
 import { displayName } from '@/hooks/usePlayers'
 import { MemberEditor } from './MemberEditor'
@@ -16,20 +15,18 @@ export function MemberList() {
   const { me, group, roster, week, timezone } = useApp()
   // Même match que l'onglet Dispos : celui de la semaine sélectionnée
   const next = week.match
-  const { byPlayer } = useAvailabilities(next?.id)
   const { history } = useHistory(group.id)
   const stats = useMemo(() => playerStats(history), [history])
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   const [query, setQuery] = useState('')
   const shown = useMemo(() => roster.players.filter((p) => matchesSearch(p, query)), [roster.players, query])
   const searching = query.trim() !== ''
-  const nextDay = next && localParts(next.scheduled_at, timezone).day
-  const past = next ? isLocked(next, week.now) : false
+  // Absences (blessure, longue durée) au jour du match de la semaine, sinon aujourd'hui
+  const day = localParts(next ? next.scheduled_at : week.now, timezone).day
 
   return (
     <Card
       title={`Membres (${roster.players.length})`}
-      subtitle={next ? `Dispos du ${formatShortDate(next.scheduled_at, timezone)}` : 'Aucun match cette semaine'}
       action={me.is_admin && (
         <Button small variant="secondary" onClick={() => setEditing('new')}>
           <UserPlus className="size-4" /> Ajouter
@@ -62,6 +59,7 @@ export function MemberList() {
       <ul className="divide-y divide-slate-800">
         {shown.map((p) => {
           const s = stats.get(p.id)
+          const absence = absenceOn(p, day)
           const fullName = `${p.first_name}${p.last_name ? ` ${p.last_name}` : ''}`
           const identity = [p.nickname && `« ${p.nickname} »`, p.position].filter(Boolean).join(' · ')
           const record = s
@@ -70,19 +68,19 @@ export function MemberList() {
           return (
             <li key={p.id} className="flex items-center gap-3 py-3">
               <Avatar name={displayName(p)} src={roster.avatarOf(p.id)} />
-              {/* Même gabarit pour tout le monde : nom (+ ADMIN) / surnom · poste / statut / bilan */}
+              {/* Même gabarit pour tout le monde : nom (+ ADMIN) / surnom · poste / absence éventuelle / bilan */}
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-5">
                   <span className="truncate" title={fullName}>{fullName}</span>
                   {p.is_admin && <span className="shrink-0"><Badge tone="cyan">ADMIN</Badge></span>}
                 </p>
                 <p className="truncate text-xs leading-4 text-slate-400">{identity}</p>
-                {next && nextDay && (
+                {absence && (
                   <p className="flex">
-                    <StatusBadge past={past} status={effectiveStatus(p, byPlayer.get(p.id), nextDay)} />
+                    <StatusBadge status={absence} />
                   </p>
                 )}
-                <p className="truncate text-xs leading-4 text-slate-400">{record}</p>
+                <p className="truncate text-[11px] leading-4 text-slate-500">{record}</p>
                 {p.email && p.id !== me.id && (
                   <a href={`mailto:${p.email}`} className="flex min-w-0 items-center gap-1 text-xs text-cyan-300">
                     <Mail aria-hidden className="size-3 shrink-0" /> <span className="truncate">{p.email}</span>
