@@ -27,7 +27,8 @@ export function AppShell() {
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const { type, url } = event.data ?? {}
-      if (type === 'navigate' && typeof url === 'string' && url.startsWith('/')) void navigate(url)
+      // Adresse interne uniquement (« //site » pointerait vers un autre site)
+      if (type === 'navigate' && typeof url === 'string' && url.startsWith('/') && !url.startsWith('//')) void navigate(url)
     }
     navigator.serviceWorker?.addEventListener('message', onMessage)
     return () => navigator.serviceWorker?.removeEventListener('message', onMessage)

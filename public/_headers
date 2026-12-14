@@ -3,6 +3,12 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
+  # Toujours en HTTPS (le navigateur refuse ensuite toute version non chiffrée du site)
+  Strict-Transport-Security: max-age=31536000
+  # Aucun accès caméra, micro, position GPS, paiement ou USB depuis l'appli
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  # Interdit l'affichage du site dans un cadre d'un autre site, les plugins et le détournement des liens relatifs
+  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
 
 # Fichiers avec empreinte dans le nom : cache long
 /assets/*
