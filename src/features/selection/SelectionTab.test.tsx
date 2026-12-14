@@ -190,13 +190,13 @@ describe('Sélection des 10 : admin', () => {
     expect(saved.discardDraft).toHaveBeenCalledOnce()
   })
 
-  it('place les boutons de publication en tête de la carte « Les 10 »', async () => {
+  it('place les boutons de publication au bas de la carte « Les 10 », sous la grille', async () => {
     mockSelection()
     render(<SelectionTab />)
     const status = within(startersCard()).getByText('Pas encore publié')
-    // En-tête de la carte → encart → grille des 10
+    // Grille des 10 → état du brouillon et boutons, dans la même carte
     const grid = within(startersCard()).getByRole('list')
-    expect(status.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(grid.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(startersCard()).getByRole('button', { name: 'Publier' })).toBeTruthy()
     // Plus d'encart séparé entre les remplaçants et le reste de l'effectif
     expect(within(subsCard()).queryByText('Pas encore publié')).toBeNull()

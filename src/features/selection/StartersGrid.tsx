@@ -5,7 +5,7 @@ import { useApp } from '@/context/AppContext'
 import { demote, isGuest, MAX_STARTERS, removePlayer } from '@/domain/selection'
 import type { SelectionProps } from './types'
 
-/** `actions` : encart de publication de l'admin, affiché en tête de la carte */
+/** `actions` : encart de publication de l'admin, affiché au bas de la carte, sous la grille */
 export function StartersGrid({ draft, editable, apply, statusOf, actions }: SelectionProps & { actions?: ReactNode }) {
   const { me, roster } = useApp()
   const slots = Array.from({ length: MAX_STARTERS }, (_, i) => draft.starters[i])
@@ -13,7 +13,6 @@ export function StartersGrid({ draft, editable, apply, statusOf, actions }: Sele
 
   return (
     <Card title="Les 10" action={<Badge tone={draft.starters.length === 10 ? 'emerald' : 'amber'}>{draft.starters.length}/10</Badge>}>
-      {actions}
       <ol className="grid grid-cols-2 gap-2">
         {slots.map((key, i) => (
           <li key={key ?? `empty-${i}`} className={`flex min-h-14 items-center gap-2 rounded-xl px-2 text-sm ${
@@ -44,6 +43,7 @@ export function StartersGrid({ draft, editable, apply, statusOf, actions }: Sele
           </li>
         ))}
       </ol>
+      {actions}
     </Card>
   )
 }
