@@ -190,15 +190,16 @@ describe('Sélection des 10 : admin', () => {
     expect(saved.discardDraft).toHaveBeenCalledOnce()
   })
 
-  it('place l’encart de publication sous la sélection, avec un bouton Enregistrer', async () => {
+  it('place les boutons de publication en tête de la carte « Les 10 »', async () => {
     mockSelection()
     render(<SelectionTab />)
-    const status = screen.getByText('Pas encore publié')
-    const sections = [...document.querySelectorAll('section')]
-    const bench = sections.find((s) => s !== startersCard() && s !== subsCard())!
-    // Remplaçants → encart → reste de l'effectif
-    expect(subsCard().compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(status.compareDocumentPosition(bench) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const status = within(startersCard()).getByText('Pas encore publié')
+    // En-tête de la carte → encart → grille des 10
+    const grid = within(startersCard()).getByRole('list')
+    expect(status.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(startersCard()).getByRole('button', { name: 'Publier' })).toBeTruthy()
+    // Plus d'encart séparé entre les remplaçants et le reste de l'effectif
+    expect(within(subsCard()).queryByText('Pas encore publié')).toBeNull()
 
     const save = screen.getByRole('button', { name: 'Enregistrer le brouillon' }) as HTMLButtonElement
     expect(save.disabled).toBe(true)

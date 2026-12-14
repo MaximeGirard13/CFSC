@@ -66,7 +66,13 @@ function MatchSelection({ match }: { match: MatchRow }) {
       {!selection.publishedAt && !editable && <EmptyState>Les 10 ne sont pas encore publiés.</EmptyState>}
       {(selection.publishedAt || editable) && (
         <>
-          <StartersGrid draft={draft} editable={editable} apply={apply} statusOf={statusOf} />
+          <StartersGrid draft={draft} editable={editable} apply={apply} statusOf={statusOf}
+            actions={editable && (
+              <DraftBar dirty={dirty} savedAt={selection.savedAt} published={Boolean(selection.publishedAt)}
+                empty={draft.starters.length === 0} busy={busy} timezone={timezone}
+                onCancel={reset} onSave={() => void saveDraft()}
+                onDiscard={() => void discardDraft()} onPublish={() => void publish()} />
+            )} />
           {/* Partage juste au-dessus des remplaçants, une fois la version publiée à jour */}
           {selection.publishedAt && !dirty && !selection.saved && (
             <a href={whatsappUrl(message)} target="_blank" rel="noreferrer" className={`${buttonClass('whatsapp')} w-full`}>
@@ -75,13 +81,6 @@ function MatchSelection({ match }: { match: MatchRow }) {
           )}
           <SubstitutesList draft={draft} editable={editable} apply={apply} statusOf={statusOf} />
         </>
-      )}
-      {/* Actions de l'admin juste sous la sélection des 10 */}
-      {editable && (
-        <DraftBar dirty={dirty} savedAt={selection.savedAt} published={Boolean(selection.publishedAt)}
-          empty={draft.starters.length === 0} busy={busy} timezone={timezone}
-          onCancel={reset} onSave={() => void saveDraft()}
-          onDiscard={() => void discardDraft()} onPublish={() => void publish()} />
       )}
       {editable && <GuestPlayerForm draft={draft} apply={apply} />}
       <BenchList draft={draft} editable={editable} apply={apply} statusOf={statusOf} past={locked} />
