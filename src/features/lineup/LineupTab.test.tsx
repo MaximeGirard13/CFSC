@@ -55,7 +55,12 @@ const asAdmin = (now = '2026-12-14T10:00:00Z') =>
 const asMember = (id = 'p2') =>
   setApp({ me: me({ id, is_admin: false }), roster: roster(ten.map((p) => player(p))) })
 
-beforeEach(() => asAdmin())
+beforeEach(() => {
+  asAdmin()
+  image.build.mockRejectedValue(new Error('pas de canvas dans jsdom'))
+  Object.assign(URL, { createObjectURL: () => 'blob:compo', revokeObjectURL: () => {} })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
@@ -225,6 +230,32 @@ describe('Compos : après le coup d’envoi', () => {
       expect(data.teams[0]?.players).toHaveLength(5)
       await user.click(button)
       expect(share).toHaveBeenCalledWith({ files: [file] })
+    } finally {
+      delete (navigator as Partial<Navigator>).canShare
+      delete (navigator as Partial<Navigator>).share
+    }
+  })
+
+  it('sans partage de fichier, garde le message texte et propose de télécharger l’image', async () => {
+    image.build.mockResolvedValue(new File(['png'], 'compo.png', { type: 'image/png' }))
+    mockHooks([compo('a')])
+    renderTab()
+    const download = await within(card('Compo a')).findByRole('link', { name: 'Image' })
+    expect(download.getAttribute('download')).toBe('compo.png')
+    expect(within(card('Compo a')).getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toContain('wa.me')
+  })
+
+  it('prévient clairement et ouvre le message texte si le partage de l’image échoue', async () => {
+    image.build.mockResolvedValue(new File(['png'], 'compo.png', { type: 'image/png' }))
+    const share = vi.fn(async () => { throw new DOMException('refusé', 'NotAllowedError') })
+    const open = vi.spyOn(window, 'open').mockReturnValue({} as Window)
+    Object.assign(navigator, { canShare: () => true, share })
+    try {
+      mockHooks([compo('a')])
+      renderTab()
+      await user.click(await within(card('Compo a')).findByRole('button', { name: 'WhatsApp' }))
+      expect(await screen.findByText(/Le partage de l’image a échoué/)).toBeTruthy()
+      expect(open.mock.calls[0]?.[0]).toContain('wa.me')
     } finally {
       delete (navigator as Partial<Navigator>).canShare
       delete (navigator as Partial<Navigator>).share

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { render, waitFor } from '@testing-library/react'
+import { createElement, useEffect, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { drawComposition, fitText, jerseySvg, shareCompositionImage, type CompositionImageData, type DrawContext } from './compositionImage'
 
@@ -67,13 +69,23 @@ describe('Image de la compo', () => {
     expect(fitText({ measureText: (t: string) => ({ width: t.length * 10 }) as TextMetrics }, 'Max', 100)).toBe('Max')
   })
 
-  it('produit le maillot de l’appli en SVG autonome', () => {
-    const svg = jerseySvg('noire')
+  it('produit le maillot de l’appli en SVG autonome', async () => {
+    const svg = await jerseySvg('noire')
     expect(svg.startsWith('<svg')).toBe(true)
     expect(svg).toContain('xmlns="http://www.w3.org/2000/svg"')
     expect(svg).toContain('data-tone="noire"')
     expect(svg).toContain('width="250"')
   })
+})
+
+it('produit le maillot même appelé depuis un effet React (régression : l’image n’était jamais créée)', async () => {
+  function Probe() {
+    const [svg, setSvg] = useState('')
+    useEffect(() => { void jerseySvg('turquoise').then(setSvg) }, [])
+    return createElement('output', null, svg ? 'ok' : '')
+  }
+  const { container } = render(createElement(Probe))
+  await waitFor(() => expect(container.textContent).toBe('ok'))
 })
 
 describe('Partage de l’image', () => {
@@ -100,7 +112,7 @@ describe('Partage de l’image', () => {
   it('se replie sur le message texte si le partage échoue ou n’existe pas', async () => {
     const fallback = vi.fn()
     const failing = nav({ share: vi.fn(async () => { throw new DOMException('refusé', 'NotAllowedError') }) })
-    expect(await shareCompositionImage(file, 'texte', { nav: failing, fallback })).toBe('text')
+    expect(await shareCompositionImage(file, 'texte', { nav: failing, fallback })).toBe('error')
     expect(await shareCompositionImage(file, 'texte', { nav: nav({ canShare: vi.fn(() => false) }), fallback })).toBe('text')
     expect(await shareCompositionImage(file, 'texte', { nav: {}, fallback })).toBe('text')
     expect(await shareCompositionImage(null, 'texte', { nav: nav(), fallback })).toBe('text')
