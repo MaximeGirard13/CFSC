@@ -39,7 +39,6 @@ export function GdprDashboard() {
     ['Fiches actives', players.length],
     ['Avec compte', players.filter((p) => p.user_id).length],
     ['Consentement recueilli', players.filter((p) => p.gdpr_consent_at).length],
-    ['Email partagé', players.filter((p) => p.share_contact_with_group).length],
     ['Géocodage autorisé', players.filter((p) => p.allow_external_geocoding).length],
   ] as const
 

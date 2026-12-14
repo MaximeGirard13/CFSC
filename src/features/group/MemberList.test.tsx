@@ -78,3 +78,16 @@ describe('statut affiché dans les membres', () => {
     expect(bob!.textContent).not.toMatch(/Disponible|Indisponible|Sans statut/)
   })
 })
+
+describe('emails', () => {
+  it('ne sont jamais affichés dans la liste, même connus', () => {
+    setApp({
+      me: me(),
+      roster: roster([player('d', { first_name: 'Dana', email: 'dana@exemple.fr' })]),
+      week: { match: null, now: new Date('2026-12-14T10:00:00Z') },
+    })
+    render(<MemberList />)
+    expect(screen.queryByText('dana@exemple.fr')).toBeNull()
+    expect(document.querySelector('a[href^="mailto:"]')).toBeNull()
+  })
+})

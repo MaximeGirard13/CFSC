@@ -25,6 +25,8 @@ export async function scenarios(t) {
   t.check('membre : ne lit que sa fiche complète', (await t.as(member, 'select * from players')).length === 1)
   const dir = await t.as(member, 'select * from players_directory')
   t.check('membre : annuaire visible, email masqué', dir.length === 2 && dir.find((p) => p.id === bossId).email === null)
+  t.check('admin : voit les emails du groupe',
+    (await t.as(boss, 'select email from players_directory where id = $1', [memberId]))[0]?.email != null)
 
   await t.rejects('membre : ne peut pas se promouvoir', member, 'update players set is_admin = true where id = $1', [memberId])
   await t.rejects('membre : ne peut pas changer son email', member, `update players set email = 'x@y.fr' where id = $1`, [memberId])
