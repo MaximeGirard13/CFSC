@@ -14,7 +14,7 @@ type Props = {
   onPublish: () => void
 }
 
-/** Actions de l'admin, en tête de la carte « Les 10 » : brouillon privé ou publication aux joueurs */
+/** Actions de l'admin, au bas de la carte « Les 10 » : brouillon privé ou publication aux joueurs */
 export function DraftBar(props: Props) {
   const { dirty, savedAt, published, empty, busy, timezone } = props
   if (!dirty && !savedAt && published) return null
@@ -26,7 +26,7 @@ export function DraftBar(props: Props) {
       : 'Pas encore publié'
 
   return (
-    <div className="mb-3 space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3">
+    <div className="mt-3 space-y-2">
       <p className="text-xs text-amber-200">
         {status}
         <span className="block text-slate-400">
