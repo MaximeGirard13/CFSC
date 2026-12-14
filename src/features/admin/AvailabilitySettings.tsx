@@ -66,18 +66,16 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
     const iso = new Date(ms).toISOString()
     return `${formatShortDate(iso, timezone)} à ${formatTime(iso, timezone)}`
   }
-  // Exception : date propre à ce match, jamais après le coup d'envoi ni avant la fin du match précédent
+  // Exception : date propre à ce match, jamais après le coup d'envoi (la fin du match précédent ne compte pas)
   const exceptionChanged = !sameException(draft, saved)
   const [openDay, openTime] = draft.opening.split('T')
   const customAt = openDay && openTime ? new Date(toInstant(openDay, openTime, timezone)).getTime() : NaN
-  const customFloor = opening?.floor ?? null
-  const customTooEarly = customFloor !== null && customAt < customFloor
   const customInvalid = Number.isNaN(customAt) || customAt > new Date(match.scheduled_at).getTime()
   // Automatique : jamais d'ouverture avant la fin du match précédent. Ouvrir maintenant et Sélection
   // ouvrent tout de suite, sans tenir compte de l'automatique.
   const blocked = draft.mode === 'default' && (
     (ruleChanged && (!ruleValid || Boolean(opening?.tooEarly)))
-    || (draft.custom && exceptionChanged && (customInvalid || customTooEarly)))
+    || (draft.custom && exceptionChanged && customInvalid))
   const canSave = changed && !blocked
 
   const edit = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
@@ -124,18 +122,18 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
       <p className="mt-2 text-xs text-slate-400">{notified[draft.mode]}</p>
       {draft.mode === 'default' && (
         <div className="mt-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className={`grid grid-cols-2 gap-3 ${draft.custom ? 'opacity-50' : ''}`} aria-disabled={draft.custom}>
             <Field label="Jours avant le match">
-              <Input type="number" inputMode="numeric" min={0} max={MAX_DAYS_BEFORE} required disabled={busy}
+              <Input type="number" inputMode="numeric" min={0} max={MAX_DAYS_BEFORE} required disabled={busy || draft.custom}
                 value={Number.isNaN(draft.days) ? '' : draft.days}
                 onChange={(e) => edit({ days: e.target.value === '' ? NaN : Number(e.target.value) })} />
             </Field>
             <Field label="À">
-              <Input type="time" required disabled={busy} value={draft.time}
+              <Input type="time" required disabled={busy || draft.custom} value={draft.time}
                 onChange={(e) => edit({ time: e.target.value })} />
             </Field>
           </div>
-          <p className="mt-2 text-xs text-slate-400">
+          <p className={`mt-2 text-xs text-slate-400 ${draft.custom ? 'opacity-50' : ''}`}>
             Règle commune à tous les matchs du groupe.
             {opening && !opening.tooEarly && !draft.custom && <> Pour ce match : ouverture {at(opening.at)}.</>}
           </p>
@@ -159,12 +157,7 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
                 <Input type="datetime-local" disabled={busy} value={draft.opening}
                   max={`${kickoff.day}T${kickoff.time}`} onChange={(e) => edit({ opening: e.target.value })} />
               </Field>
-              {customTooEarly && customFloor !== null && (
-                <p role="alert" className="mt-2 text-xs text-amber-300">
-                  Cette date tombe avant la fin du match précédent ({at(customFloor)}). Choisis une date plus tardive.
-                </p>
-              )}
-              {!customTooEarly && customInvalid && (
+              {customInvalid && (
                 <p role="alert" className="mt-2 text-xs text-amber-300">Choisis une date avant le coup d’envoi.</p>
               )}
             </div>

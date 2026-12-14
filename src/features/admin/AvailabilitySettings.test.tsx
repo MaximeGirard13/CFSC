@@ -74,6 +74,8 @@ describe('Admin : ouverture des disponibilités', () => {
   it('règle un match à part, puis revient à la règle commune', async () => {
     render(<AvailabilitySettings match={m} />)
     await user.click(screen.getByRole('checkbox', { name: 'Régler ce match à part' }))
+    expect((screen.getByLabelText(/Jours avant le match/) as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByLabelText(/^À/) as HTMLInputElement).disabled).toBe(true)
     const input = screen.getByLabelText(/Ouverture de ce match/) as HTMLInputElement
     fireEvent.change(input, { target: { value: '2026-12-15T09:30' } })
     await user.click(saveButton())
@@ -96,12 +98,14 @@ describe('Admin : ouverture des disponibilités', () => {
     expect(db.update).toHaveBeenCalledWith('matches', { availability_opens_custom: false })
   })
 
-  it('exception : refuse une date avant la fin du match précédent', async () => {
+  it('exception : libre, même avant la fin du match précédent', async () => {
     render(<AvailabilitySettings match={m} />)
     await user.click(screen.getByRole('checkbox', { name: 'Régler ce match à part' }))
     fireEvent.change(screen.getByLabelText(/Ouverture de ce match/), { target: { value: '2026-12-09T20:00' } })
-    expect(screen.getByRole('alert').textContent).toMatch(/avant la fin du match précédent/)
-    expect(saveButton().disabled).toBe(true)
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.click(saveButton())
+    expect(db.update).toHaveBeenCalledWith('matches',
+      { availability_opens_custom: true, availability_opens_at: '2026-12-09T19:00:00.000Z' })
   })
 
   it('annule une saisie non enregistrée', async () => {
