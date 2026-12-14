@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { EmptyState, Spinner, buttonClass } from '@/components/ui/basics'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { absenceOn, effectiveStatus } from '@/domain/availability'
@@ -35,6 +36,7 @@ function MatchSelection({ match }: { match: MatchRow }) {
   )
   const { draft, dirty, apply, reset } = useSelectionDraft(selection.saved ?? selection.published, absentIds)
   const { busy, run } = useAction()
+  const [confirm, confirmDialog] = useConfirm()
   const editable = me.is_admin && !locked
 
   if (selection.loading) return <Spinner />
@@ -51,7 +53,12 @@ function MatchSelection({ match }: { match: MatchRow }) {
     if (await run(() => selection.saveDraft(draft), 'Brouillon enregistré')) reset()
   }
   const discardDraft = async () => {
-    if (!window.confirm('Abandonner le brouillon et revenir à la version publiée ?')) return
+    if (!(await confirm({
+      title: 'Abandonner le brouillon ?',
+      message: 'Tes changements non publiés seront perdus : on revient à la version publiée des 10.',
+      confirmLabel: 'Abandonner',
+      cancelLabel: 'Garder le brouillon',
+    }))) return
     if (await run(() => selection.discardDraft(), 'Brouillon abandonné')) reset()
   }
 
@@ -84,6 +91,7 @@ function MatchSelection({ match }: { match: MatchRow }) {
       )}
       {editable && <GuestPlayerForm draft={draft} apply={apply} />}
       <BenchList draft={draft} editable={editable} apply={apply} statusOf={statusOf} past={locked} />
+      {confirmDialog}
     </>
   )
 }

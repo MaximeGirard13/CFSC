@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '@/components/ui/Toast'
 import type { Composition } from '@/hooks/useCompositions'
+import '@/test/dialog'
 import { match, me, player, roster, setApp } from '@/test/mockApp'
 import LineupTab from './LineupTab'
 
@@ -115,6 +116,25 @@ describe('Compos : avant la compo définitive', () => {
     expect(screen.queryByRole('button', { name: /Compo définitive/ })).toBeNull()
     expect(within(card('Compo a')).queryByRole('button', { name: 'Supprimer la compo' })).toBeNull()
     expect(within(card('Compo b')).getByRole('button', { name: 'Supprimer la compo' })).toBeTruthy()
+  })
+
+  it('demande confirmation avant de supprimer une compo, avec son nom et les votes perdus', async () => {
+    const api = mockHooks([compo('a', { title: 'Compo de Maxime 2', voterIds: ['p1', 'p2', 'p3'] })])
+    renderTab()
+    const trash = within(card('Compo de Maxime 2')).getByRole('button', { name: 'Supprimer la compo' })
+    await user.click(trash)
+    const dialog = screen.getByRole('alertdialog', { name: 'Supprimer la compo ?' })
+    expect(dialog.textContent).toContain('« Compo de Maxime 2 »')
+    expect(dialog.textContent).toContain('3 votes seront perdus.')
+    expect(dialog.textContent).toContain('C’est irréversible.')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler' }))
+    expect(api.remove).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+
+    await user.click(trash)
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
+    expect(api.remove).toHaveBeenCalledWith('a')
   })
 })
 

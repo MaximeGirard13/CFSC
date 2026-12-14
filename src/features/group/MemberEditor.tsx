@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/basics'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { Field, Input, PositionSelect, Toggle } from '@/components/ui/forms'
 import { Modal } from '@/components/ui/Modal'
 import { useAction } from '@/components/ui/Toast'
@@ -25,6 +26,7 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
   })
   const [reason, setReason] = useState('')
   const { busy, run } = useAction()
+  const [confirm, confirmDialog] = useConfirm()
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
   const locked = player?.is_protected_default ?? false
 
@@ -55,7 +57,11 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
   }
 
   const remove = async () => {
-    if (!player || !window.confirm(`Retirer ${player.first_name} du groupe ?`)) return
+    if (!player || !(await confirm({
+      title: `Retirer ${player.first_name} du groupe ?`,
+      message: 'Il ou elle n’aura plus accès au groupe. Son nom reste dans l’historique des matchs.',
+      confirmLabel: 'Retirer',
+    }))) return
     await removeAvatarFile(player.avatar_path)
     await done(await run(
       () => unwrap(supabase.rpc('remove_player', { p_player_id: player.id, p_reason: reason })),
@@ -107,6 +113,7 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
           </Button>
         </div>
       )}
+      {confirmDialog}
     </Modal>
   )
 }

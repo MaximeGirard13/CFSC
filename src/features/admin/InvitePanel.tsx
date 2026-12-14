@@ -1,5 +1,6 @@
 import { Copy, RefreshCw, Send } from 'lucide-react'
 import { Button, Card, buttonClass } from '@/components/ui/basics'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { inviteMessage, whatsappUrl } from '@/domain/whatsapp'
@@ -9,11 +10,16 @@ import { supabase, unwrap } from '@/lib/supabase'
 export function InvitePanel() {
   const { group, refreshSession } = useApp()
   const { busy, run } = useAction()
+  const [confirm, confirmDialog] = useConfirm()
   const link = inviteLink(group.invite_code)
   const message = inviteMessage(group.name, link)
 
-  const regenerate = () => {
-    if (!window.confirm('L’ancien lien ne fonctionnera plus. Continuer ?')) return
+  const regenerate = async () => {
+    if (!(await confirm({
+      title: 'Générer un nouveau lien ?',
+      message: 'L’ancien lien d’invitation ne fonctionnera plus.',
+      confirmLabel: 'Nouveau lien',
+    }))) return
     void run(async () => {
       await unwrap(supabase.rpc('regenerate_invite_code', { p_group_id: group.id }))
       await refreshSession()
@@ -39,6 +45,7 @@ export function InvitePanel() {
           <RefreshCw className="size-4" /> Nouveau lien
         </Button>
       </div>
+      {confirmDialog}
     </Card>
   )
 }

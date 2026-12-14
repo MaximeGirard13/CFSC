@@ -1,6 +1,7 @@
 import { Star, ThumbsUp, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, Button, Card, Photo, buttonClass } from '@/components/ui/basics'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { Jersey } from '@/components/ui/Jersey'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
@@ -18,6 +19,7 @@ export function CompositionCard({ match, composition: c, starters, api, locked, 
   const { me, group, roster, timezone } = useApp()
   const { busy, run } = useAction()
   const [archiving, setArchiving] = useState(false)
+  const [confirm, confirmDialog] = useConfirm()
   const turquoise = c.team_turquoise.map(roster.nameOf)
   const noire = c.team_noire.map(roster.nameOf)
   const hasFinal = api.compositions.some((x) => x.is_final)
@@ -27,6 +29,26 @@ export function CompositionCard({ match, composition: c, starters, api, locked, 
     { kickoff: match.scheduled_at, timezone, venue: group.venue_name, address: group.venue_address },
     c.title, turquoise, noire,
   )
+
+  const votes = c.voterIds.length
+  const remove = async () => {
+    const ok = await confirm({
+      title: 'Supprimer la compo ?',
+      message: (
+        <>
+          <p>La compo <strong className="text-slate-100">« {c.title} »</strong> sera supprimée pour tout le groupe.</p>
+          <p className="mt-1">
+            {votes === 0 ? 'Personne n’a encore voté pour elle.'
+              : `${votes} vote${votes > 1 ? 's' : ''} ser${votes > 1 ? 'ont' : 'a'} perdu${votes > 1 ? 's' : ''}.`}
+            {c.is_final && ' C’est la compo définitive : les votes seront rouverts.'}
+          </p>
+        </>
+      ),
+      warning: 'C’est irréversible.',
+      confirmLabel: 'Supprimer',
+    })
+    if (ok) void run(() => api.remove(c.id), 'Compo supprimée')
+  }
 
   return (
     <Card title={c.title} className={c.is_final ? 'border-amber-500' : ''}
@@ -84,11 +106,12 @@ export function CompositionCard({ match, composition: c, starters, api, locked, 
         )}
         {!locked && (me.is_admin || c.author_player_id === me.id) && (
           <Button small variant="ghost" disabled={busy} aria-label="Supprimer la compo"
-            onClick={() => window.confirm('Supprimer cette compo ?') && void run(() => api.remove(c.id))}>
+            onClick={() => void remove()}>
             <Trash2 className="size-4" />
           </Button>
         )}
       </div>
+      {confirmDialog}
       {archiving && <ArchiveForm onClose={() => setArchiving(false)} onArchive={(t, n) => api.archive(c.id, t, n)} />}
     </Card>
   )

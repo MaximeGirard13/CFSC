@@ -1,6 +1,7 @@
 import { Clock, ExternalLink, FolderOpen, Play, Plus, Trash2, Video } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/basics'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { inputClass } from '@/components/ui/forms'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
@@ -227,12 +228,17 @@ export function MatchVideos({ matchId, playedAt, api }: {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const { busy, run } = useAction()
+  const [confirm, confirmDialog] = useConfirm()
   const folder = group.video_share_url
   if (!videos.length && !me.is_admin && !folder) return null
 
   const selected = videos.find((v) => v.id === selectedId) ?? videos[0]
-  const remove = (video: Shown) => {
-    if (!window.confirm(`Supprimer « ${video.title} » de ce match ? (la vidéo reste sur YouTube)`)) return
+  const remove = async (video: Shown) => {
+    if (!(await confirm({
+      title: 'Supprimer la vidéo ?',
+      message: <>« {video.title} » ne sera plus affichée pour ce match. La vidéo elle-même reste sur YouTube.</>,
+      confirmLabel: 'Supprimer',
+    }))) return
     void run(() => api.removeVideo(video.id), 'Vidéo supprimée')
   }
 
@@ -293,6 +299,7 @@ export function MatchVideos({ matchId, playedAt, api }: {
           </p>
         </div>
       )}
+      {confirmDialog}
     </section>
   )
 }

@@ -6,6 +6,7 @@ import { ToastProvider } from '@/components/ui/Toast'
 import type { useHistory } from '@/hooks/useHistory'
 import { me, setApp } from '@/test/mockApp'
 import type { MatchVideoRow } from '@/types/database.types'
+import '@/test/dialog'
 import { MatchVideos } from './MatchVideos'
 
 vi.mock('@/context/AppContext', () => import('@/test/mockApp'))
@@ -125,15 +126,15 @@ describe('Vidéos du match', () => {
   })
 
   it('l’admin supprime une vidéo après confirmation ; un membre ne voit pas le bouton', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
     const api = renderVideos([video('a', 'Caméra 1 · Partie 1', 'https://youtu.be/aaaaaaaaaaa')], true)
     await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
     const button = screen.getByRole('button', { name: 'Supprimer Caméra 1 · Partie 1' })
     await user.click(button)
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
     expect(api.removeVideo).not.toHaveBeenCalled()
     await user.click(button)
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }))
     expect(api.removeVideo).toHaveBeenCalledWith('a')
-    confirm.mockRestore()
     cleanup()
     renderVideos([video('a', 'Caméra 1 · Partie 1', 'https://youtu.be/aaaaaaaaaaa')])
     await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))

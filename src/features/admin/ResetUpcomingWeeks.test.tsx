@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import '@/test/dialog'
 import { me, setApp } from '@/test/mockApp'
 import { ResetUpcomingWeeks } from './ResetUpcomingWeeks'
 
@@ -17,10 +18,6 @@ vi.mock('@/lib/supabase', () => ({
 const user = userEvent.setup()
 const refresh = vi.fn(async () => {})
 
-beforeAll(() => {
-  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
-  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false }
-})
 beforeEach(() => {
   rpc.mockClear()
   refresh.mockClear()
