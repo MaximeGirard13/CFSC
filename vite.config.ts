@@ -17,8 +17,18 @@ export default defineConfig({
         short_name: 'Classico',
         description: 'Organisation des matchs de foot à 5 entre amis',
         lang: 'fr',
+        // Identité stable de l'appli installée (= ancienne valeur implicite, pas de réinstallation)
+        id: '/',
+        // Toutes les adresses du site (/dispos, /join/…) appartiennent à l'appli installée :
+        // sur Android, un lien partagé (WhatsApp, SMS…) peut alors l'ouvrir au lieu du navigateur.
+        scope: '/',
         start_url: '/',
         display: 'standalone',
+        // Ouvrir les liens du site dans l'appli installée quand le téléphone le permet
+        handle_links: 'preferred',
+        // Si l'appli est déjà ouverte, on réutilise sa fenêtre et on va directement à l'onglet du lien
+        // (au lieu d'empiler une 2e fenêtre). « auto » en repli pour les navigateurs qui ne connaissent pas.
+        launch_handler: { client_mode: ['navigate-existing', 'auto'] },
         orientation: 'portrait',
         theme_color: '#020617',
         background_color: '#020617',
