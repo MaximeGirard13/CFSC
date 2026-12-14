@@ -9,8 +9,10 @@ services:
     image: five-du-mercredi:latest
     restart: unless-stopped
     ports:
-      - "8080:80"
+      - "8080:8080"
     mem_limit: 64m
+    security_opt:
+      - no-new-privileges:true
 
   # Évite la mise en pause du projet Supabase gratuit (7 jours sans activité)
   keepalive:
@@ -23,13 +25,15 @@ services:
     command:
       - 'while true; do curl -fsS -X POST "$$URL/rest/v1/rpc/ping" -H "apikey: $$KEY" -H "Content-Type: application/json" -d "{}" || echo " ping en échec"; echo; sleep 86400; done'
     mem_limit: 16m
+    security_opt:
+      - no-new-privileges:true
 
   # HTTPS automatique (Let's Encrypt)
   https:
     profiles: ["https"]
     image: caddy:2-alpine
     restart: unless-stopped
-    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to web:80
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to web:8080
     ports:
       - "80:80"
       - "443:443"
