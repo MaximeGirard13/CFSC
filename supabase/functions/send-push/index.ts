@@ -43,6 +43,9 @@ function describe(record: NotificationRecord, timeZone: string) {
         ? { title: 'Match annulé', body: `Le match du ${when(payload.old, timeZone)} est annulé.` }
         : { title: 'Match décalé', body: `Nouveau rendez-vous : ${when(payload.new, timeZone)}.` }
     case 'availability_opened':
+      if (payload.reminder) {
+        return { title: 'Rappel : donne ta dispo', body: `Tu n’as pas encore dit si tu viens au match du ${when(payload.scheduled_at, timeZone)}.` }
+      }
       return { title: 'Les dispos sont ouvertes', body: `Dis si tu viens au match du ${when(payload.scheduled_at, timeZone)}.` }
     case 'selection_published':
       return { title: 'Les 10 sont publiés', body: 'Va voir si tu es dans la liste !' }

@@ -70,6 +70,33 @@ export async function scenarios(t) {
   await t.rejects('membre : pas la dispo d’un autre', member, setAvailable, [match.id, chrisId])
   await t.as(boss, setAvailable, [match.id, chrisId])
 
+  // Rappel des dispos : admin seulement, ceux qui n'ont pas répondu, pas plus d'un toutes les 3 h
+  const remind = 'select remind_availability($1) as r'
+  await t.rejects('rappel des dispos : réservé aux admins', member, remind, [match.id])
+  const [absentId] = (await t.admin(`select id from players where group_id = $1 and first_name = 'Alex'`, [GROUP])).map((r) => r.id)
+  await t.admin('update players set is_long_absent = true where id = $1', [absentId])
+  const [{ silent }] = await t.admin(`select count(*)::int as silent from players p where group_id = $1
+    and deleted_at is null and anonymized_at is null
+    and not exists (select 1 from availabilities a where a.match_id = $2 and a.player_id = p.id)`, [GROUP, match.id])
+  const [{ r: reminder }] = await t.as(boss, remind, [match.id])
+  const [sentReminder] = await t.admin(`select * from notifications_feed where payload->>'reminder' = 'true'`)
+  t.check('rappel des dispos : seulement ceux qui n’ont pas répondu (ni l’admin, ni les absents)',
+    reminder.recipients === silent - 2 && sentReminder?.recipient_ids.length === silent - 2 &&
+    !sentReminder.recipient_ids.includes(bossId) && !sentReminder.recipient_ids.includes(memberId) &&
+    !sentReminder.recipient_ids.includes(absentId) && sentReminder.type === 'availability_opened')
+  t.check('rappel des dispos : invisible de ceux qui ont répondu',
+    (await t.as(member, `select 1 from notifications_feed where payload->>'reminder' = 'true'`)).length === 0)
+  await t.rejects('rappel des dispos : pas deux en 3 h', boss, remind, [match.id])
+  await t.admin('update players set is_long_absent = false where id = $1', [absentId])
+  await t.admin(`update matches set availability_reminded_at = now() - interval '4 hours' where id = $1`, [match.id])
+  await t.as(boss, `update matches set availability_mode = 'players' where id = $1`, [match.id])
+  await t.as(boss, 'insert into match_early_access (match_id, player_id) values ($1, $2)', [match.id, absentId])
+  t.check('rappel des dispos : en Sélection, seulement les joueurs cochés',
+    (await t.as(boss, remind, [match.id]))[0].r.recipients === 1)
+  await t.admin('delete from match_early_access where match_id = $1', [match.id])
+  await t.admin(`update matches set availability_mode = 'all', availability_reminded_at = null where id = $1`, [match.id])
+  await t.admin(`delete from notifications_feed where payload->>'reminder' = 'true'`)
+
   const ids = (await t.admin('select id from players where deleted_at is null')).map((r) => r.id)
   const entries = ids.slice(0, 10).map((id) => ({ slot_type: 'starter', player_id: id }))
   entries.push({ slot_type: 'substitute', player_id: ids[10] }, { slot_type: 'substitute', player_id: ids[11] })

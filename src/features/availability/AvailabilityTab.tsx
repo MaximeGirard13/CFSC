@@ -1,10 +1,11 @@
 import { EmptyState, Spinner } from '@/components/ui/basics'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
-import { canEditAvailability, countStatuses, effectiveStatus } from '@/domain/availability'
+import { canEditAvailability, countStatuses, effectiveStatus, reminderTargets } from '@/domain/availability'
 import { isLocked, localParts } from '@/domain/weeks'
 import { useAvailabilities } from '@/hooks/useAvailabilities'
 import type { AvailabilityStatus } from '@/types/database.types'
+import { AvailabilityReminder } from './AvailabilityReminder'
 import { AvailabilityRow } from './AvailabilityRow'
 import { OpeningBanner } from './OpeningBanner'
 import { StatusCounters } from './StatusCounters'
@@ -28,12 +29,19 @@ export function AvailabilityTab() {
   // Ma ligne en premier
   rows.sort((a, b) => Number(b.player.id === me.id) - Number(a.player.id === me.id))
 
+  // Rappel des dispos : admins, match à venir dont les dispos sont ouvertes (à tous ou à la Sélection)
+  const canRemind = me.is_admin && !past && !match.cancelled_at &&
+    (match.availability_mode !== 'default' || week.now >= new Date(match.availability_opens_at ?? match.scheduled_at))
+
   const change = (playerId: string, status: AvailabilityStatus | null) =>
     void run(() => availabilities.setStatus(playerId, status))
 
   return (
     <>
       <OpeningBanner match={match} />
+      {canRemind && (
+        <AvailabilityReminder match={match} targets={reminderTargets(match, rows, me.id, earlyIds, week.now)} />
+      )}
       <StatusCounters counts={countStatuses(rows.map((r) => r.status))} past={past} />
       <ul className="space-y-2">
         {rows.map(({ player, status }) => (
