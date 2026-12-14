@@ -41,6 +41,16 @@ describe('Notifications push : onglet ouvert', () => {
     expect(self.notificationUrl({ url: 'https://ailleurs.example' })).toBe('/')
   })
 
+  it('ouvre le match concerné : envoyé par send-push, sinon retrouvé par la notification', () => {
+    const { self } = loadWorker()
+    const m = '11111111-2222-4333-8444-555555555555'
+    const n = '99999999-2222-4333-8444-555555555555'
+    expect(self.notificationUrl({ url: `/dispos?match=${m}` })).toBe(`/dispos?match=${m}`)
+    expect(self.notificationUrl({ url: '/dispos', match: m, tag: n })).toBe(`/dispos?match=${m}`)
+    expect(self.notificationUrl({ url: '/dispos', tag: n })).toBe(`/dispos?notif=${n}`)
+    expect(self.notificationUrl({ title: 'Les dispos sont ouvertes', tag: 'pas-un-id' })).toBe('/dispos')
+  })
+
   it('appli fermée : toucher la notif l’ouvre directement sur Les 10', async () => {
     const { self, handlers } = loadWorker()
     let done: Promise<unknown> = Promise.resolve()

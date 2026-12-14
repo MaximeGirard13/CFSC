@@ -13,6 +13,7 @@ import webpush from 'npm:web-push@3.6.7'
 type NotificationRecord = {
   id: string
   group_id: string
+  match_id?: string | null
   type: 'match_rescheduled' | 'selection_published' | 'composition_final' | 'availability_opened'
   payload: Record<string, unknown>
   /** Destinataires (ex. joueurs cochés en mode Sélection) ; absent = tout le groupe */
@@ -85,7 +86,7 @@ Deno.serve(async (request) => {
   const { data: subscriptions } = await supabase
     .from('push_subscriptions').select('id, endpoint, p256dh, auth').in('player_id', wanted)
 
-  const message = JSON.stringify({ ...describe(record, group?.timezone ?? 'Europe/Paris'), tag: record.id, type: record.type, url: PATHS[record.type] ?? '/', icon: group?.logo_url ?? undefined })
+  const message = JSON.stringify({ ...describe(record, group?.timezone ?? 'Europe/Paris'), tag: record.id, type: record.type, url: (PATHS[record.type] ?? '/') + (record.match_id ? `?match=${encodeURIComponent(record.match_id)}` : ''), match: record.match_id ?? undefined, icon: group?.logo_url ?? undefined })
   const expired: string[] = []
   let sent = 0
 

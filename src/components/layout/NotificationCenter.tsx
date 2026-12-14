@@ -2,7 +2,7 @@ import { Bell } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { notificationPath } from '@/domain/notificationPath'
-import type { NotificationType } from '@/types/database.types'
+import type { NotificationRow } from '@/types/database.types'
 import { EmptyState } from '@/components/ui/basics'
 import { Modal } from '@/components/ui/Modal'
 import { useApp } from '@/context/AppContext'
@@ -19,10 +19,10 @@ export function NotificationCenter() {
     setOpen(false)
     void markAllRead().then(refreshSession)
   }
-  /** Toucher une notification ouvre l'onglet concerné */
-  const open_ = (type: NotificationType) => {
+  /** Toucher une notification ouvre l'onglet concerné, sur le match de la notification */
+  const open_ = (n: NotificationRow) => {
     close()
-    void navigate(notificationPath(type))
+    void navigate(notificationPath(n.type, n.match_id))
   }
 
   return (
@@ -43,7 +43,7 @@ export function NotificationCenter() {
             const { title, body } = describeNotification(n, timezone)
             const unread = n.created_at > me.notifications_read_at
             return (
-              <button key={n.id} type="button" onClick={() => open_(n.type)}
+              <button key={n.id} type="button" onClick={() => open_(n)}
                 className={`block w-full rounded-xl p-3 text-left ${unread ? 'bg-emerald-500/10' : 'bg-slate-800/50'} hover:bg-slate-800`}>
                 <h3 className="text-sm font-bold">{title}</h3>
                 <p className="text-sm text-slate-300">{body}</p>

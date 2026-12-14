@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router'
 import { Spinner } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
 import { takeReturnPath } from '@/features/auth/returnPath'
+import { useMatchLink } from '@/hooks/useMatchLink'
 import { BottomNav } from './BottomNav'
 import { Copyright } from './Copyright'
 import { Header } from './Header'
@@ -12,6 +13,9 @@ export function AppShell() {
   const error = week.error ?? roster.error
   const navigate = useNavigate()
   const { pathname } = useLocation()
+
+  // Notification touchée : semaine et match de la notification
+  useMatchLink(week)
 
   // Après la connexion, rouvre l'onglet du lien d'origine (ex. lien WhatsApp vers /dispos)
   useEffect(() => {
