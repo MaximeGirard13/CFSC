@@ -37,7 +37,7 @@ self.addEventListener('push', (event) => {
     data = { body: event.data ? event.data.text() : '' }
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || 'Five du Mercredi', {
+    self.registration.showNotification(data.title || 'Classico du Mercredi', {
       body: data.body || '',
       tag: data.tag,
       icon: notificationIcon(data),
