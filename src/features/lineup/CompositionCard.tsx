@@ -1,16 +1,19 @@
 import { Star, ThumbsUp, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
-import { Badge, Button, Card, Photo, buttonClass } from '@/components/ui/basics'
+import { Badge, Button, Card, Photo } from '@/components/ui/basics'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { Jersey } from '@/components/ui/Jersey'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { playersChanged } from '@/domain/lineup'
 import type { SlotKey } from '@/domain/selection'
-import { compositionMessage, whatsappUrl } from '@/domain/whatsapp'
+import { compositionMessage } from '@/domain/whatsapp'
+import { formatLongDate, formatTime } from '@/domain/weeks'
 import type { Composition, useCompositions } from '@/hooks/useCompositions'
 import type { MatchRow } from '@/types/database.types'
 import { ArchiveForm } from './ArchiveForm'
+import type { CompositionImageData } from './compositionImage'
+import { WhatsAppShare } from './WhatsAppShare'
 
 export function CompositionCard({ match, composition: c, starters, api, locked, played }: {
   match: MatchRow; composition: Composition; starters: SlotKey[]
@@ -29,6 +32,17 @@ export function CompositionCard({ match, composition: c, starters, api, locked, 
     { kickoff: match.scheduled_at, timezone, venue: group.venue_name, address: group.venue_address },
     c.title, turquoise, noire,
   )
+  const date = formatLongDate(match.scheduled_at, timezone)
+  const image: CompositionImageData = {
+    groupName: group.name,
+    title: c.title,
+    when: `${date.charAt(0).toUpperCase()}${date.slice(1)} à ${formatTime(match.scheduled_at, timezone)}`,
+    where: [group.venue_name, group.venue_address].filter(Boolean).join(', '),
+    teams: [
+      { tone: 'turquoise', label: 'Turquoises', players: turquoise },
+      { tone: 'noire', label: 'Noirs', players: noire },
+    ],
+  }
 
   const votes = c.voterIds.length
   const remove = async () => {
@@ -86,11 +100,7 @@ export function CompositionCard({ match, composition: c, starters, api, locked, 
             <ThumbsUp className="size-4" /> {voted ? 'Voté' : 'Voter'}
           </Button>
         )}
-        {!played && (
-          <a href={whatsappUrl(message)} target="_blank" rel="noreferrer" className={buttonClass('whatsapp', true)}>
-            WhatsApp
-          </a>
-        )}
+        {!played && <WhatsAppShare image={image} logoUrl={group.logo_url} message={message} />}
         {me.is_admin && !locked && !hasFinal && !changed && (
           <Button small variant="secondary" disabled={busy}
             onClick={() => void run(() => api.setFinal(c.id), 'Compo définitive enregistrée : les votes sont fermés')}>
