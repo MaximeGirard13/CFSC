@@ -1,4 +1,5 @@
 // Vidéos des matchs : l'appli ne stocke que des liens, et choisit comment les afficher.
+import { localParts } from './weeks'
 
 export type VideoSource =
   | { kind: 'youtube'; embed: string }
@@ -49,4 +50,10 @@ export function suggestLabel(count: number) {
   const camera = (count % 2) + 1
   const part = Math.floor(count / 2) + 1
   return `Terrain 3 · Caméra ${camera} · Partie ${part}`
+}
+
+/** Nom du dossier du jour sur le serveur vidéo du complexe : JJ_MM_AAAA (ex. 10_12_2026) */
+export function videoFolderName(playedAt: string, timezone: string) {
+  const [year, month, day] = localParts(playedAt, timezone).day.split('-')
+  return `${day}_${month}_${year}`
 }
