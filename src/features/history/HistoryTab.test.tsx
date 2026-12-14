@@ -37,7 +37,7 @@ describe('Historique : maillots', () => {
   it('affiche le score sur chaque maillot et désigne le vainqueur', () => {
     show([entry('1', 5, 3)])
     expect(screen.getByRole('img', { name: 'Maillot Turquoises : 5 buts' })).toBeTruthy()
-    expect(screen.getByRole('img', { name: 'Maillot Noires : 3 buts' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Maillot Noirs : 3 buts' })).toBeTruthy()
     expect(screen.getByText('Victoire des Turquoises')).toBeTruthy()
   })
 
@@ -52,7 +52,7 @@ describe('Historique : maillots', () => {
     const summary = screen.getByRole('heading', { name: 'Bilan des maillots' }).closest('section')!
     expect(within(summary).getByText('3 matchs avec score')).toBeTruthy()
     expect(within(summary).getByRole('img', { name: 'Turquoises : 1 victoire' })).toBeTruthy()
-    expect(within(summary).getByRole('img', { name: 'Noires : 1 victoire' })).toBeTruthy()
+    expect(within(summary).getByRole('img', { name: 'Noirs : 1 victoire' })).toBeTruthy()
     expect(within(summary).getByText('1 V · 1 N · 0 D', { exact: false })).toBeTruthy()
     expect(within(summary).getByText('1 V · 0 N · 0 D', { exact: false })).toBeTruthy()
   })

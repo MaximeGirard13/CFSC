@@ -65,7 +65,7 @@ export function LineupEditor({ starters, remaining = null, onPropose }: Props) {
       <DndContext sensors={sensors} onDragEnd={drop}>
         <div className="grid grid-cols-2 gap-2">
           <TeamColumn name="Turquoises" tone="turquoise" keys={teams.turquoise} picked={picked} onPick={pick} />
-          <TeamColumn name="Noires" tone="noire" keys={teams.noire} picked={picked} onPick={pick} />
+          <TeamColumn name="Noirs" tone="noire" keys={teams.noire} picked={picked} onPick={pick} />
         </div>
       </DndContext>
       <div className="mt-3 flex gap-2">

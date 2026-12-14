@@ -33,7 +33,7 @@ export function JerseySummary({ history }: { history: HistoryRow[] }) {
             <span>{plural(n, 'victoire')}</span>
           </p>
         </div>
-        <Jersey tone="noire" label={n} className="size-16" title={`Noires : ${plural(n, 'victoire')}`} />
+        <Jersey tone="noire" label={n} className="size-16" title={`Noirs : ${plural(n, 'victoire')}`} />
       </div>
       {player.turquoise.played + player.noire.played > 0 && (
         <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-800 pt-3 text-xs">

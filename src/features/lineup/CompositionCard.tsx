@@ -60,7 +60,7 @@ export function CompositionCard({ match, composition: c, starters, api, locked, 
       <div className="grid grid-cols-2 gap-2 text-sm">
         {([
           [c.team_turquoise, 'turquoise', 'Turquoises', 'bg-cyan-500/10', 'text-cyan-300'],
-          [c.team_noire, 'noire', 'Noires', 'bg-black/40', 'text-slate-200'],
+          [c.team_noire, 'noire', 'Noirs', 'bg-black/40', 'text-slate-200'],
         ] as const).map(([keys, tone, label, style, color]) => (
           <ul key={tone} aria-label={label} className={`space-y-1 rounded-xl p-2 ${style}`}>
             <li aria-hidden className={`mb-1 flex items-center gap-1.5 text-xs font-black ${color}`}>
