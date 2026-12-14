@@ -62,29 +62,38 @@ export function MemberList() {
       <ul className="divide-y divide-slate-800">
         {shown.map((p) => {
           const s = stats.get(p.id)
+          const fullName = `${p.first_name}${p.last_name ? ` ${p.last_name}` : ''}`
+          const identity = [p.nickname && `« ${p.nickname} »`, p.position].filter(Boolean).join(' · ')
+          const record = s
+            ? `${s.played} match${s.played > 1 ? 's' : ''} · ${s.wins} victoire${s.wins > 1 ? 's' : ''}`
+            : 'Aucun match joué'
           return (
             <li key={p.id} className="flex items-center gap-3 py-3">
               <Avatar name={displayName(p)} src={roster.avatarOf(p.id)} />
-              <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-1 text-sm font-semibold">
-                  {p.first_name}{p.last_name && ` ${p.last_name}`}
-                  {p.nickname && <span className="text-slate-400">« {p.nickname} »</span>}
-                  {p.is_admin && <Badge tone="cyan">ADMIN</Badge>}
+              {/* Même gabarit pour tout le monde : nom (+ ADMIN) / surnom · poste / statut + bilan */}
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-5">
+                  <span className="truncate" title={fullName}>{fullName}</span>
+                  {p.is_admin && <span className="shrink-0"><Badge tone="cyan">ADMIN</Badge></span>}
                 </p>
-                <p className="text-xs text-slate-400">
-                  {p.position}
-                  {s && ` · ${s.played} match${s.played > 1 ? 's' : ''}, ${s.wins} victoire${s.wins > 1 ? 's' : ''}`}
-                </p>
+                <p className="truncate text-xs leading-4 text-slate-400">{identity}</p>
+                <div className="flex min-w-0 items-center gap-2 text-xs leading-4 text-slate-400">
+                  {next && nextDay && (
+                    <span className="shrink-0">
+                      <StatusBadge past={past} status={effectiveStatus(p, byPlayer.get(p.id), nextDay)} />
+                    </span>
+                  )}
+                  <span className="truncate">{record}</span>
+                </div>
                 {p.email && p.id !== me.id && (
-                  <a href={`mailto:${p.email}`} className="flex items-center gap-1 truncate text-xs text-cyan-300">
-                    <Mail className="size-3" /> {p.email}
+                  <a href={`mailto:${p.email}`} className="flex min-w-0 items-center gap-1 text-xs text-cyan-300">
+                    <Mail aria-hidden className="size-3 shrink-0" /> <span className="truncate">{p.email}</span>
                   </a>
                 )}
               </div>
-              {next && nextDay && <StatusBadge past={past} status={effectiveStatus(p, byPlayer.get(p.id), nextDay)} />}
               {me.is_admin && (
                 <button type="button" aria-label={`Modifier ${displayName(p)}`} onClick={() => setEditing(p.id)}
-                  className="rounded-full p-2 text-slate-400 hover:bg-slate-800">
+                  className="shrink-0 self-center rounded-full p-2 text-slate-400 hover:bg-slate-800">
                   <Pencil className="size-4" />
                 </button>
               )}
