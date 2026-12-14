@@ -1,5 +1,26 @@
 // Notifications push : chargé par le service worker principal (workbox importScripts)
 
+// Onglet à ouvrir selon le type de notification (même table que notificationPath dans l'appli).
+// Si la fonction send-push déployée est ancienne et n'envoie ni l'onglet ni le type,
+// on le retrouve grâce au titre de la notification.
+const PATHS_BY_TYPE = {
+  composition_final: '/compos',
+  selection_published: '/les-10',
+  availability_opened: '/dispos',
+  match_rescheduled: '/',
+}
+const PATHS_BY_TITLE = {
+  'Compo définitive': '/compos',
+  'Les 10 sont publiés': '/les-10',
+  'Les dispos sont ouvertes': '/dispos',
+}
+
+function notificationUrl(data) {
+  if (typeof data.url === 'string' && data.url.startsWith('/') && data.url !== '/') return data.url
+  return PATHS_BY_TYPE[data.type] || PATHS_BY_TITLE[data.title] || '/'
+}
+self.notificationUrl = notificationUrl
+
 self.addEventListener('push', (event) => {
   let data = {}
   try {
@@ -13,7 +34,7 @@ self.addEventListener('push', (event) => {
       tag: data.tag,
       icon: '/pwa-192x192.png',
       badge: '/badge-96x96.png',
-      data: { url: data.url || '/' },
+      data: { url: notificationUrl(data) },
     }),
   )
 })
