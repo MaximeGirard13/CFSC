@@ -6,7 +6,7 @@ import { displayName } from '@/hooks/usePlayers'
 import type { DirectoryRow } from '@/types/database.types'
 import type { SelectionProps } from './types'
 
-/** Joueurs hors sélection : disponibles non retenus, absents, et (pour l'admin) les autres */
+/** Joueurs hors sélection : disponibles non retenus, sans statut ou indisponibles, absents */
 export function BenchList({ draft, editable, apply, statusOf, past }: SelectionProps & { past: boolean }) {
   const { roster } = useApp()
   const selected = new Set([...draft.starters, ...draft.substitutes])
@@ -15,9 +15,7 @@ export function BenchList({ draft, editable, apply, statusOf, past }: SelectionP
 
   const sections = [
     { title: 'Copains disponibles non retenus', players: outside.filter((p) => statusOf(p.id) === 'available'), canAdd: true },
-    ...(editable
-      ? [{ title: 'Sans statut ou indisponibles', players: outside.filter((p) => ['none', 'unavailable'].includes(statusOf(p.id))), canAdd: true }]
-      : []),
+    { title: 'Sans statut ou indisponibles', players: outside.filter((p) => ['none', 'unavailable'].includes(statusOf(p.id))), canAdd: true },
     { title: 'Absents / Blessés', players: roster.players.filter(isAbsent), canAdd: false },
   ]
 
