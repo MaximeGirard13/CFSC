@@ -57,6 +57,16 @@ describe('Sélection des 10 : membre', () => {
     expect(screen.queryByRole('button', { name: 'Publier' })).toBeNull()
   })
 
+  it('montre aussi les joueurs sans statut ou indisponibles, sans bouton d’ajout', () => {
+    availabilities.byPlayer = new Map([...ids.slice(0, 10).map((id) => [id, 'available'] as const), ['p11', 'unavailable']])
+    mockSelection({ published: { starters: ids.slice(0, 10), substitutes: [] }, publishedAt: '2026-12-14T09:00:00Z' })
+    render(<SelectionTab />)
+    const card = screen.getByRole('heading', { name: 'Sans statut ou indisponibles (2)' }).closest('section')!
+    expect(within(card).getByText('P11')).toBeTruthy()
+    expect(within(card).getByText('P12')).toBeTruthy()
+    expect(within(card).queryByRole('button')).toBeNull()
+  })
+
   it('affiche les 10 publiés et la file, sans boutons d’édition ni partage WhatsApp', () => {
     mockSelection({
       published: { starters: ids.slice(0, 10), substitutes: ['p11'] },
