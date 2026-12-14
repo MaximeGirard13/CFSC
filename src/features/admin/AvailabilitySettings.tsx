@@ -5,7 +5,7 @@ import { Tabs } from '@/components/ui/Tabs'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { effectiveOpening, MAX_DAYS_BEFORE } from '@/domain/opening'
-import { formatShortDate, formatTime } from '@/domain/weeks'
+import { formatShortDate, formatTime, localParts, toInstant } from '@/domain/weeks'
 import { displayName } from '@/hooks/usePlayers'
 import { supabase, unwrap } from '@/lib/supabase'
 import type { AvailabilityMode, MatchRow } from '@/types/database.types'
@@ -23,10 +23,13 @@ const notified: Record<AvailabilityMode, string> = {
   players: 'Seuls les joueurs cochés sont prévenus, dès l’enregistrement.',
 }
 
-type Draft = { mode: AvailabilityMode; days: number; time: string; early: string[] }
+/** custom : ce match est réglé à part (date propre), sinon il suit la règle commune */
+type Draft = { mode: AvailabilityMode; days: number; time: string; custom: boolean; opening: string; early: string[] }
 
 const sameRule = (a: Draft, b: Draft) => a.days === b.days && a.time === b.time
-const sameDraft = (a: Draft, b: Draft) => a.mode === b.mode && sameRule(a, b) && a.early.join() === b.early.join()
+const sameException = (a: Draft, b: Draft) => a.custom === b.custom && (!a.custom || a.opening === b.opening)
+const sameDraft = (a: Draft, b: Draft) =>
+  a.mode === b.mode && sameRule(a, b) && sameException(a, b) && a.early.join() === b.early.join()
 
 /**
  * Réglages d'ouverture des dispos d'un match. En Automatique, la règle « X jours avant, à telle heure »
@@ -37,10 +40,14 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
   const { busy, run } = useAction()
   const matches = week.matches ?? [match]
 
+  const opens = localParts(match.availability_opens_at ?? match.scheduled_at, timezone)
+  const kickoff = localParts(match.scheduled_at, timezone)
   const saved: Draft = {
     mode: match.availability_mode,
     days: group.open_days_before,
     time: group.default_open_time.slice(0, 5),
+    custom: Boolean(match.availability_opens_custom),
+    opening: `${opens.day}T${opens.time}`,
     early: [...week.earlyIds(match.id)].sort(),
   }
   const [draft, setDraft] = useState(saved)
@@ -59,9 +66,18 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
     const iso = new Date(ms).toISOString()
     return `${formatShortDate(iso, timezone)} à ${formatTime(iso, timezone)}`
   }
+  // Exception : date propre à ce match, jamais après le coup d'envoi ni avant la fin du match précédent
+  const exceptionChanged = !sameException(draft, saved)
+  const [openDay, openTime] = draft.opening.split('T')
+  const customAt = openDay && openTime ? new Date(toInstant(openDay, openTime, timezone)).getTime() : NaN
+  const customFloor = opening?.floor ?? null
+  const customTooEarly = customFloor !== null && customAt < customFloor
+  const customInvalid = Number.isNaN(customAt) || customAt > new Date(match.scheduled_at).getTime()
   // Automatique : jamais d'ouverture avant la fin du match précédent. Ouvrir maintenant et Sélection
   // ouvrent tout de suite, sans tenir compte de l'automatique.
-  const blocked = draft.mode === 'default' && ruleChanged && (!ruleValid || Boolean(opening?.tooEarly))
+  const blocked = draft.mode === 'default' && (
+    (ruleChanged && (!ruleValid || Boolean(opening?.tooEarly)))
+    || (draft.custom && exceptionChanged && (customInvalid || customTooEarly)))
   const canSave = changed && !blocked
 
   const edit = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
@@ -90,8 +106,14 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
         await unwrap(supabase.from('groups')
           .update({ open_days_before: draft.days, default_open_time: draft.time }).eq('id', group.id))
       }
-      if (draft.mode !== saved.mode) {
-        await unwrap(supabase.from('matches').update({ availability_mode: draft.mode }).eq('id', match.id))
+      const patch: Partial<MatchRow> = {}
+      if (draft.mode !== saved.mode) patch.availability_mode = draft.mode
+      if (draft.mode === 'default' && exceptionChanged) {
+        patch.availability_opens_custom = draft.custom
+        if (draft.custom) patch.availability_opens_at = toInstant(openDay ?? '', openTime ?? '', timezone)
+      }
+      if (Object.keys(patch).length) {
+        await unwrap(supabase.from('matches').update(patch).eq('id', match.id))
       }
       await Promise.all([week.refresh(), ruleChanged ? refreshSession() : undefined])
     }, 'Enregistré')
@@ -115,7 +137,7 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
           </div>
           <p className="mt-2 text-xs text-slate-400">
             Règle commune à tous les matchs du groupe.
-            {opening && !opening.tooEarly && <> Pour ce match : ouverture {at(opening.at)}.</>}
+            {opening && !opening.tooEarly && !draft.custom && <> Pour ce match : ouverture {at(opening.at)}.</>}
           </p>
           {!ruleValid && (
             <p role="alert" className="mt-2 text-xs text-amber-300">Entre 0 et {MAX_DAYS_BEFORE} jours, avec une heure.</p>
@@ -125,6 +147,27 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
               Avec cette règle, l’ouverture tomberait avant la fin du match précédent ({at(opening.floor)}).
               Choisis moins de jours ou une heure plus tardive.
             </p>
+          )}
+          <label className="mt-3 flex min-h-10 items-center gap-2 text-sm">
+            <input type="checkbox" className="size-5 accent-emerald-500" disabled={busy} checked={draft.custom}
+              onChange={(e) => edit({ custom: e.target.checked })} />
+            Régler ce match à part
+          </label>
+          {draft.custom && (
+            <div className="mt-2">
+              <Field label="Ouverture de ce match" hint="Exception : la règle commune ne s’applique pas à ce match. Décoche pour y revenir.">
+                <Input type="datetime-local" disabled={busy} value={draft.opening}
+                  max={`${kickoff.day}T${kickoff.time}`} onChange={(e) => edit({ opening: e.target.value })} />
+              </Field>
+              {customTooEarly && customFloor !== null && (
+                <p role="alert" className="mt-2 text-xs text-amber-300">
+                  Cette date tombe avant la fin du match précédent ({at(customFloor)}). Choisis une date plus tardive.
+                </p>
+              )}
+              {!customTooEarly && customInvalid && (
+                <p role="alert" className="mt-2 text-xs text-amber-300">Choisis une date avant le coup d’envoi.</p>
+              )}
+            </div>
           )}
         </div>
       )}

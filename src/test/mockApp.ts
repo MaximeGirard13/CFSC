@@ -39,7 +39,7 @@ export function match(overrides: Partial<MatchRow> = {}): MatchRow {
   return {
     id: 'm1', group_id: 'g1', week_key: '2026-12-16', scheduled_at: '2026-12-16T18:30:00Z', duration_min: 60,
     availability_mode: 'default', availability_opens_at: null, cancelled_at: null,
-    availability_announced_at: null, availability_notified_ids: [], availability_reminded_at: null, created_at: '2026-12-01T00:00:00Z',
+    availability_announced_at: null, availability_notified_ids: [], availability_reminded_at: null, availability_opens_custom: false, created_at: '2026-12-01T00:00:00Z',
     ...overrides,
   }
 }
