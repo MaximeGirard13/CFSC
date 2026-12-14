@@ -24,6 +24,7 @@ export function GroupSettings() {
     default_open_weekday: group.default_open_weekday,
     default_open_time: group.default_open_time.slice(0, 5),
     mvp_vote_enabled: group.mvp_vote_enabled,
+    video_share_url: group.video_share_url ?? '',
   })
   const { busy, run } = useAction()
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
@@ -31,7 +32,8 @@ export function GroupSettings() {
   const save = (event: FormEvent) => {
     event.preventDefault()
     void run(async () => {
-      await unwrap(supabase.from('groups').update(form).eq('id', group.id))
+      const video_share_url = form.video_share_url.trim() || null
+      await unwrap(supabase.from('groups').update({ ...form, video_share_url }).eq('id', group.id))
       await refreshSession()
     }, 'Réglages enregistrés')
   }
@@ -80,6 +82,12 @@ export function GroupSettings() {
           </Field>
         </div>
         <p className="mt-2 text-xs text-slate-500">Ces valeurs s’appliquent aux matchs créés à partir de maintenant.</p>
+      </Card>
+      <Card title="Vidéos des matchs">
+        <Field label="Lien du dossier de partage" hint="Lien https du serveur vidéo (Synology…), visible des seuls membres dans l’Historique.">
+          <Input type="url" inputMode="url" placeholder="https://…" pattern="https://.*" value={form.video_share_url}
+            onChange={(e) => set({ video_share_url: e.target.value })} />
+        </Field>
       </Card>
       <Card title="Options">
         <Toggle label="Vote « Homme du match »" description="Ouvert aux 10 joueurs pendant 48 h après le match."

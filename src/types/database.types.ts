@@ -15,7 +15,7 @@ export type GroupRow = {
   venue_name: string; venue_address: string; venue_lat: number; venue_lon: number
   match_weekday: number; default_kickoff: string; match_duration_min: number
   max_matches_per_week: number; mvp_vote_enabled: boolean
-  default_open_weekday: number; default_open_time: string
+  default_open_weekday: number; default_open_time: string; video_share_url: string | null
   invite_code: string; timezone: string; is_default: boolean; roster_version: number; created_at: string
 }
 
@@ -79,6 +79,7 @@ export type HistoryRow = {
   author_player_id: string | null; author_name: string; voters: SnapshotItem[]
   archived_by: string | null; archived_at: string
 }
+export type MatchVideoRow = { id: string; match_id: string; label: string; url: string; position: number; created_at: string }
 export type MvpVoteRow = { match_id: string; voter_player_id: string; voted_player_id: string; created_at: string }
 export type NotificationRow = {
   id: string; group_id: string; match_id: string | null; type: NotificationType
@@ -118,6 +119,7 @@ export type Database = {
       composition_votes: Table<VoteRow>
       composition_history: Table<HistoryRow>
       mvp_votes: Table<MvpVoteRow>
+      match_videos: Table<MatchVideoRow>
       notifications_feed: Table<NotificationRow>
       gdpr_audit_logs: Table<AuditLogRow>
       footbar_connections: Table<FootbarConnectionRow>

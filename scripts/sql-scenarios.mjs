@@ -260,6 +260,19 @@ export async function scenarios(t) {
   t.check('admin : peut retirer une blessure',
     !(await t.admin('select is_injured from players where id = $1', [memberId]))[0].is_injured)
 
+  // Vidéos des matchs : liens gérés par les admins, lus par les membres seulement
+  const addVideo = `insert into match_videos (match_id, label, url) values ($1, $2, $3)`
+  await t.rejects('membre : n’ajoute pas de vidéo', member, addVideo, [match.id, 'Caméra 1', 'https://nas.example/v.mp4'])
+  await t.rejects('vidéo : lien https obligatoire', boss, addVideo, [match.id, 'Caméra 1', 'http://nas.example/v.mp4'])
+  await t.as(boss, addVideo, [match.id, 'Terrain 3 · Caméra 1', 'https://nas.example/v.mp4'])
+  t.check('membre : voit les vidéos du match', (await t.as(member, 'select * from match_videos')).length === 1)
+  const outsider = await signUp('curieux@example.com')
+  t.check('inconnu : ne voit aucune vidéo', (await t.as(outsider, 'select * from match_videos')).length === 0)
+  await t.as(boss, `update groups set video_share_url = 'https://nas.example/sharing/abc' where id = $1`, [GROUP])
+  await t.as(member, `update groups set video_share_url = 'https://pirate.example' where id = $1`, [GROUP])
+  const [{ video_share_url: share }] = await t.admin('select video_share_url from groups where id = $1', [GROUP])
+  t.check('dossier vidéo réservé aux admins', share === 'https://nas.example/sharing/abc')
+
   // Retrait par un admin : coordonnées et compte de connexion effacés
   await t.admin(`update players set phone = '0600000000', home_address = '1 rue X', home_lat = 43.3, home_lon = 5.4,
     birth_date = '1990-01-01' where id = $1`, [chrisId])

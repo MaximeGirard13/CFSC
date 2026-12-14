@@ -27,7 +27,7 @@ function show(history: HistoryRow[], mvpVotes: MvpVoteRow[] = [], mvp = false) {
   const app = setApp({ roster: roster([player('me'), player('a'), player('b'), player('c')]) })
   Object.assign(app.group, { mvp_vote_enabled: mvp })
   Object.assign(app.week, { matches: [match()], goToWeek: vi.fn(), selectMatch: vi.fn() })
-  hooks.history = { loading: false, history, mvpVotes }
+  hooks.history = { loading: false, history, mvpVotes, videos: [] }
   render(<MemoryRouter><ToastProvider><HistoryTab /></ToastProvider></MemoryRouter>)
 }
 
