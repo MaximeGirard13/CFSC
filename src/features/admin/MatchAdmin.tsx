@@ -6,6 +6,7 @@ import { addDays, isLocked, toInstant, weekBounds } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import { AvailabilitySettings } from './AvailabilitySettings'
 import { RescheduleForm } from './RescheduleForm'
+import { ResetUpcomingWeeks } from './ResetUpcomingWeeks'
 
 export function MatchAdmin() {
   const { group, week, timezone } = useApp()
@@ -50,6 +51,7 @@ export function MatchAdmin() {
           <CalendarPlus className="size-4" /> Ajouter un match cette semaine
         </Button>
       )}
+      <ResetUpcomingWeeks />
     </>
   )
 }

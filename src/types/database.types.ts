@@ -173,6 +173,7 @@ export type Database = {
       anonymize_player: Fn<{ p_player_id: string }, null>
       export_my_data: Fn<Record<string, never>, Record<string, unknown>>
       purge_gdpr_data: Fn<{ p_group_id: string }, { requests: number; logs: number }>
+      reset_upcoming_weeks: Fn<{ p_group_id: string; p_from: string }, { from_week: string; weeks: string[]; skipped: number }>
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>

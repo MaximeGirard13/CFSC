@@ -361,4 +361,31 @@ export async function scenarios(t) {
   t.check('tâche planifiée : pas de second match créé',
     (await t.admin(`select n.id from matches m join matches n on n.week_key = m.week_key and n.group_id = m.group_id
       where m.id = $1`, [next.id])).length === 1)
+
+  // Réinitialiser les semaines à venir après des essais
+  await t.as(boss, `insert into availabilities (match_id, player_id, status) values ($1, $2, 'available')`, [next.id, bossId])
+  await t.as(boss, 'select save_selection_draft($1, $2)', [next.id, JSON.stringify([{ slot_type: 'starter', player_id: bossId }])])
+  const [{ later }] = await t.admin(`select ($1::date + 7) as later`, [next.week_key])
+  await t.as(boss, 'select ensure_week_matches($1, $2)', [GROUP, later])
+  const [before] = await t.admin('select scheduled_at from matches where id = $1', [next.id])
+  const historyBefore = (await t.admin('select * from composition_history')).length
+  const reset = (who, from) => t.as(who, 'select reset_upcoming_weeks($1, $2) as r', [GROUP, from])
+  await t.rejects('réinitialisation : réservée aux admins', other, 'select reset_upcoming_weeks($1, $2)', [GROUP, next.week_key])
+  await t.rejects('réinitialisation : jamais une semaine passée', boss,
+    `select reset_upcoming_weeks($1, (now() - interval '14 days')::date)`, [GROUP])
+  const [{ r }] = await reset(boss, next.week_key)
+  t.check('réinitialisation : les deux semaines à venir', r.weeks.length === 2 && r.skipped === 1) // le match archivé de la suite des tests est protégé
+  const fresh = await t.admin('select * from matches where group_id = $1 and week_key = $2', [GROUP, next.week_key])
+  t.check('réinitialisation : un match vierge à la même heure', fresh.length === 1 && fresh[0].id !== next.id &&
+    fresh[0].scheduled_at.getTime() === before.scheduled_at.getTime() && fresh[0].availability_mode === 'default' &&
+    fresh[0].availability_announced_at === null && fresh[0].availability_notified_ids.length === 0)
+  t.check('réinitialisation : dispos, Sélection, brouillon et notifications effacés',
+    (await t.admin('select 1 from availabilities where match_id = $1', [next.id])).length === 0 &&
+    (await t.admin('select 1 from match_early_access where match_id = $1', [next.id])).length === 0 &&
+    (await t.admin('select 1 from selection_drafts where match_id = $1', [next.id])).length === 0 &&
+    (await t.admin('select 1 from notifications_feed where match_id = $1', [next.id])).length === 0)
+  t.check('réinitialisation : historique intact', (await t.admin('select * from composition_history')).length === historyBefore)
+  t.check('réinitialisation : relançable sans effet de bord', (await reset(boss, next.week_key))[0].r.weeks.length === 2 &&
+    (await t.admin('select 1 from matches where group_id = $1 and week_key >= $2 and scheduled_at > now()',
+      [GROUP, next.week_key])).length === 2)
 }
