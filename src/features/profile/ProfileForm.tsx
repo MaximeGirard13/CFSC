@@ -52,6 +52,7 @@ export function ProfileForm() {
         <p className="text-xs text-slate-400">Modifiable à tout moment. Tu es retiré automatiquement des matchs concernés.</p>
         <Toggle label="Blessé" checked={me.is_injured} disabled={busy}
           onChange={(v) => void update({ is_injured: v })} />
+        <p className="text-xs text-slate-400">Toi seul peux l’activer. Le groupe voit seulement « blessé », jamais la nature de la blessure.</p>
         {me.is_injured && (
           <Field label="Retour estimé (facultatif)">
             <Input type="date" defaultValue={me.injured_until ?? ''}

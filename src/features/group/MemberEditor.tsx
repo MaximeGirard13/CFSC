@@ -20,8 +20,6 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
     position: (player?.position ?? 'Polyvalent') as PlayerPosition,
     birth_date: player?.birth_date ?? '',
     is_admin: player?.is_admin ?? false,
-    is_injured: player?.is_injured ?? false,
-    injured_until: player?.injured_until ?? '',
     is_long_absent: player?.is_long_absent ?? false,
     long_absent_until: player?.long_absent_until ?? '',
   })
@@ -44,7 +42,6 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
       nickname: form.nickname.trim() || null,
       email: form.email.trim() || null,
       birth_date: form.birth_date || null,
-      injured_until: form.injured_until || null,
       long_absent_until: form.long_absent_until || null,
     }
     await done(await run(
@@ -88,13 +85,10 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
           <Input type="date" value={form.birth_date} onChange={(e) => set({ birth_date: e.target.value })} />
         </Field>
         <Toggle label="Administrateur" checked={form.is_admin} disabled={locked} onChange={(v) => set({ is_admin: v })} />
-        <Toggle label="Blessé" checked={form.is_injured} onChange={(v) => set({ is_injured: v })} />
-        {form.is_injured && (
-          <Field label="Retour estimé (facultatif)">
-            <Input type="date" value={form.injured_until} onChange={(e) => set({ injured_until: e.target.value })} />
-          </Field>
+        {player?.is_injured && (
+          <p className="text-xs text-amber-300">Blessure déclarée par le joueur : lui seul peut la modifier.</p>
         )}
-        <Toggle label="Absent longue durée" checked={form.is_long_absent} onChange={(v) => set({ is_long_absent: v })} />
+        <Toggle label="Absent longue durée (blessure, voyage…)" checked={form.is_long_absent} onChange={(v) => set({ is_long_absent: v })} />
         {form.is_long_absent && (
           <Field label="Jusqu’au (facultatif)">
             <Input type="date" value={form.long_absent_until} onChange={(e) => set({ long_absent_until: e.target.value })} />
