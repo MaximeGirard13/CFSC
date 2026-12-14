@@ -56,6 +56,22 @@ describe('Vidéos du match', () => {
     expect(link.getAttribute('rel')).toContain('noopener')
   })
 
+  it('reconnaît les tranches du complexe : libellé, ordre et calage sur le coup d’envoi', async () => {
+    const file = 'https://nas.example/fsdownload/k/Terrain%203%20Camera%201-20261209-191942.mp4'
+    renderVideos([
+      video('a', 'Camera 1-20261209-201943', 'https://nas.example/sharing/abc'),
+      video('b', 'x', file),
+    ])
+    await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      'Caméra 1 · 19h19 · coup d’envoi à 10:18', 'Caméra 1 · 20h19 · suite (49:43 de jeu)',
+    ])
+    // Kick-off 19h30 : 10 min 18 s après le début du fichier de 19h19m42
+    expect(document.querySelector('video')?.getAttribute('src')).toBe(`${file}#t=618`)
+    await user.click(screen.getByRole('tab', { name: /20h19/ }))
+    expect(screen.getByText('…Camera 1-20261209-201943.mp4')).toBeTruthy()
+  })
+
   it('l’admin ajoute une vidéo avec un libellé proposé', async () => {
     const api = renderVideos([], true)
     await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))

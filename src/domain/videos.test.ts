@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { isHttpsUrl, suggestLabel, videoFolderName, videoSource } from './videos'
+import {
+  formatClock, isHttpsUrl, parseSlice, sliceFileHint, sliceLabel, sliceTiming, sliceWindow, suggestLabel,
+  videoFolderName, videoSource,
+} from './videos'
 
 describe('vidéos des matchs', () => {
   it('intègre YouTube sans cookie, quel que soit le format du lien', () => {
@@ -36,5 +39,36 @@ describe('vidéos des matchs', () => {
       'Terrain 3 · Caméra 1 · Partie 1', 'Terrain 3 · Caméra 2 · Partie 1',
       'Terrain 3 · Caméra 1 · Partie 2', 'Terrain 3 · Caméra 2 · Partie 2',
     ])
+  })
+
+  describe('tranches d’une heure des caméras du complexe', () => {
+    const TZ = 'Europe/Paris'
+    const kickoff = '2026-12-09T18:30:00Z' // 19h30 à Paris
+    const first = parseSlice('Terrain 3 Camera 2-20261209-185958.mp4', TZ)!
+    const second = parseSlice('https://nas/fsdownload/x/Terrain%203%20Camera%202-20261209-195959.mp4', TZ)!
+
+    it('lit la caméra et l’heure de début, même dans un lien encodé', () => {
+      expect(first).toEqual({ camera: 2, start: '2026-12-09T17:59:58.000Z' })
+      expect(second).toEqual({ camera: 2, start: '2026-12-09T18:59:59.000Z' })
+      expect(parseSlice('https://youtu.be/abc', TZ)).toBeNull()
+    })
+
+    it('cale la lecture sur le coup d’envoi', () => {
+      expect(sliceTiming(first, kickoff)).toEqual({ seek: 1802, matchAt: 0 })
+      expect(sliceTiming(second, kickoff)).toEqual({ seek: 0, matchAt: 1799 })
+      expect(formatClock(1802)).toBe('30:02')
+      expect(formatClock(3725)).toBe('1:02:05')
+    })
+
+    it('nomme les tranches et retrouve le nom du fichier', () => {
+      expect(sliceLabel(first, kickoff, TZ)).toBe('Caméra 2 · 18h59 · coup d’envoi à 30:02')
+      expect(sliceLabel(second, kickoff, TZ)).toBe('Caméra 2 · 19h59 · suite (29:59 de jeu)')
+      expect(sliceFileHint(first, TZ)).toBe('Camera 2-20261209-185958')
+      expect(parseSlice(sliceFileHint(first, TZ), TZ)).toEqual(first)
+    })
+
+    it('donne la plage horaire des fichiers à prendre', () => {
+      expect(sliceWindow(kickoff, 60, TZ)).toEqual({ from: '18h30', to: '20h30' })
+    })
   })
 })
