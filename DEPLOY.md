@@ -84,7 +84,12 @@ intégrées). Les connexions Google et par empreinte évitent d'avoir un mot de 
 
 La migration 020 programme dans la base une vérification toutes les 2 minutes (extension pg_cron) :
 l'annonce part à l'heure d'ouverture même si personne n'a l'appli ouverte, et le match de la semaine
-suivante est créé tout seul s'il manque. Qui est prévenu : tout le groupe en « Automatique » et
+suivante est créé tout seul s'il manque.
+
+Depuis la migration 025, l'heure d'ouverture suit une règle commune à tous les matchs : « X jours avant le
+match, à telle heure » (Admin > Match & dispos > Ouverture des disponibilités > Automatique). Elle n'est
+jamais avant la fin du match précédent, et « Ouvrir maintenant » / « Sélection » sont refusés tant que le
+match précédent n'est pas terminé. Qui est prévenu : tout le groupe en « Automatique » et
 « Ouvrir maintenant », seulement les joueurs cochés en « Sélection ». Personne n'est prévenu deux fois.
 
 Pour vérifier que la tâche tourne (SQL Editor) :

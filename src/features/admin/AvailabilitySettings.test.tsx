@@ -28,13 +28,21 @@ const refresh = vi.fn(async () => {})
 // Ouverture prévue le lundi 14/12 à 12:00, heure de Paris
 const m = match({ availability_opens_at: '2026-12-14T11:00:00Z' })
 
+const refreshSession = vi.fn(async () => {})
+// Match précédent : mercredi 9/12 à 19h30, terminé
+const previous = match({ id: 'm0', week_key: '2026-12-09', scheduled_at: '2026-12-09T18:30:00Z' })
+const app = setApp()
+
 beforeEach(() => {
   Object.values(db).forEach((fn) => fn.mockClear())
   refresh.mockClear()
+  refreshSession.mockClear()
   setApp({
     me: me({ is_admin: true }),
     roster: roster([player('ana'), player('bob')]),
-    week: { match: m, now: new Date('2026-12-14T10:00:00Z'), earlyIds: () => ['bob'], refresh } as never,
+    group: { ...app.group, open_days_before: 2, default_open_time: '08:00:00' },
+    refreshSession,
+    week: { match: m, matches: [previous, m], now: new Date('2026-12-14T10:00:00Z'), earlyIds: () => ['bob'], refresh } as never,
   })
 })
 
@@ -42,30 +50,54 @@ const saveButton = () => screen.getByRole('button', { name: 'Enregistrer' }) as 
 afterEach(cleanup)
 
 describe('Admin : ouverture des disponibilités', () => {
-  it('n’enregistre la date qu’au clic sur le bouton', async () => {
+  it('règle commune « X jours avant, à telle heure », enregistrée au clic', async () => {
     render(<AvailabilitySettings match={m} />)
-    const input = screen.getByLabelText(/Date d’ouverture/) as HTMLInputElement
-    const save = saveButton()
-    expect(input.value).toBe('2026-12-14T12:00')
-    expect(save.disabled).toBe(true)
+    const days = screen.getByLabelText(/Jours avant le match/) as HTMLInputElement
+    const time = screen.getByLabelText(/^À/) as HTMLInputElement
+    expect(days.value).toBe('2')
+    expect(time.value).toBe('08:00')
+    expect(screen.getByText(/Règle commune à tous les matchs/).textContent).toMatch(/lun\. 14 déc\. à 08:00/)
+    expect(saveButton().disabled).toBe(true)
 
-    fireEvent.change(input, { target: { value: '2026-12-15T09:30' } })
-    fireEvent.blur(input)
+    fireEvent.change(days, { target: { value: '1' } })
+    fireEvent.change(time, { target: { value: '19:00' } })
     expect(db.update).not.toHaveBeenCalled()
-    expect(save.disabled).toBe(false)
+    expect(screen.getByText(/Règle commune à tous les matchs/).textContent).toMatch(/mar\. 15 déc\. à 19:00/)
 
-    await user.click(save)
-    expect(db.update).toHaveBeenCalledWith('matches', { availability_opens_at: '2026-12-15T08:30:00.000Z' })
+    await user.click(saveButton())
+    expect(db.update).toHaveBeenCalledWith('groups', { open_days_before: 1, default_open_time: '19:00' })
+    expect(db.update).not.toHaveBeenCalledWith('matches', expect.anything())
     expect(refresh).toHaveBeenCalledOnce()
+    expect(refreshSession).toHaveBeenCalledOnce()
   })
 
   it('annule une saisie non enregistrée', async () => {
     render(<AvailabilitySettings match={m} />)
-    const input = screen.getByLabelText(/Date d’ouverture/) as HTMLInputElement
-    fireEvent.change(input, { target: { value: '2026-12-15T09:30' } })
+    const days = screen.getByLabelText(/Jours avant le match/) as HTMLInputElement
+    fireEvent.change(days, { target: { value: '3' } })
     await user.click(screen.getByRole('button', { name: 'Annuler' }))
-    expect(input.value).toBe('2026-12-14T12:00')
+    expect(days.value).toBe('2')
     expect(db.update).not.toHaveBeenCalled()
+  })
+
+  it('refuse une règle qui ouvrirait avant la fin du match précédent', () => {
+    render(<AvailabilitySettings match={m} />)
+    fireEvent.change(screen.getByLabelText(/Jours avant le match/), { target: { value: '7' } })
+    expect(screen.getByRole('alert').textContent).toMatch(/avant la fin du match précédent \(mer\. 9 déc\. à 20:30\)/)
+    expect(saveButton().disabled).toBe(true)
+  })
+
+  it('refuse Ouvrir maintenant tant que le match précédent n’est pas terminé', async () => {
+    const running = match({ id: 'm0', scheduled_at: '2026-12-14T09:30:00Z' }) // fini à 11h30 (Paris)
+    setApp({
+      me: me({ is_admin: true }), roster: roster([]), refreshSession,
+      group: { ...app.group, open_days_before: 2, default_open_time: '08:00:00' },
+      week: { match: m, matches: [running, m], now: new Date('2026-12-14T10:00:00Z'), earlyIds: () => [], refresh } as never,
+    })
+    render(<AvailabilitySettings match={m} />)
+    await user.click(screen.getByRole('tab', { name: 'Ouvrir maintenant' }))
+    expect(screen.getByRole('alert').textContent).toMatch(/pas terminé : ouverture possible à partir du lun\. 14 déc\. à 11:30/)
+    expect(saveButton().disabled).toBe(true)
   })
 
   it('ne change pas de mode avant le clic sur Enregistrer', async () => {

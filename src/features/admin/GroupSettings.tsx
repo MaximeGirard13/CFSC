@@ -23,8 +23,6 @@ export function GroupSettings() {
     default_kickoff: group.default_kickoff.slice(0, 5),
     match_duration_min: group.match_duration_min,
     max_matches_per_week: group.max_matches_per_week,
-    default_open_weekday: group.default_open_weekday,
-    default_open_time: group.default_open_time.slice(0, 5),
     mvp_vote_enabled: group.mvp_vote_enabled,
     video_share_url: group.video_share_url ?? '',
     contact_email: group.contact_email ?? '',
@@ -43,7 +41,7 @@ export function GroupSettings() {
     }, 'Réglages enregistrés')
   }
 
-  const weekdaySelect = (key: 'match_weekday' | 'default_open_weekday') => (
+  const weekdaySelect = (key: 'match_weekday') => (
     <Select value={form[key]} onChange={(e) => set({ [key]: Number(e.target.value) })}>
       {WEEKDAYS.map((label, i) => <option key={label} value={i + 1}>{label}</option>)}
     </Select>
@@ -80,13 +78,8 @@ export function GroupSettings() {
           </Field>
           <Field label="Durée (min)">{numberInput('match_duration_min', 30, 240)}</Field>
           <Field label="Matchs max / semaine">{numberInput('max_matches_per_week', 1, 7)}</Field>
-          <Field label="Ouverture des dispos">{weekdaySelect('default_open_weekday')}</Field>
-          <Field label="À partir de">
-            <Input type="time" required value={form.default_open_time}
-              onChange={(e) => set({ default_open_time: e.target.value })} />
-          </Field>
         </div>
-        <p className="mt-2 text-xs text-slate-500">Ces valeurs s’appliquent aux matchs créés à partir de maintenant.</p>
+        <p className="mt-2 text-xs text-slate-500">Ces valeurs s’appliquent aux matchs créés à partir de maintenant. L’ouverture des dispos se règle dans Match &amp; dispos.</p>
       </Card>
       <Card title="Vidéos des matchs">
         <Field label="Lien du dossier de partage" hint="Lien https du serveur vidéo (Synology…), visible des seuls membres dans l’Historique.">

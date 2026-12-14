@@ -15,7 +15,7 @@ export type GroupRow = {
   venue_name: string; venue_address: string; venue_lat: number; venue_lon: number
   match_weekday: number; default_kickoff: string; match_duration_min: number
   max_matches_per_week: number; mvp_vote_enabled: boolean
-  default_open_weekday: number; default_open_time: string; video_share_url: string | null
+  default_open_weekday: number; default_open_time: string; open_days_before: number; video_share_url: string | null
   contact_email: string | null
   invite_code: string; timezone: string; is_default: boolean; roster_version: number; created_at: string
 }
