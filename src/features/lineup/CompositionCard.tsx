@@ -1,6 +1,7 @@
 import { Star, ThumbsUp, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, Button, Card, Photo, buttonClass } from '@/components/ui/basics'
+import { Jersey } from '@/components/ui/Jersey'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { playersChanged } from '@/domain/lineup'
@@ -35,8 +36,14 @@ export function CompositionCard({ match, composition: c, starters, api, locked, 
         {changed && <Badge tone="rose">Joueurs modifiés</Badge>}
       </div>
       <div className="grid grid-cols-2 gap-2 text-sm">
-        {([[c.team_turquoise, 'bg-cyan-500/10'], [c.team_noire, 'bg-black/40']] as const).map(([keys, tone]) => (
-          <ul key={tone} className={`space-y-1 rounded-xl p-2 ${tone}`}>
+        {([
+          [c.team_turquoise, 'turquoise', 'Turquoises', 'bg-cyan-500/10', 'text-cyan-300'],
+          [c.team_noire, 'noire', 'Noires', 'bg-black/40', 'text-slate-200'],
+        ] as const).map(([keys, tone, label, style, color]) => (
+          <ul key={tone} aria-label={label} className={`space-y-1 rounded-xl p-2 ${style}`}>
+            <li aria-hidden className={`mb-1 flex items-center gap-1.5 text-xs font-black ${color}`}>
+              <Jersey tone={tone} className="size-6" /> {label}
+            </li>
             {keys.map((key) => (
               <li key={key} className="flex items-center gap-1.5">
                 <Photo src={roster.photoOf(key)} className="size-5" />

@@ -63,6 +63,18 @@ describe('Compos : avant la compo définitive', () => {
     expect(screen.queryByRole('button', { name: 'Proposer' })).toBeNull()
   })
 
+  it('montre le maillot de chaque équipe dans l’éditeur et sur les compos', () => {
+    mockHooks([compo('a')])
+    const { container } = renderTab()
+    expect(screen.getByRole('heading', { name: 'Turquoises' }).querySelector('svg[data-tone="turquoise"]')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Noires' }).querySelector('svg[data-tone="noire"]')).toBeTruthy()
+    const teams = within(card('Compo a'))
+    expect(teams.getByRole('list', { name: 'Turquoises' }).querySelector('svg[data-tone="turquoise"]')).toBeTruthy()
+    expect(teams.getByRole('list', { name: 'Noires' }).querySelector('svg[data-tone="noire"]')).toBeTruthy()
+    expect(within(teams.getByRole('list', { name: 'Turquoises' })).getAllByRole('listitem')).toHaveLength(5)
+    expect(container.querySelectorAll('svg[data-tone]').length).toBe(4)
+  })
+
   it('propose une compo à partir des 10 publiés', async () => {
     const api = mockHooks([])
     renderTab()

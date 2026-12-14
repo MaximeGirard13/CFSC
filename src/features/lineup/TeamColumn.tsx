@@ -1,5 +1,6 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { Photo } from '@/components/ui/basics'
+import { Jersey } from '@/components/ui/Jersey'
 import { useApp } from '@/context/AppContext'
 import type { SlotKey } from '@/domain/selection'
 
@@ -47,7 +48,9 @@ export function TeamColumn({ name, tone, keys, picked, onPick }: {
   const style = tones[tone]
   return (
     <div className={`rounded-2xl border p-2 ${style.box}`}>
-      <h3 className={`mb-2 text-center text-sm font-black ${style.title}`}>{name}</h3>
+      <h3 className={`mb-2 flex items-center justify-center gap-1.5 text-sm font-black ${style.title}`}>
+        <Jersey tone={tone} className="size-7" /> {name}
+      </h3>
       <ul className="space-y-2">
         {keys.map((key) => (
           <PlayerChip key={key} id={key} className={style.chip} picked={picked === key} onPick={onPick} />
