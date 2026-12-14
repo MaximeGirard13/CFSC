@@ -10,6 +10,7 @@ import { formatLongDate } from '@/domain/weeks'
 import type { useHistory } from '@/hooks/useHistory'
 import type { HistoryRow, SnapshotItem } from '@/types/database.types'
 import { HistoryTeamsEditor } from './HistoryTeamsEditor'
+import { MatchVideos } from './MatchVideos'
 import { MvpSection } from './MvpSection'
 import { ScoreInputs, toScore } from './ScoreInputs'
 
@@ -48,6 +49,7 @@ export function HistoryCard({ entry, api }: { entry: HistoryRow; api: ReturnType
       </p>
 
       <MvpSection entry={entry} api={api} />
+      <MatchVideos matchId={entry.match_id} api={api} />
 
       {editing && (
         <div className="mt-3 space-y-2">

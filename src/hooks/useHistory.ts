@@ -1,5 +1,5 @@
 import { supabase, unwrap } from '@/lib/supabase'
-import type { HistoryRow, MvpVoteRow } from '@/types/database.types'
+import type { HistoryRow, MatchVideoRow, MvpVoteRow } from '@/types/database.types'
 import { useRealtimeQuery } from './useRealtimeQuery'
 
 async function loadHistory(groupId: string) {
@@ -8,17 +8,29 @@ async function loadHistory(groupId: string) {
       .order('played_at', { ascending: false }),
   )
   const votes: MvpVoteRow[] = await unwrap(supabase.from('mvp_votes').select('*'))
-  return { history, votes }
+  const videos: MatchVideoRow[] = await unwrap(
+    supabase.from('match_videos').select('*').order('position').order('created_at'),
+  )
+  return { history, votes, videos }
 }
 
 export function useHistory(groupId: string) {
   const query = useRealtimeQuery(`history:${groupId}`, () => loadHistory(groupId), [
-    'composition_history', 'mvp_votes',
+    'composition_history', 'mvp_votes', 'match_videos',
   ])
   return {
     ...query,
     history: query.data?.history ?? [],
     mvpVotes: query.data?.votes ?? [],
+    videos: query.data?.videos ?? [],
+    addVideo: async (matchId: string, label: string, url: string, position: number) => {
+      await unwrap(supabase.from('match_videos').insert({ match_id: matchId, label, url, position }))
+      await query.refresh()
+    },
+    removeVideo: async (id: string) => {
+      await unwrap(supabase.from('match_videos').delete().eq('id', id))
+      await query.refresh()
+    },
     setScore: async (id: string, turquoise: number | null, noire: number | null) => {
       await unwrap(
         supabase.from('composition_history')
