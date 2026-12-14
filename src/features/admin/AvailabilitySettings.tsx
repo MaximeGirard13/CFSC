@@ -124,18 +124,18 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
       <p className="mt-2 text-xs text-slate-400">{notified[draft.mode]}</p>
       {draft.mode === 'default' && (
         <div className="mt-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className={`grid grid-cols-2 gap-3 ${draft.custom ? 'opacity-50' : ''}`} aria-disabled={draft.custom}>
             <Field label="Jours avant le match">
-              <Input type="number" inputMode="numeric" min={0} max={MAX_DAYS_BEFORE} required disabled={busy}
+              <Input type="number" inputMode="numeric" min={0} max={MAX_DAYS_BEFORE} required disabled={busy || draft.custom}
                 value={Number.isNaN(draft.days) ? '' : draft.days}
                 onChange={(e) => edit({ days: e.target.value === '' ? NaN : Number(e.target.value) })} />
             </Field>
             <Field label="À">
-              <Input type="time" required disabled={busy} value={draft.time}
+              <Input type="time" required disabled={busy || draft.custom} value={draft.time}
                 onChange={(e) => edit({ time: e.target.value })} />
             </Field>
           </div>
-          <p className="mt-2 text-xs text-slate-400">
+          <p className={`mt-2 text-xs text-slate-400 ${draft.custom ? 'opacity-50' : ''}`}>
             Règle commune à tous les matchs du groupe.
             {opening && !opening.tooEarly && !draft.custom && <> Pour ce match : ouverture {at(opening.at)}.</>}
           </p>

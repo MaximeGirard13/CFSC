@@ -74,6 +74,8 @@ describe('Admin : ouverture des disponibilités', () => {
   it('règle un match à part, puis revient à la règle commune', async () => {
     render(<AvailabilitySettings match={m} />)
     await user.click(screen.getByRole('checkbox', { name: 'Régler ce match à part' }))
+    expect((screen.getByLabelText(/Jours avant le match/) as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByLabelText(/^À/) as HTMLInputElement).disabled).toBe(true)
     const input = screen.getByLabelText(/Ouverture de ce match/) as HTMLInputElement
     fireEvent.change(input, { target: { value: '2026-12-15T09:30' } })
     await user.click(saveButton())
