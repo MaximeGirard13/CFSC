@@ -1,5 +1,5 @@
 // Vidéos des matchs : l'appli ne stocke que des liens, et choisit comment les afficher.
-import { localParts } from './weeks'
+import { localParts, toInstant } from './weeks'
 
 export type VideoSource =
   | { kind: 'youtube'; embed: string }
@@ -57,3 +57,72 @@ export function videoFolderName(playedAt: string, timezone: string) {
   const [year, month, day] = localParts(playedAt, timezone).day.split('-')
   return `${day}_${month}_${year}`
 }
+
+/**
+ * Tranche vidéo du complexe : les caméras enregistrent en continu, un fichier d'environ une heure,
+ * nommé « Terrain 3 Camera 2-20261209-185958.mp4 » (caméra, date, heure de début, heure de Paris).
+ */
+export type Slice = { camera: number; start: string }
+
+const SLICE_NAME = /Camera\s*(\d+)-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/i
+
+/** Lit la caméra et l'heure de début dans un nom de fichier ou un lien (encodé ou non) */
+export function parseSlice(text: string, timezone: string): Slice | null {
+  let decoded = text
+  try {
+    decoded = decodeURIComponent(text)
+  } catch { /* lien mal encodé : on cherche dans le texte brut */ }
+  const m = SLICE_NAME.exec(decoded)
+  if (!m) return null
+  const [, camera, y, mo, d, h, mi, se] = m
+  const start = new Date(toInstant(`${y}-${mo}-${d}`, `${h}:${mi}`, timezone)).getTime() + Number(se) * 1000
+  return { camera: Number(camera), start: new Date(start).toISOString() }
+}
+
+/** Durée en « 30:02 » ou « 1:02:05 » */
+export function formatClock(seconds: number) {
+  const s = Math.max(0, Math.round(seconds))
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`
+}
+
+const hourLabel = (iso: string, timezone: string) => localParts(iso, timezone).time.replace(':', 'h')
+
+/**
+ * Situe une tranche par rapport au match :
+ * - seek : où commencer la lecture dans le fichier pour tomber sur le coup d'envoi (0 si la tranche démarre pendant le match) ;
+ * - matchAt : à quel moment du match correspond le début de la tranche (0 si elle démarre avant).
+ */
+export function sliceTiming(slice: Slice, kickoff: string) {
+  const delta = (new Date(kickoff).getTime() - new Date(slice.start).getTime()) / 1000
+  return { seek: Math.max(0, delta), matchAt: Math.max(0, -delta) }
+}
+
+/** Libellé automatique : « Caméra 2 · 18h59 · coup d'envoi à 30:02 » ou « Caméra 2 · 19h59 · suite (29:58 de jeu) » */
+export function sliceLabel(slice: Slice, kickoff: string, timezone: string) {
+  const { seek, matchAt } = sliceTiming(slice, kickoff)
+  const base = `Caméra ${slice.camera} · ${hourLabel(slice.start, timezone)}`
+  return seek > 0 ? `${base} · coup d’envoi à ${formatClock(seek)}` : `${base} · suite (${formatClock(matchAt)} de jeu)`
+}
+
+/** Tranches à récupérer pour un match : celles qui démarrent dans l'heure avant le coup d'envoi ou pendant le match */
+export function sliceWindow(kickoff: string, durationMin: number, timezone: string) {
+  const start = new Date(kickoff).getTime()
+  return {
+    from: hourLabel(new Date(start - 3600_000).toISOString(), timezone),
+    to: hourLabel(new Date(start + durationMin * 60_000).toISOString(), timezone),
+  }
+}
+
+/** Fin du nom de fichier d'une tranche, pour la retrouver dans le dossier : « Camera 2-20261209-185958 » */
+export function sliceFileHint(slice: Slice, timezone: string) {
+  const { day, time } = localParts(slice.start, timezone)
+  const seconds = String(new Date(slice.start).getUTCSeconds()).padStart(2, '0')
+  return `Camera ${slice.camera}-${day.replaceAll('-', '')}-${time.replace(':', '')}${seconds}`
+}
+
+/** Tranche décrite par une vidéo : d'après son lien, sinon d'après son nom */
+export const videoSlice = (video: { url: string; label: string }, timezone: string) =>
+  parseSlice(video.url, timezone) ?? parseSlice(video.label, timezone)
