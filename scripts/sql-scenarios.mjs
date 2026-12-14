@@ -548,4 +548,20 @@ export async function scenarios(t) {
   await t.as(member, `update groups set contact_email = 'pirate@example.com' where id = $1`, [GROUP])
   t.check('contact éditeur : réservé aux admins', (await contact()) === 'contact@five.example')
   await t.rejects('contact éditeur : email invalide refusé', boss, `update groups set contact_email = 'pas un email' where id = $1`, [GROUP])
+
+  // Annuler puis rétablir un match : dispos conservées, groupe prévenu des deux changements
+  const [{ farWeek }] = await t.admin(`select (date_trunc('week', now())::date + 58) as "farWeek"`)
+  await t.as(boss, 'select ensure_week_matches($1, $2)', [GROUP, farWeek])
+  const [undo] = await t.admin('select id, scheduled_at from matches where group_id = $1 and week_key = $2', [GROUP, farWeek])
+  await t.admin(`insert into availabilities (match_id, player_id, status) values ($1, $2, 'available')`, [undo.id, memberId])
+  await t.as(boss, 'update matches set cancelled_at = now() where id = $1', [undo.id])
+  await t.as(boss, 'update matches set cancelled_at = null where id = $1', [undo.id])
+  const [back] = await t.admin('select cancelled_at from matches where id = $1', [undo.id])
+  t.check('match annulé puis rétabli', back.cancelled_at === null)
+  const changes = await t.admin(`select payload from notifications_feed where match_id = $1 and type = 'match_rescheduled'
+    order by created_at, id`, [undo.id])
+  t.check('rétablissement notifié, même date avant et après', changes.length === 2 && changes[0].payload.cancelled === true &&
+    changes[1].payload.cancelled === false && new Date(changes[1].payload.old).getTime() === new Date(changes[1].payload.new).getTime())
+  t.check('dispos conservées après rétablissement',
+    (await t.admin('select 1 from availabilities where match_id = $1', [undo.id])).length === 1)
 }

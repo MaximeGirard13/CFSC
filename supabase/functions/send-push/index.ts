@@ -40,9 +40,13 @@ function describe(record: NotificationRecord, timeZone: string) {
   const { payload } = record
   switch (record.type) {
     case 'match_rescheduled':
-      return payload.cancelled
-        ? { title: 'Match annulé', body: `Le match du ${when(payload.old, timeZone)} est annulé.` }
-        : { title: 'Match décalé', body: `Nouveau rendez-vous : ${when(payload.new, timeZone)}.` }
+      if (payload.cancelled) return { title: 'Match annulé', body: `Le match du ${when(payload.old, timeZone)} est annulé.` }
+      // Annulation annulée : même date avant et après
+      if (typeof payload.old === 'string' && typeof payload.new === 'string'
+        && new Date(payload.old).getTime() === new Date(payload.new).getTime()) {
+        return { title: 'Match rétabli', body: `Le match du ${when(payload.new, timeZone)} a bien lieu finalement.` }
+      }
+      return { title: 'Match décalé', body: `Nouveau rendez-vous : ${when(payload.new, timeZone)}.` }
     case 'availability_opened':
       if (payload.reminder) {
         return { title: 'Rappel : donne ta dispo', body: `Tu n’as pas encore dit si tu viens au match du ${when(payload.scheduled_at, timeZone)}.` }
