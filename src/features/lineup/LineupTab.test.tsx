@@ -13,6 +13,11 @@ vi.mock('@/context/AppContext', () => import('@/test/mockApp'))
 const hooks = vi.hoisted(() => ({ selection: {} as object, compositions: {} as Record<string, unknown> }))
 vi.mock('@/hooks/useSelection', () => ({ useSelection: () => hooks.selection }))
 vi.mock('@/hooks/useCompositions', () => ({ useCompositions: () => hooks.compositions }))
+const image = vi.hoisted(() => ({ build: vi.fn() }))
+vi.mock('./compositionImage', async (actual) => ({
+  ...(await actual<typeof import('./compositionImage')>()),
+  buildCompositionImage: image.build,
+}))
 
 const ten = Array.from({ length: 10 }, (_, i) => `p${i + 1}`)
 const user = userEvent.setup()
@@ -206,6 +211,26 @@ describe('Compos : après le coup d’envoi', () => {
     expect(within(card('Compo a')).getByRole('link', { name: 'WhatsApp' })).toBeTruthy()
   })
 
+  it('partage l’image de la compo quand le téléphone sait partager un fichier', async () => {
+    const file = new File(['png'], 'compo.png', { type: 'image/png' })
+    image.build.mockResolvedValue(file)
+    const share = vi.fn(async () => {})
+    Object.assign(navigator, { canShare: () => true, share })
+    try {
+      mockHooks([compo('a')])
+      renderTab()
+      const button = await within(card('Compo a')).findByRole('button', { name: 'WhatsApp' })
+      const [data] = image.build.mock.calls[0] as [{ teams: { label: string; players: string[] }[] }]
+      expect(data.teams.map((t) => t.label)).toEqual(['Turquoises', 'Noirs'])
+      expect(data.teams[0]?.players).toHaveLength(5)
+      await user.click(button)
+      expect(share).toHaveBeenCalledWith({ files: [file] })
+    } finally {
+      delete (navigator as Partial<Navigator>).canShare
+      delete (navigator as Partial<Navigator>).share
+    }
+  })
+
   it('fige tout ; une fois le match joué, l’admin peut archiver', () => {
     asAdmin('2026-12-16T19:45:00Z')
     mockHooks([compo('a', { is_final: true })])
@@ -213,6 +238,6 @@ describe('Compos : après le coup d’envoi', () => {
     expect(screen.queryByRole('button', { name: /Annuler la compo définitive/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Supprimer la compo' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Archiver dans l’Historique' })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'WhatsApp' })).toBeNull()
+    expect(screen.queryByText('WhatsApp')).toBeNull()
   })
 })
