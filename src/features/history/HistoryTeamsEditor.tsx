@@ -1,6 +1,4 @@
-import {
-  DndContext, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent,
-} from '@dnd-kit/core'
+import { DndContext, type DragEndEvent } from '@dnd-kit/core'
 import { Plus, Trash2, UserRoundPen } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/basics'
@@ -13,7 +11,7 @@ import { guestKey, type SlotKey } from '@/domain/selection'
 import { displayName } from '@/hooks/usePlayers'
 import type { useHistory } from '@/hooks/useHistory'
 import type { HistoryRow } from '@/types/database.types'
-import { TeamColumn } from '@/features/lineup/TeamColumn'
+import { TeamColumn, useTeamSensors } from '@/features/lineup/TeamColumn'
 
 type Props = { entry: HistoryRow; api: ReturnType<typeof useHistory>; onClose: () => void }
 
@@ -28,10 +26,7 @@ export function HistoryTeamsEditor({ entry, api, onClose }: Props) {
   const [other, setOther] = useState('')
   const [guest, setGuest] = useState('')
   const { busy, run } = useAction()
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
-  )
+  const sensors = useTeamSensors()
 
   const inTeams = new Set([...teams.turquoise, ...teams.noire])
   const available = roster.players.filter((p) => !inTeams.has(p.id))

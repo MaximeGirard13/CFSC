@@ -1,6 +1,4 @@
-import {
-  DndContext, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent,
-} from '@dnd-kit/core'
+import { DndContext, type DragEndEvent } from '@dnd-kit/core'
 import { ArrowLeftRight } from 'lucide-react'
 import { useState } from 'react'
 import { Button, Card } from '@/components/ui/basics'
@@ -9,7 +7,7 @@ import { useAction, useToast } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { MAX_COMPOSITIONS_PER_MEMBER, initialTeams, invertColors, swap, type Teams } from '@/domain/lineup'
 import type { SlotKey } from '@/domain/selection'
-import { TeamColumn } from './TeamColumn'
+import { TeamColumn, useTeamSensors } from './TeamColumn'
 
 type Props = {
   starters: SlotKey[]
@@ -27,10 +25,7 @@ export function LineupEditor({ starters, remaining = null, onPropose }: Props) {
   const [title, setTitle] = useState('')
   const { busy, run } = useAction()
   const toast = useToast()
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
-  )
+  const sensors = useTeamSensors()
 
   /** Toucher A puis B les échange */
   const pick = (key: SlotKey) => {
