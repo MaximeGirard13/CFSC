@@ -1,4 +1,4 @@
-# Mettre « Five du Mercredi » en ligne sur une Freebox
+# Mettre « Classico du Mercredi » en ligne sur une Freebox
 
 > **Hébergement principal : voir `DEPLOY.md` (Cloudflare Pages, gratuit).**
 > Ce guide-ci ne sert que pour héberger soi-même sur une VM de Freebox Delta ou Ultra
@@ -42,7 +42,7 @@ Dans **Authentication** :
 
 ## 3. « Continuer avec Google »
 
-1. <https://console.cloud.google.com> : crée un projet « Five du Mercredi ».
+1. <https://console.cloud.google.com> : crée un projet « Classico du Mercredi ».
 2. **Google Auth Platform** (écran de consentement) : type **Externe**, renseigne le nom et ton email,
    puis **publie** l'application.
 3. **Clients > Créer un client OAuth** : type *Application Web*.

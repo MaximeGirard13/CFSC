@@ -8,7 +8,7 @@ export function PrivacyPage() {
       <img src="/logo.jpg" alt="" className="size-16 rounded-full object-cover" />
       <h1 className="text-2xl font-black">Règles de confidentialité</h1>
       <p className="text-sm text-slate-300">
-        « Five du Mercredi » est une application privée qui sert à organiser des matchs de foot à 5
+        « Classico du Mercredi » est une application privée qui sert à organiser des matchs de foot à 5
         entre amis. Elle ne contient aucune publicité et ne revend aucune donnée.
       </p>
       <GdprSections />

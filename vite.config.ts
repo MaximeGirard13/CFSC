@@ -13,8 +13,8 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'logo.jpg'],
       manifest: {
-        name: 'Five du Mercredi',
-        short_name: 'Five',
+        name: 'Classico du Mercredi',
+        short_name: 'Classico',
         description: 'Organisation des matchs de foot à 5 entre amis',
         lang: 'fr',
         start_url: '/',
