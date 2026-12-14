@@ -123,6 +123,28 @@ export async function scenarios(t) {
   const [second] = await t.as(boss, propose, [match.id, ...teams])
   t.check('anti-doublon : même compo = vote', second.r.duplicate && second.r.id === first.r.id)
   t.check('2 votes', (await t.admin('select * from composition_votes')).length === 2)
+
+  // Limite : 3 compos par membre et par match, l'admin reste libre
+  const swapped = (n, i = 0) => {
+    const a = ids.slice(0, 5); const b = ids.slice(5, 10)
+    ;[a[i], b[n]] = [b[n], a[i]]
+    return [a, b].map((x) => JSON.stringify(x))
+  }
+  const [two] = await t.as(member, propose, [match.id, ...swapped(0)])
+  await t.as(member, propose, [match.id, ...swapped(1)])
+  await t.rejects('membre : pas de 4e compo', member, propose, [match.id, ...swapped(2)])
+  const [dup] = await t.as(member, propose, [match.id, ...teams])
+  t.check('limite : une compo existante reste un simple vote', dup.r.duplicate)
+  await t.as(member, 'delete from compositions where id = $1', [two.r.id])
+  const [freed] = await t.as(member, propose, [match.id, ...swapped(2)])
+  const titles = (await t.admin('select title from compositions where author_player_id = $1 order by created_at', [memberId]))
+    .map((r) => r.title)
+  t.check('limite : supprimer libère une place, sans titre en double', new Set(titles).size === 3 && !freed.r.duplicate)
+  for (const n of [0, 1, 2, 3]) await t.as(boss, propose, [match.id, ...swapped(n, 1)])
+  t.check('admin : pas de limite',
+    (await t.admin('select * from compositions where author_player_id = $1', [bossId])).length === 4)
+  await t.admin('delete from compositions where id <> $1', [first.r.id])
+  await t.admin('delete from composition_votes where composition_id = $1 and player_id not in ($2, $3)', [first.r.id, bossId, memberId])
   await t.as(boss, 'select set_final_composition($1)', [first.r.id])
 
   // Compo définitive : votes et propositions fermés, annulable par un admin

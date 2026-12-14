@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseNames } from './names'
+import { matchesSearch, parseNames } from './names'
 
 describe('import rapide', () => {
   it('nettoie, dédoublonne et ignore les numéros', () => {
@@ -8,5 +8,22 @@ describe('import rapide', () => {
       fresh: ['Chris', 'Alex', 'Seb', 'Maxime 2'],
       existing: ['flo'],
     })
+  })
+})
+
+describe('recherche de membres', () => {
+  const eloise = { first_name: 'Éloïse', last_name: 'Martin', nickname: 'La Fusée' }
+  it('ignore la casse et les accents', () => {
+    expect(matchesSearch(eloise, 'eloise')).toBe(true)
+    expect(matchesSearch(eloise, 'ÉLO')).toBe(true)
+    expect(matchesSearch(eloise, 'fusee')).toBe(true)
+  })
+  it('cherche aussi le nom, mot par mot', () => {
+    expect(matchesSearch(eloise, 'mart elo')).toBe(true)
+    expect(matchesSearch(eloise, 'martin paul')).toBe(false)
+  })
+  it('une recherche vide garde tout le monde', () => {
+    expect(matchesSearch({ first_name: 'Seb', last_name: null, nickname: null }, '   ')).toBe(true)
+    expect(matchesSearch({ first_name: 'Seb', last_name: null, nickname: null }, 'alex')).toBe(false)
   })
 })
