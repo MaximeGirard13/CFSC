@@ -14,7 +14,8 @@ export default defineConfig({
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'logo.jpg'],
       manifest: {
         name: 'Classico du Mercredi',
-        short_name: 'Classico',
+        // Nom affiché sous l'icône de l'appli installée (Android, ordinateur)
+        short_name: 'CFSC',
         description: 'Organisation des matchs de foot à 5 entre amis',
         lang: 'fr',
         // Identité stable de l'appli installée (= ancienne valeur implicite, pas de réinstallation)
