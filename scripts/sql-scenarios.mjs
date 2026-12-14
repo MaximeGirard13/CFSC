@@ -442,4 +442,36 @@ export async function scenarios(t) {
   t.check('réinitialisation : relançable sans effet de bord', (await reset(boss, next.week_key))[0].r.weeks.length === 2 &&
     (await t.admin('select 1 from matches where group_id = $1 and week_key >= $2 and scheduled_at > now()',
       [GROUP, next.week_key])).length === 2)
+
+  // Durées de conservation automatiques (tâche de nuit, migration 023)
+  await t.rejects('membre : pas d’accès à la tâche de nuit', boss, 'select private.gdpr_nightly()')
+  const [chris] = await t.admin(`select last_name, nickname from players where first_name = 'Chris' and deleted_at is not null`)
+  t.check('retrait : nom de famille et surnom effacés', chris && chris.last_name === null && chris.nickname === null)
+  const late = await signUp('vieille-demande@example.com')
+  await t.admin(`insert into account_requests (group_id, user_id, email, first_name) values ($1, $2, 'vieille-demande@example.com', 'Vieux')
+    on conflict do nothing`, [GROUP, late])
+  await t.admin(`update account_requests set created_at = now() - interval '40 days' where user_id = $1`, [late])
+  await t.admin(`insert into gdpr_audit_logs (group_id, action, created_at) values ($1, 'purge', now() - interval '100 days')`, [GROUP])
+  const sleeper = await signUp('dormeur@example.com')
+  const [{ id: sleeperId }] = await t.admin(`insert into players (group_id, first_name, last_name, nickname, phone)
+    values ($1, 'Dormeur', 'Durand', 'Dodo', '0600000000') returning id`, [GROUP])
+  const [{ id: recentId }] = await t.admin(`insert into players (group_id, first_name) values ($1, 'Récent') returning id`, [GROUP])
+  await t.admin('alter table players disable trigger players_guard')
+  await t.admin(`update players set user_id = $2, created_at = now() - interval '3 years', updated_at = now() - interval '3 years'
+    where id = $1`, [sleeperId, sleeper])
+  await t.admin('alter table players enable trigger players_guard')
+  await t.admin(`update auth.users set last_sign_in_at = now() - interval '25 months' where id = $1`, [sleeper])
+  const [{ gdpr_nightly: night }] = await t.admin('select private.gdpr_nightly()')
+  t.check('nuit : demande de plus de 30 jours purgée',
+    night.requests >= 1 && (await t.admin('select 1 from account_requests where user_id = $1', [late])).length === 0)
+  t.check('nuit : journal de plus de 90 jours purgé', night.logs >= 1 &&
+    (await t.admin(`select 1 from gdpr_audit_logs where created_at < now() - interval '90 days'`)).length === 0)
+  const [slept] = await t.admin('select * from players where id = $1', [sleeperId])
+  t.check('nuit : fiche inactive depuis 2 ans anonymisée', night.inactive === 1 && slept.anonymized_at &&
+    slept.first_name === 'Joueur anonymisé' && slept.last_name === null && slept.nickname === null && slept.phone === null)
+  t.check('nuit : compte de connexion inactif supprimé',
+    (await t.admin('select 1 from auth.users where id = $1', [sleeper])).length === 0)
+  t.check('nuit : fiches actives et admins intacts',
+    (await t.admin('select 1 from players where id = any($1) and anonymized_at is null', [[recentId, bossId]])).length === 2)
+  t.check('nuit : relançable sans effet', (await t.admin('select private.gdpr_nightly() as n'))[0].n.inactive === 0)
 }
