@@ -2,6 +2,7 @@ import { Button, Card } from '@/components/ui/basics'
 import { useAction, useToast } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { useRealtimeQuery } from '@/hooks/useRealtimeQuery'
+import { removeOrphanAvatars } from '@/lib/avatars'
 import { supabase, unwrap } from '@/lib/supabase'
 import type { AuditLogRow, PlayerRow } from '@/types/database.types'
 
@@ -45,7 +46,8 @@ export function GdprDashboard() {
   const purge = () =>
     run(async () => {
       const result = await unwrap(supabase.rpc('purge_gdpr_data', { p_group_id: group.id }))
-      toast(`Purge : ${result.requests} demande(s), ${result.logs} entrée(s) du journal`)
+      const photos = await removeOrphanAvatars(group.id, players.map((p) => p.avatar_path))
+      toast(`Purge : ${result.requests} demande(s), ${result.logs} entrée(s) du journal, ${photos} photo(s) orpheline(s)`)
       await query.refresh()
     })
 
@@ -61,7 +63,7 @@ export function GdprDashboard() {
           ))}
         </dl>
         <Button variant="secondary" className="mt-3 w-full" disabled={busy} onClick={purge}>
-          Purger : demandes de plus de 30 j, journal de plus de 90 j
+          Purger maintenant (aussi fait chaque nuit) et effacer les photos orphelines
         </Button>
       </Card>
       <Card title="Journal d’audit (pseudonymisé)">

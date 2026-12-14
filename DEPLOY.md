@@ -96,6 +96,18 @@ select jobname, schedule, active from cron.job;
 Si la migration affiche « pg_cron indisponible » : **Supabase > Integrations > Cron**, active l'extension,
 puis exécute de nouveau seulement le dernier bloc de la migration 020 (de `do $cron$` à la fin). Pour arrêter la tâche : `select cron.unschedule('annonce-dispos');`
 
+### Purge RGPD de nuit
+
+La migration 023 programme chaque nuit (3 h 17 UTC, tâche `purge-rgpd`) : effacement des demandes
+d'inscription de plus de 30 jours et du journal d'audit de plus de 90 jours, puis anonymisation des
+fiches sans aucune activité (connexion, dispo, sélection) depuis 2 ans, administrateurs exceptés.
+Les photos de ces fiches restent dans le stockage jusqu'au prochain clic sur « Purger maintenant »
+(Administration > RGPD), qui efface les photos orphelines.
+
+Vérifier : `select jobname, schedule, active from cron.job;` (les deux tâches `annonce-dispos` et
+`purge-rgpd` doivent apparaître). Essai à blanc impossible : `select private.gdpr_nightly();` fait
+réellement la purge.
+
 ### Notifications sur le téléphone, appli fermée (Web Push)
 
 Une fois le script SQL des migrations 012 à 014 passé :
