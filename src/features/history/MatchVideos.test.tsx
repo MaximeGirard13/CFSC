@@ -17,7 +17,7 @@ const video = (id: string, label: string, url: string): MatchVideoRow =>
 function renderVideos(videos: MatchVideoRow[], isAdmin = false) {
   setApp({ me: me({ is_admin: isAdmin }) })
   const api = { videos, addVideo: vi.fn(async () => {}), removeVideo: vi.fn(async () => {}) }
-  render(<ToastProvider><MatchVideos matchId="m1" api={api as unknown as ReturnType<typeof useHistory>} /></ToastProvider>)
+  render(<ToastProvider><MatchVideos matchId="m1" playedAt="2026-12-09T18:30:00Z" api={api as unknown as ReturnType<typeof useHistory>} /></ToastProvider>)
   return api
 }
 
@@ -27,6 +27,14 @@ describe('Vidéos du match', () => {
   it('rien pour un membre quand il n’y a pas de vidéo', () => {
     renderVideos([])
     expect(screen.queryByText('Vidéos du match')).toBeNull()
+  })
+
+  it('indique le dossier du jour quand le dossier du club est renseigné', async () => {
+    setApp({ group: { video_share_url: 'https://nas.example/sharing/abc' } as never })
+    render(<ToastProvider><MatchVideos matchId="m1" playedAt="2026-12-09T18:30:00Z"
+      api={{ videos: [] } as unknown as ReturnType<typeof useHistory>} /></ToastProvider>)
+    await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
+    expect(screen.getByText('09_12_2026').closest('a')?.getAttribute('href')).toBe('https://nas.example/sharing/abc')
   })
 
   it('lit le fichier sélectionné et passe d’une caméra à l’autre', async () => {

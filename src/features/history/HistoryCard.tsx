@@ -49,7 +49,7 @@ export function HistoryCard({ entry, api }: { entry: HistoryRow; api: ReturnType
       </p>
 
       <MvpSection entry={entry} api={api} />
-      <MatchVideos matchId={entry.match_id} api={api} />
+      <MatchVideos matchId={entry.match_id} playedAt={entry.played_at} api={api} />
 
       {editing && (
         <div className="mt-3 space-y-2">

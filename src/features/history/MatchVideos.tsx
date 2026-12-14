@@ -1,10 +1,10 @@
-import { ExternalLink, Plus, Video, X } from 'lucide-react'
+import { ExternalLink, FolderOpen, Plus, Video, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/basics'
 import { Input } from '@/components/ui/forms'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
-import { isHttpsUrl, suggestLabel, videoSource } from '@/domain/videos'
+import { isHttpsUrl, suggestLabel, videoFolderName, videoSource } from '@/domain/videos'
 import type { useHistory } from '@/hooks/useHistory'
 import type { MatchVideoRow } from '@/types/database.types'
 
@@ -71,13 +71,16 @@ function AddVideoForm({ matchId, count, api }: { matchId: string; count: number;
 }
 
 /** Vidéos d'un match archivé : une par caméra et par partie */
-export function MatchVideos({ matchId, api }: { matchId: string; api: ReturnType<typeof useHistory> }) {
-  const { me } = useApp()
+export function MatchVideos({ matchId, playedAt, api }: {
+  matchId: string; playedAt: string; api: ReturnType<typeof useHistory>
+}) {
+  const { me, group, timezone } = useApp()
   const videos = api.videos.filter((v) => v.match_id === matchId)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const { busy, run } = useAction()
-  if (!videos.length && !me.is_admin) return null
+  const folder = group.video_share_url
+  if (!videos.length && !me.is_admin && !folder) return null
 
   const selected = videos.find((v) => v.id === selectedId) ?? videos[0]
   const remove = (video: MatchVideoRow) => {
@@ -128,6 +131,16 @@ export function MatchVideos({ matchId, api }: { matchId: string; api: ReturnType
             </>
           )}
           {!videos.length && <p className="text-xs text-slate-400">Aucune vidéo rattachée à ce match.</p>}
+          {folder && (
+            <a href={folder} target="_blank" rel="noopener noreferrer"
+              className="mt-2 flex items-center gap-2 rounded-xl bg-slate-800 p-2.5 text-xs hover:bg-slate-700">
+              <FolderOpen className="size-4 shrink-0 text-emerald-400" aria-hidden />
+              <span>
+                Sur le serveur du complexe, ouvre le dossier{' '}
+                <strong className="font-mono text-slate-100">{videoFolderName(playedAt, timezone)}</strong>
+              </span>
+            </a>
+          )}
           {me.is_admin && <AddVideoForm matchId={matchId} count={videos.length} api={api} />}
           <p className="mt-2 text-[11px] text-slate-500">
             Réservé aux membres du groupe : ne partage pas ces vidéos en dehors (droit à l’image).

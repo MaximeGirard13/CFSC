@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isHttpsUrl, suggestLabel, videoSource } from './videos'
+import { isHttpsUrl, suggestLabel, videoFolderName, videoSource } from './videos'
 
 describe('vidéos des matchs', () => {
   it('intègre YouTube sans cookie, quel que soit le format du lien', () => {
@@ -18,6 +18,11 @@ describe('vidéos des matchs', () => {
   it('ouvre le reste (page de partage) dans un nouvel onglet', () => {
     expect(videoSource('https://gofile.fr4.quickconnect.to/sharing/PYf4gHf88')).toEqual({ kind: 'link' })
     expect(videoSource('pas un lien')).toEqual({ kind: 'link' })
+  })
+
+  it('donne le dossier du jour, à l’heure de Paris', () => {
+    expect(videoFolderName('2026-12-09T18:30:00Z', 'Europe/Paris')).toBe('09_12_2026')
+    expect(videoFolderName('2026-12-31T23:30:00Z', 'Europe/Paris')).toBe('01_01_2027')
   })
 
   it('n’accepte que les liens https', () => {
