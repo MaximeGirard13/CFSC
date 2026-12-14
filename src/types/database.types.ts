@@ -49,7 +49,8 @@ export type AccountRequestRow = {
 export type MatchRow = {
   id: string; group_id: string; week_key: string; scheduled_at: string; duration_min: number
   availability_mode: AvailabilityMode; availability_opens_at: string | null
-  cancelled_at: string | null; availability_announced_at: string | null; availability_notified_ids: string[]; created_at: string
+  cancelled_at: string | null; availability_announced_at: string | null; availability_notified_ids: string[]
+  availability_reminded_at: string | null; created_at: string
 }
 
 export type EarlyAccessRow = { match_id: string; player_id: string }
@@ -84,7 +85,7 @@ export type MvpVoteRow = { match_id: string; voter_player_id: string; voted_play
 export type NotificationRow = {
   id: string; group_id: string; match_id: string | null; type: NotificationType
   payload: {
-    old?: string; new?: string; cancelled?: boolean; title?: string; starters?: number; scheduled_at?: string
+    old?: string; new?: string; cancelled?: boolean; title?: string; starters?: number; scheduled_at?: string; reminder?: boolean
   }
   recipient_ids: string[] | null
   created_at: string
@@ -173,6 +174,7 @@ export type Database = {
       anonymize_player: Fn<{ p_player_id: string }, null>
       export_my_data: Fn<Record<string, never>, Record<string, unknown>>
       purge_gdpr_data: Fn<{ p_group_id: string }, { requests: number; logs: number }>
+      remind_availability: Fn<{ p_match_id: string }, { recipients: number }>
       reset_upcoming_weeks: Fn<{ p_group_id: string; p_from: string }, { from_week: string; weeks: string[]; skipped: number }>
     }
     Enums: Record<string, never>

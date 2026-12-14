@@ -82,3 +82,30 @@ export function statusLabel(status: EffectiveStatus, past: boolean) {
   }
   return labels[status]
 }
+
+/** Délai minimum entre deux rappels des dispos (même valeur que remind_availability en SQL) */
+export const REMINDER_COOLDOWN_MS = 3 * 60 * 60 * 1000
+
+/** Prochain rappel possible, ou null si on peut relancer maintenant */
+export function nextReminderAt(match: Pick<MatchRow, 'availability_reminded_at'>, now: Date) {
+  if (!match.availability_reminded_at) return null
+  const next = new Date(new Date(match.availability_reminded_at).getTime() + REMINDER_COOLDOWN_MS)
+  return next > now ? next : null
+}
+
+/**
+ * Joueurs que le rappel des dispos relancera (miroir de remind_availability en SQL) : ceux qui peuvent
+ * déjà répondre, sans réponse ni absence ce jour-là, sauf l'admin qui relance.
+ */
+export function reminderTargets(
+  match: Windowed,
+  rows: { player: { id: string }; status: EffectiveStatus }[],
+  meId: string,
+  earlyIds: string[],
+  now: Date,
+) {
+  return rows
+    .filter(({ player, status }) => status === 'none' && player.id !== meId)
+    .filter(({ player }) => isWindowOpen(match, player.id, earlyIds, now))
+    .map(({ player }) => player.id)
+}

@@ -11,7 +11,7 @@ export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
   match_rescheduled: 'Changement de date ou d’heure',
   selection_published: 'Les 10 sont publiés',
   composition_final: 'Compo définitive enregistrée',
-  availability_opened: 'Les dispos sont ouvertes',
+  availability_opened: 'Les dispos sont ouvertes (et rappels)',
 }
 
 export function describeNotification(n: NotificationRow, timezone: string) {
@@ -22,6 +22,9 @@ export function describeNotification(n: NotificationRow, timezone: string) {
       : { title: 'Match décalé', body: `Nouveau rendez-vous : ${when(n.payload.new)}.` }
   }
   if (n.type === 'availability_opened') {
+    if (n.payload.reminder) {
+      return { title: 'Rappel : donne ta dispo', body: `Tu n’as pas encore dit si tu viens au match du ${when(n.payload.scheduled_at)}.` }
+    }
     return {
       title: 'Les dispos sont ouvertes',
       body: `Dis si tu viens au match du ${when(n.payload.scheduled_at)}.`,
