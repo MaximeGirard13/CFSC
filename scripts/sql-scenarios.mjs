@@ -474,4 +474,15 @@ export async function scenarios(t) {
   t.check('nuit : fiches actives et admins intacts',
     (await t.admin('select 1 from players where id = any($1) and anonymized_at is null', [[recentId, bossId]])).length === 2)
   t.check('nuit : relançable sans effet', (await t.admin('select private.gdpr_nightly() as n'))[0].n.inactive === 0)
+  // Contact de l'éditeur : réglé par un admin, lisible de tous (mentions légales publiques)
+  const contact = async () => {
+    await t.db.exec('set role anon')
+    try { return (await t.db.query('select editor_contact_email() as e')).rows[0].e } finally { await t.db.exec('reset role') }
+  }
+  t.check('contact éditeur : vide par défaut', (await contact()) === null)
+  await t.as(boss, `update groups set contact_email = 'contact@five.example' where id = $1`, [GROUP])
+  t.check('contact éditeur : visible sans connexion', (await contact()) === 'contact@five.example')
+  await t.as(member, `update groups set contact_email = 'pirate@example.com' where id = $1`, [GROUP])
+  t.check('contact éditeur : réservé aux admins', (await contact()) === 'contact@five.example')
+  await t.rejects('contact éditeur : email invalide refusé', boss, `update groups set contact_email = 'pas un email' where id = $1`, [GROUP])
 }

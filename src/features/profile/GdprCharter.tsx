@@ -1,4 +1,7 @@
+import { EditorContactDetails } from '@/components/layout/EditorContact'
 import { Card } from '@/components/ui/basics'
+import { useApp } from '@/context/AppContext'
+import { GDPR_SUBJECT } from '@/domain/contact'
 
 export const GDPR_SECTIONS = [
   ['Finalité', 'Organiser les matchs du groupe : disponibilités, sélection, équipes, historique.'],
@@ -10,10 +13,10 @@ export const GDPR_SECTIONS = [
   ['Notifications','Si tu actives les notifications sur ton téléphone, l’adresse technique de l’appareil est enregistrée et sert uniquement à t’envoyer les alertes du groupe, dont le rappel automatique si tu n’as pas donné tes dispos et l’annonce d’ouverture des dispos. Elles sont acheminées par Google, Apple ou Mozilla selon ton navigateur. Tu peux les désactiver à tout moment ; elles sont supprimées si tu effaces ton compte.'],
   ['Hébergement', 'Données chez Supabase (serveurs à Paris), site servi par Cloudflare, sauvegardes chiffrées sur GitHub. Services externes : Open-Meteo (météo du terrain), Have I Been Pwned (contrôle anonyme des mots de passe) et, avec ton accord, API Adresse, OSRM et OpenStreetMap (calcul et carte du trajet ; ton adresse n’est pas transmise à Google, le bouton Google Maps n’envoie que l’adresse du terrain).'],
   ['Durées', 'Effacés automatiquement chaque nuit : demandes d’inscription après 30 jours, journal d’audit après 90 jours. Sauvegardes supprimées après 30 jours. Sans aucune activité (connexion, dispo, sélection) pendant 2 ans, ta fiche est anonymisée et ton compte supprimé, sauf pour les administrateurs. Si un administrateur te retire du groupe, ton compte de connexion, tes coordonnées, ta date de naissance, ton nom de famille et ton surnom sont effacés ; seul ton prénom reste sur ta fiche, et les archives des matchs gardent le nom affiché à l’époque.'],
-  ['Tes droits', 'Accès, rectification, export et effacement depuis Mon compte > Données & RGPD, ou auprès d’un administrateur. Réclamation possible auprès de la CNIL.'],
+  ['Tes droits', 'Accès, rectification, export et effacement depuis Mon compte > Données & RGPD. Pour toute autre demande (accès complet, effacement, opposition, limitation, retrait d’une vidéo…) ou question, écris à l’éditeur de l’application à l’adresse de contact ci-dessous ; réponse sous un mois. Réclamation possible auprès de la CNIL.'],
 ] as const
 
-export function GdprSections() {
+export function GdprSections({ isAdmin = false }: { isAdmin?: boolean }) {
   return (
     <dl className="space-y-3 text-sm">
       {GDPR_SECTIONS.map(([title, text]) => (
@@ -22,17 +25,24 @@ export function GdprSections() {
           <dd className="text-slate-300">{text}</dd>
         </div>
       ))}
+      <div>
+        <dt className="font-bold">Contact de l’éditeur</dt>
+        <dd className="text-slate-300">
+          <EditorContactDetails subject={GDPR_SUBJECT} isAdmin={isAdmin} /> (adresse publique)
+        </dd>
+      </div>
     </dl>
   )
 }
 
 export function GdprCharter() {
+  const { me } = useApp()
   return (
     <Card title="Charte de protection des données">
       <details>
         <summary className="cursor-pointer text-sm font-semibold text-cyan-300">Lire la charte</summary>
         <div className="mt-3">
-          <GdprSections />
+          <GdprSections isAdmin={me.is_admin} />
         </div>
       </details>
     </Card>

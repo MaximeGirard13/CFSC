@@ -1,4 +1,6 @@
 import { Link } from 'react-router'
+import { EditorContactDetails } from '@/components/layout/EditorContact'
+import { GDPR_SUBJECT } from '@/domain/contact'
 import { GdprSections } from '@/features/profile/GdprCharter'
 
 /** Page publique (sans connexion), exigée par Google pour la connexion OAuth */
@@ -17,7 +19,7 @@ export function PrivacyPage() {
         de profil Google, utilisés pour t’identifier. Aucun autre accès à ton compte Google n’est demandé.
       </p>
       <p className="text-sm text-slate-300">
-        Pour toute question ou demande, contacte l’administrateur de ton groupe.
+        Pour toute question ou demande : <EditorContactDetails subject={GDPR_SUBJECT} />
       </p>
       <div className="flex gap-4 text-sm font-semibold text-cyan-300">
         <Link to="/mentions-legales">Mentions légales</Link>
