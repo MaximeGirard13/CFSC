@@ -3,7 +3,7 @@ import { notificationPath } from '@/domain/notificationPath'
 import { formatLongDate, formatTime } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import { showNotification } from '@/services/notifier'
-import { pushEnabledHere } from '@/services/push'
+import { claimPushSubscription, pushEnabledHere } from '@/services/push'
 import type { NotificationRow, NotificationType, PlayerRow } from '@/types/database.types'
 import { useRealtimeQuery } from './useRealtimeQuery'
 
@@ -50,6 +50,11 @@ export function useNotifications(me: PlayerRow, timezone: string, logoUrl?: stri
     ),
     ['notifications_feed'],
   )
+  // Ce téléphone reçoit les notifications push du compte connecté (et plus celles d'un ancien compte)
+  useEffect(() => {
+    claimPushSubscription(me.id).catch(() => {})
+  }, [me.id])
+
   const items = query.data ?? []
   const unread = items.filter((n) => n.created_at > me.notifications_read_at)
 

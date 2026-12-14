@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   eq: vi.fn(async () => ({ data: null, error: null })),
   showNotification: vi.fn(async () => {}),
   pushEnabledHere: vi.fn(() => false),
+  claimPushSubscription: vi.fn(async (_playerId: string) => {}),
 }))
 vi.mock('./useRealtimeQuery', () => ({
   useRealtimeQuery: () => ({ data: mocks.feed.data, loading: false, refresh: async () => {} }),
@@ -25,7 +26,7 @@ vi.mock('@/lib/supabase', async (original) => ({
   supabase: { from: () => ({ update: (values: unknown) => (mocks.update(values), { eq: mocks.eq }) }) },
 }))
 vi.mock('@/services/notifier', () => ({ showNotification: mocks.showNotification }))
-vi.mock('@/services/push', () => ({ pushEnabledHere: mocks.pushEnabledHere }))
+vi.mock('@/services/push', () => ({ pushEnabledHere: mocks.pushEnabledHere, claimPushSubscription: mocks.claimPushSubscription }))
 
 function notif(id: string, type: NotificationType, created_at: string, payload: NotificationRow['payload'] = {}) {
   return { id, group_id: 'g1', match_id: 'm1', type, payload, created_at } as NotificationRow
@@ -68,6 +69,11 @@ describe('describeNotification', () => {
 })
 
 describe('useNotifications', () => {
+  it('rattache l’abonnement push de ce téléphone au compte connecté', () => {
+    renderHook(() => useNotifications(me(), TZ))
+    expect(mocks.claimPushSubscription).toHaveBeenCalledWith(me().id)
+  })
+
   it('compte les non lues depuis la dernière lecture', () => {
     mocks.feed.data = [final, selection, old]
     const { result } = renderHook(() => useNotifications(me(), TZ))

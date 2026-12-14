@@ -45,6 +45,24 @@ export async function enablePush(playerId: string) {
   localStorage.setItem(FLAG, '1')
 }
 
+/**
+ * Un abonnement push appartient à un seul appareil, donc à une seule fiche. Quand on change de compte
+ * sur le même téléphone, l'abonnement restait lié à l'ancien compte : les notifications du nouveau
+ * compte n'arrivaient pas. On le rattache à la fiche connectée, sans redemander l'autorisation.
+ */
+export async function claimPushSubscription(playerId: string) {
+  if (!pushSupported() || !pushEnabledHere() || Notification.permission !== 'granted') return
+  const subscription = await currentSubscription()
+  if (!subscription) return
+  const { endpoint, keys } = subscription.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } }
+  await unwrap(
+    supabase.rpc('save_push_subscription', {
+      p_player_id: playerId, p_endpoint: endpoint, p_p256dh: keys.p256dh, p_auth: keys.auth,
+      p_user_agent: navigator.userAgent,
+    }),
+  )
+}
+
 export async function disablePush() {
   const subscription = await currentSubscription()
   localStorage.removeItem(FLAG)
