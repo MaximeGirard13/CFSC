@@ -78,7 +78,7 @@ export function HistoryCard({ entry, api }: { entry: HistoryRow; api: ReturnType
 
 const SIDES = {
   turquoise: { label: 'Turquoises', box: 'border-cyan-500/40 bg-cyan-500/10', title: 'text-cyan-300' },
-  noire: { label: 'Noires', box: 'border-slate-700 bg-black/40', title: 'text-slate-100' },
+  noire: { label: 'Noirs', box: 'border-slate-700 bg-black/40', title: 'text-slate-100' },
 } as const
 
 /** Les deux maillots face à face, le score sur le maillot, et l'effectif de chaque équipe */

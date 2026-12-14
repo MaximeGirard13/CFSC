@@ -28,7 +28,7 @@ export function compositionMessage(context: Context, title: string, turquoise: s
     '🩵 *Turquoises*',
     ...numbered(turquoise),
     '',
-    '🖤 *Noires*',
+    '🖤 *Noirs*',
     ...numbered(noire),
   ].join('\n')
 }

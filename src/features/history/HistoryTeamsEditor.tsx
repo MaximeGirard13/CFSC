@@ -88,7 +88,7 @@ export function HistoryTeamsEditor({ entry, api, onClose }: Props) {
       <DndContext sensors={sensors} onDragEnd={drop}>
         <div className="grid grid-cols-2 gap-2">
           <TeamColumn name="Turquoises" tone="turquoise" keys={teams.turquoise} picked={picked} onPick={pick} />
-          <TeamColumn name="Noires" tone="noire" keys={teams.noire} picked={picked} onPick={pick} />
+          <TeamColumn name="Noirs" tone="noire" keys={teams.noire} picked={picked} onPick={pick} />
         </div>
       </DndContext>
 
@@ -116,10 +116,10 @@ export function HistoryTeamsEditor({ entry, api, onClose }: Props) {
           </Button>
           <Button small variant="secondary" disabled={!chosen() || teams.noire.length >= TEAM_SIZE}
             onClick={() => add('noire')}>
-            <Plus className="size-4" /> Aux Noires
+            <Plus className="size-4" /> Aux Noirs
           </Button>
         </div>
-        {picked && <p className="text-xs text-slate-500">Équipe actuelle : {side(picked) === 'turquoise' ? 'Turquoises' : 'Noires'}</p>}
+        {picked && <p className="text-xs text-slate-500">Équipe actuelle : {side(picked) === 'turquoise' ? 'Turquoises' : 'Noirs'}</p>}
       </div>
 
       <p className="text-xs text-slate-400">
