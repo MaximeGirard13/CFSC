@@ -70,6 +70,13 @@ function MatchSelection({ match }: { match: MatchRow }) {
           <SubstitutesList draft={draft} editable={editable} apply={apply} statusOf={statusOf} />
         </>
       )}
+      {/* Actions de l'admin juste sous la sélection des 10 */}
+      {editable && (
+        <DraftBar dirty={dirty} savedAt={selection.savedAt} published={Boolean(selection.publishedAt)}
+          empty={draft.starters.length === 0} busy={busy} timezone={timezone}
+          onCancel={reset} onSave={() => void saveDraft()}
+          onDiscard={() => void discardDraft()} onPublish={() => void publish()} />
+      )}
       {editable && <GuestPlayerForm draft={draft} apply={apply} />}
       <BenchList draft={draft} editable={editable} apply={apply} statusOf={statusOf} past={locked} />
 
@@ -77,12 +84,6 @@ function MatchSelection({ match }: { match: MatchRow }) {
         <a href={whatsappUrl(message)} target="_blank" rel="noreferrer" className={`${buttonClass('whatsapp')} w-full`}>
           Partager sur WhatsApp
         </a>
-      )}
-      {editable && (
-        <DraftBar dirty={dirty} savedAt={selection.savedAt} published={Boolean(selection.publishedAt)}
-          empty={draft.starters.length === 0} busy={busy} timezone={timezone}
-          onCancel={reset} onSave={() => void saveDraft()}
-          onDiscard={() => void discardDraft()} onPublish={() => void publish()} />
       )}
     </>
   )

@@ -1,4 +1,4 @@
-// Notifications navigateur et préparation d'un email groupé (aucun serveur d'envoi)
+// Notifications navigateur (aucun envoi par email)
 
 export const notificationsSupported = () => typeof Notification !== 'undefined'
 
