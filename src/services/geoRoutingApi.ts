@@ -5,7 +5,8 @@ const GEOCODER = 'https://data.geopf.fr/geocodage/search'
 const ROUTER = 'https://router.project-osrm.org/route/v1/driving'
 
 export type Address = { label: string; lat: number; lon: number }
-export type Route = { distanceKm: number; durationSeconds: number }
+/** Tracé en [lat, lon], dans l'ordre du trajet */
+export type Route = { distanceKm: number; durationSeconds: number; path: [number, number][] }
 
 type GeocodeResponse = {
   features: { geometry: { coordinates: [number, number] }; properties: { label: string } }[]
@@ -26,13 +27,19 @@ export async function searchAddress(query: string, signal?: AbortSignal): Promis
 type Point = { lat: number; lon: number }
 
 export async function drivingRoute(from: Point, to: Point, signal?: AbortSignal): Promise<Route> {
-  const url = `${ROUTER}/${from.lon},${from.lat};${to.lon},${to.lat}?overview=false`
+  const url = `${ROUTER}/${from.lon},${from.lat};${to.lon},${to.lat}?overview=simplified&geometries=geojson`
   const response = await fetch(url, { signal })
   if (!response.ok) throw new Error('Calcul d’itinéraire indisponible')
-  const data = (await response.json()) as { routes?: { distance: number; duration: number }[] }
+  const data = (await response.json()) as {
+    routes?: { distance: number; duration: number; geometry?: { coordinates: [number, number][] } }[]
+  }
   const route = data.routes?.[0]
   if (!route) throw new Error('Aucun itinéraire trouvé')
-  return { distanceKm: route.distance / 1000, durationSeconds: route.duration }
+  return {
+    distanceKm: route.distance / 1000,
+    durationSeconds: route.duration,
+    path: (route.geometry?.coordinates ?? []).map(([lon, lat]) => [lat, lon]),
+  }
 }
 
 export const wazeUrl = ({ lat, lon }: Point) => `https://waze.com/ul?ll=${lat},${lon}&navigate=yes`
