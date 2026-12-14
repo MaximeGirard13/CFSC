@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Copyright } from '@/components/layout/Copyright'
 
 export function AuthLayout({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -9,6 +10,7 @@ export function AuthLayout({ title, children }: { title: string; children: React
         <p className="text-sm text-slate-400">{title}</p>
       </div>
       {children}
+      <Copyright />
     </main>
   )
 }

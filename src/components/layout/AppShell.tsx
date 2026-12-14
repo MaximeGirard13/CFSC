@@ -3,6 +3,7 @@ import { Outlet, useNavigate } from 'react-router'
 import { Spinner } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
 import { BottomNav } from './BottomNav'
+import { Copyright } from './Copyright'
 import { Header } from './Header'
 
 export function AppShell() {
@@ -32,6 +33,7 @@ export function AppShell() {
             <Outlet />
           </Suspense>
         )}
+        <Copyright />
       </main>
       <BottomNav />
     </>
