@@ -53,8 +53,6 @@ export function GdprPanel() {
     <>
       <GdprCharter />
       <Card title="Mes consentements">
-        <Toggle label="Partager mon email au groupe" checked={me.share_contact_with_group} disabled={busy}
-          onChange={(v) => void update({ share_contact_with_group: v })} />
         <Toggle label="Autoriser le géocodage externe"
           description="Envoie ton adresse à l’API Adresse (BAN), à OSRM et à OpenStreetMap pour calculer et afficher le trajet."
           checked={me.allow_external_geocoding} disabled={busy}

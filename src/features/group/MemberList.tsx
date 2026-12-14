@@ -1,4 +1,4 @@
-import { Mail, Pencil, Search, UserPlus, X } from 'lucide-react'
+import { Pencil, Search, UserPlus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Avatar, Badge, Button, Card } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
@@ -81,11 +81,6 @@ export function MemberList() {
                   </p>
                 )}
                 <p className="truncate text-[11px] leading-4 text-slate-500">{record}</p>
-                {p.email && p.id !== me.id && (
-                  <a href={`mailto:${p.email}`} className="flex min-w-0 items-center gap-1 text-xs text-cyan-300">
-                    <Mail aria-hidden className="size-3 shrink-0" /> <span className="truncate">{p.email}</span>
-                  </a>
-                )}
               </div>
               {me.is_admin && (
                 <button type="button" aria-label={`Modifier ${displayName(p)}`} onClick={() => setEditing(p.id)}
