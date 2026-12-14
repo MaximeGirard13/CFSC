@@ -1,6 +1,4 @@
 import { createElement } from 'react'
-import { flushSync } from 'react-dom'
-import { createRoot } from 'react-dom/client'
 import { Jersey, type JerseyTone } from '@/components/ui/Jersey'
 import { whatsappUrl } from '@/domain/whatsapp'
 
@@ -130,17 +128,15 @@ export function drawComposition(ctx: DrawContext, data: CompositionImageData, as
   text(ctx, 'Compo proposée dans l’appli', IMAGE_WIDTH / 2, 1271, { size: 26, color: '#64748b', align: 'center' })
 }
 
-/** Le maillot de l'appli, en SVG autonome (dessinable dans un canvas) */
-export function jerseySvg(tone: JerseyTone, size = 250) {
-  const host = document.createElement('div')
-  const root = createRoot(host)
-  flushSync(() => root.render(createElement(Jersey, { tone, className: '' })))
-  const svg = host.querySelector('svg')!.cloneNode(true) as SVGSVGElement
-  root.unmount()
-  svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
-  svg.setAttribute('width', String(size))
-  svg.setAttribute('height', String(size))
-  return new XMLSerializer().serializeToString(svg)
+/**
+ * Le maillot de l'appli, en SVG autonome (dessinable dans un canvas).
+ * Rendu en texte avec `react-dom/server` (chargé à la demande) : pas de second arbre React,
+ * donc utilisable depuis un effet sans conflit avec le rendu en cours.
+ */
+export async function jerseySvg(tone: JerseyTone, size = 250) {
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const markup = renderToStaticMarkup(createElement(Jersey, { tone, className: '' }))
+  return markup.replace('<svg', `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"`)
 }
 
 function loadImage(src: string, crossOrigin?: string) {
@@ -154,7 +150,7 @@ function loadImage(src: string, crossOrigin?: string) {
 }
 
 async function loadJersey(tone: JerseyTone) {
-  const url = URL.createObjectURL(new Blob([jerseySvg(tone)], { type: 'image/svg+xml' }))
+  const url = URL.createObjectURL(new Blob([await jerseySvg(tone)], { type: 'image/svg+xml' }))
   try {
     return await loadImage(url)
   } finally {
@@ -205,7 +201,7 @@ function openWhatsApp(text: string) {
 
 /**
  * Partage l'image via le menu du téléphone ; si ce n'est pas possible, ouvre WhatsApp avec le message texte.
- * Une annulation dans le menu de partage ne déclenche rien d'autre.
+ * Une annulation dans le menu de partage ne déclenche rien d'autre ; un refus renvoie 'error' (après le repli).
  */
 export async function shareCompositionImage(file: File | null, fallbackText: string, {
   nav = navigator as Partial<ShareNavigator>, fallback = openWhatsApp,
@@ -216,6 +212,9 @@ export async function shareCompositionImage(file: File | null, fallbackText: str
       return 'shared' as const
     } catch (e) {
       if ((e as { name?: string } | null)?.name === 'AbortError') return 'cancelled' as const
+      console.error('Partage de l’image refusé', e)
+      fallback(fallbackText)
+      return 'error' as const
     }
   }
   fallback(fallbackText)

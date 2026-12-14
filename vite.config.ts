@@ -59,7 +59,8 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'supabase', test: /node_modules[\\/]@supabase/ },
-            { name: 'react', test: /node_modules[\\/](react|react-dom|react-router)[\\/]/ },
+            // Le rendu serveur de React (image de la compo) reste dans son propre morceau, chargé à la demande
+            { name: 'react', test: /node_modules[\\/](react|react-dom|react-router)[\\/](?!server|cjs[\\/]react-dom-server)/ },
           ],
         },
       },
