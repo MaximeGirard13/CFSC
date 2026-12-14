@@ -62,7 +62,8 @@ export async function scenarios(t) {
   t.check('membre : voit l’annonce', (await t.as(member, `select * from notifications_feed where type = 'availability_opened'`)).length === 1)
   t.check('aucune annonce en double', (await t.as(member, 'select announce_open_availability() as n'))[0].n === 0 &&
     (await t.admin(`select * from notifications_feed where type = 'availability_opened'`)).length === 1)
-  await t.as(boss, `update matches set availability_mode = 'players' where id = $1`, [match.id])
+  await t.as(boss, `update matches set availability_mode = 'default',
+    availability_opens_at = scheduled_at - interval '1 hour' where id = $1`, [match.id])
   await t.as(boss, `update matches set availability_mode = 'all' where id = $1`, [match.id])
   t.check('réouverture : nouvelle annonce', (await t.admin(`select * from notifications_feed where type = 'availability_opened'`)).length === 2)
   await t.as(member, setAvailable, [match.id, memberId])
@@ -302,4 +303,45 @@ export async function scenarios(t) {
     (await t.admin('select * from footbar_connections where user_id = $1', [member])).length === 0)
   t.check('journal d’audit alimenté', (await t.as(boss, 'select * from gdpr_audit_logs')).length > 0)
   await t.rejects('anonyme : aucune RPC', '', 'select export_my_data()')
+
+  // Tâche planifiée (pg_cron) : ouverture automatique annoncée sans que personne n'ouvre l'appli
+  await t.rejects('membre : pas d’accès à la tâche planifiée', boss, 'select private.availability_tick()')
+  await t.admin(`delete from matches where scheduled_at > now()`)
+  await t.admin('select private.availability_tick()')
+  const [next] = await t.admin(`select id, week_key, availability_opens_at from matches where scheduled_at > now()`)
+  t.check('tâche planifiée : match de la semaine à venir créé', Boolean(next?.availability_opens_at))
+  const tick = async () => (await t.admin('select private.availability_tick() as n'))[0].n
+  const notices = () => t.admin(`select id, recipient_ids from notifications_feed
+    where type = 'availability_opened' and match_id = $1 order by created_at`, [next.id])
+  // Les changements « tout seuls » (l'heure qui passe) se font sans le déclencheur de l'enregistrement admin
+  const silently = async (sql) => {
+    await t.admin('alter table matches disable trigger matches_announce_open')
+    await t.admin(sql, [next.id])
+    await t.admin('alter table matches enable trigger matches_announce_open')
+  }
+  await silently(`update matches set availability_mode = 'default', availability_opens_at = scheduled_at - interval '1 hour',
+    availability_announced_at = null, availability_notified_ids = '{}' where id = $1`)
+  await t.admin('delete from notifications_feed where match_id = $1', [next.id])
+
+  const other = await signUp('autre@example.com')
+  const [{ id: alexId }] = await t.admin(`update players set user_id = $1 where first_name = 'Alex' returning id`, [other])
+  await silently(`update matches set availability_mode = 'players' where id = $1`)
+  t.check('Sélection vide : aucune annonce', (await tick()) === 0 && (await notices()).length === 0)
+  await t.as(boss, 'insert into match_early_access (match_id, player_id) values ($1, $2)', [next.id, bossId])
+  let list = await notices()
+  t.check('Sélection : annonce aux seuls joueurs cochés', list.length === 1 && list[0].recipient_ids.join() === bossId)
+  t.check('Sélection : invisible pour les autres',
+    (await t.as(other, `select * from notifications_feed where id = $1`, [list[0].id])).length === 0 &&
+    (await t.as(boss, `select * from notifications_feed where id = $1`, [list[0].id])).length === 1)
+  t.check('Sélection : pas de doublon', (await tick()) === 0 && (await notices()).length === 1)
+
+  await silently(`update matches set availability_mode = 'default', availability_opens_at = now() - interval '1 minute' where id = $1`)
+  t.check('tâche planifiée : ouverture automatique annoncée', (await tick()) === 1)
+  list = await notices()
+  t.check('ouverture à tous : sans ceux déjà prévenus', list.length === 2 &&
+    list[1].recipient_ids.includes(alexId) && !list[1].recipient_ids.includes(bossId))
+  t.check('tâche planifiée : aucune annonce en double', (await tick()) === 0 && (await notices()).length === 2)
+  t.check('tâche planifiée : pas de second match créé',
+    (await t.admin(`select n.id from matches m join matches n on n.week_key = m.week_key and n.group_id = m.group_id
+      where m.id = $1`, [next.id])).length === 1)
 }

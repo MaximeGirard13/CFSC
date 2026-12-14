@@ -80,16 +80,21 @@ connecter, mais seront refusés au prochain changement. La CNIL ne recommande pl
 renouvellement périodique. Le blocage après trop d'essais est assuré par Supabase (limites de débit
 intégrées). Les connexions Google et par empreinte évitent d'avoir un mot de passe à retenir.
 
-### Notification « dispos ouvertes » à l'heure exacte (facultatif)
+### Notification « dispos ouvertes » à l'heure prévue
 
-Sans réglage, l'annonce part dès qu'un admin ouvre à tout le groupe, ou au plus tard 2 minutes après
-l'heure d'ouverture si l'appli est ouverte chez quelqu'un. Pour qu'elle parte à la minute près même
-si personne n'a l'appli ouverte : **Supabase > Integrations > Cron** (activer pg_cron), puis dans le
-SQL Editor :
+La migration 020 programme dans la base une vérification toutes les 2 minutes (extension pg_cron) :
+l'annonce part à l'heure d'ouverture même si personne n'a l'appli ouverte, et le match de la semaine
+suivante est créé tout seul s'il manque. Qui est prévenu : tout le groupe en « Automatique » et
+« Ouvrir maintenant », seulement les joueurs cochés en « Sélection ». Personne n'est prévenu deux fois.
+
+Pour vérifier que la tâche tourne (SQL Editor) :
 
 ```sql
-select cron.schedule('annonce-dispos', '*/5 * * * *', $$ select private.announce_open_availability() $$);
+select jobname, schedule, active from cron.job;
 ```
+
+Si la migration affiche « pg_cron indisponible » : **Supabase > Integrations > Cron**, active l'extension,
+puis exécute de nouveau seulement le dernier bloc de la migration 020 (de `do $cron$` à la fin). Pour arrêter la tâche : `select cron.unschedule('annonce-dispos');`
 
 ### Notifications sur le téléphone, appli fermée (Web Push)
 
