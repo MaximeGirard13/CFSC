@@ -34,6 +34,6 @@ export default function RouteMap({ path, home, venue }: { path: LatLon[]; home: 
 
   return (
     <div ref={container} role="img" aria-label="Carte du trajet jusqu’au terrain"
-      className="mt-3 h-52 overflow-hidden rounded-2xl border border-slate-800 bg-slate-800" />
+      className="relative isolate z-0 mt-3 h-52 overflow-hidden rounded-2xl border border-slate-800 bg-slate-800" />
   )
 }
