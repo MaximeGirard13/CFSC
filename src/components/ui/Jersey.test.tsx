@@ -28,4 +28,16 @@ describe('Maillot du club', () => {
     expect(refs.length).toBeGreaterThan(0)
     for (const ref of refs) expect(ids).toContain(ref!.slice(5, -1))
   })
+
+  it('dessine le maillot noir avec ses manches grises, ses logos et ses poignets blancs', () => {
+    const { container } = render(<><Jersey tone="turquoise" /><Jersey tone="noire" /></>)
+    const [turquoise, noire] = [...container.querySelectorAll('svg')] as [SVGSVGElement, SVGSVGElement]
+    const fills = (svg: Element) => [...svg.querySelectorAll('g')].map((g) => g.getAttribute('fill'))
+    expect(fills(noire)).toContain('#4b5057')
+    expect(fills(noire)).toContain('#f4f4f2')
+    expect(fills(turquoise)).not.toContain('#4b5057')
+    const cuffs = (svg: Element) => svg.querySelector('g[stroke-width="5"]')!.getAttribute('stroke')
+    expect(cuffs(noire)).toBe('#f4f4f2')
+    expect(cuffs(turquoise)).toBe('#33383d')
+  })
 })
