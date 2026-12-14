@@ -1,5 +1,6 @@
 import { EmptyState, Spinner } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
+import { MAX_COMPOSITIONS_PER_MEMBER } from '@/domain/lineup'
 import { MAX_STARTERS } from '@/domain/selection'
 import { isLocked, isPlayed } from '@/domain/weeks'
 import { useCompositions } from '@/hooks/useCompositions'
@@ -23,6 +24,8 @@ function MatchLineups({ match }: { match: MatchRow }) {
   if (selection.loading || compositions.loading) return <Spinner />
   const starters = selection.published.starters
   const hasFinal = compositions.compositions.some((c) => c.is_final)
+  const mine = compositions.compositions.filter((c) => c.author_player_id === me.id).length
+  const remaining = me.is_admin ? null : Math.max(0, MAX_COMPOSITIONS_PER_MEMBER - mine)
 
   return (
     <>
@@ -33,7 +36,8 @@ function MatchLineups({ match }: { match: MatchRow }) {
         </p>
       )}
       {!locked && !hasFinal && starters.length === MAX_STARTERS && (
-        <LineupEditor key={starters.join()} starters={starters} onPropose={compositions.propose} />
+        <LineupEditor key={starters.join()} starters={starters} remaining={remaining}
+          onPropose={compositions.propose} />
       )}
       {!locked && starters.length < MAX_STARTERS && (
         <EmptyState>
