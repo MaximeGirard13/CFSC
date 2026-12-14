@@ -247,6 +247,29 @@ export async function scenarios(t) {
     (await t.admin('select * from footbar_connections where user_id = $1', [boss])).length === 0 &&
     (await t.admin('select * from footbar_sessions where user_id = $1', [member])).length === 1)
 
+  // Blessure = donnée de santé : seul le joueur concerné la déclare
+  const injure = 'update players set is_injured = true where id = $1'
+  await t.rejects('admin : ne déclare pas la blessure d’un autre', boss, injure, [memberId])
+  await t.rejects('admin : pas de fiche créée « blessée »', boss,
+    `insert into players (group_id, first_name, is_injured) values ($1, 'Zed', true)`, [GROUP])
+  await t.as(member, injure, [memberId])
+  t.check('joueur : déclare sa blessure', (await t.admin('select is_injured from players where id = $1', [memberId]))[0].is_injured)
+  await t.rejects('admin : ne change pas la date de retour', boss,
+    `update players set injured_until = current_date + 7 where id = $1`, [memberId])
+  await t.as(boss, 'update players set is_injured = false where id = $1', [memberId])
+  t.check('admin : peut retirer une blessure',
+    !(await t.admin('select is_injured from players where id = $1', [memberId]))[0].is_injured)
+
+  // Retrait par un admin : coordonnées et compte de connexion effacés
+  await t.admin(`update players set phone = '0600000000', home_address = '1 rue X', home_lat = 43.3, home_lon = 5.4,
+    birth_date = '1990-01-01' where id = $1`, [chrisId])
+  await t.as(boss, 'select remove_player($1, $2)', [chrisId, 'départ'])
+  const [gone] = await t.admin('select * from players where id = $1', [chrisId])
+  t.check('retrait : coordonnées effacées', gone.deleted_at && !gone.phone && !gone.home_address &&
+    gone.home_lat === null && !gone.birth_date && gone.first_name === 'Chris')
+  t.check('retrait : compte de connexion supprimé',
+    (await t.admin('select 1 from auth.users where id = $1', [stranger])).length === 0)
+
   const [exported] = await t.as(member, 'select export_my_data() as d')
   t.check('export JSON', exported.d.profiles.length === 1)
   await t.as(member, "update players set last_name = 'Girard' where id = $1", [memberId])

@@ -9,6 +9,7 @@ import { saveInviteCode } from '@/features/auth/invite'
 import { LoginScreen } from '@/features/auth/LoginScreen'
 import { NewPasswordScreen } from '@/features/auth/NewPasswordScreen'
 import { PrivacyPage } from '@/features/auth/PrivacyPage'
+import { LegalPage } from '@/features/auth/LegalPage'
 import { AvailabilityTab } from '@/features/availability/AvailabilityTab'
 import { GroupTab } from '@/features/group/GroupTab'
 import { SelectionTab } from '@/features/selection/SelectionTab'
@@ -83,6 +84,7 @@ export default function App() {
         <Routes>
           <Route path="join/:code" element={<JoinRoute />} />
           <Route path="confidentialite" element={<PrivacyPage />} />
+          <Route path="mentions-legales" element={<LegalPage />} />
           <Route path="*" element={<Root />} />
         </Routes>
       </BrowserRouter>

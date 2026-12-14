@@ -151,13 +151,15 @@ Sur GitHub : **Settings > Secrets and variables > Actions > New repository secre
 | `SUPABASE_URL` | URL du projet Supabase |
 | `SUPABASE_ANON_KEY` | clé publishable |
 | `SUPABASE_DB_URL` | Supabase > bouton **Connect** > **Session pooler** : chaîne `postgresql://…` avec le mot de passe de la base à la place de `[YOUR-PASSWORD]` |
+| `BACKUP_PASSWORD` | mot de passe long de ton choix, qui chiffre les sauvegardes. Garde-le dans ton gestionnaire de mots de passe : sans lui, une sauvegarde est illisible |
 
 Puis onglet **Actions** : lance une fois à la main **Maintien Supabase** et **Sauvegarde base**
 (*Run workflow*) pour vérifier qu'elles passent au vert.
 
 - **Maintien Supabase** : chaque jour, évite la mise en pause après 7 jours sans activité.
-- **Sauvegarde base** : chaque dimanche, archive téléchargeable dans *Actions > (exécution) > Artifacts*,
-  gardée 90 jours. Elle contient des données personnelles : le dépôt doit rester **privé**.
+- **Sauvegarde base** : chaque dimanche, archive `.7z` chiffrée (AES-256) téléchargeable dans
+  *Actions > (exécution) > Artifacts*, gardée 30 jours. Sans le secret `BACKUP_PASSWORD`, la tâche
+  échoue volontairement plutôt que de publier des données personnelles en clair. Le dépôt reste **privé**.
 
 > GitHub met en pause les tâches planifiées d'un dépôt sans aucun envoi de code depuis 60 jours
 > (un email prévient). Il suffit de cliquer sur **Enable workflow** dans l'onglet Actions.
@@ -165,6 +167,7 @@ Puis onglet **Actions** : lance une fois à la main **Maintien Supabase** et **S
 **Restaurer** une sauvegarde (projet Supabase neuf, sans exécuter les migrations) :
 
 ```bash
+7z x five-DATE.7z          # demande BACKUP_PASSWORD (ou double-clic avec 7-Zip / Keka)
 tar -xzf five-DATE.tar.gz
 psql "$URL_NOUVEAU_PROJET" -f comptes.sql
 psql "$URL_NOUVEAU_PROJET" -f application.sql

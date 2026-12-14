@@ -19,7 +19,10 @@ export function PrivacyPage() {
       <p className="text-sm text-slate-300">
         Pour toute question ou demande, contacte l’administrateur de ton groupe.
       </p>
-      <Link to="/" className="inline-block text-sm font-semibold text-cyan-300">← Retour à l’application</Link>
+      <div className="flex gap-4 text-sm font-semibold text-cyan-300">
+        <Link to="/mentions-legales">Mentions légales</Link>
+        <Link to="/">← Retour à l’application</Link>
+      </div>
     </main>
   )
 }
