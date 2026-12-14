@@ -10,15 +10,11 @@ export function NotificationPrefs() {
   const { me } = useApp()
   const { busy, update } = useUpdateMe()
 
-  const toggle = (type: NotificationType, channel: 'push' | 'email', value: boolean) =>
+  const toggle = (type: NotificationType, push: boolean) =>
     void update({
       notification_prefs: {
         ...me.notification_prefs,
-        [type]: {
-          push: me.notification_prefs[type]?.push ?? true,
-          email: me.notification_prefs[type]?.email ?? false,
-          [channel]: value,
-        },
+        [type]: { email: me.notification_prefs[type]?.email ?? false, push },
       },
     })
 
@@ -32,9 +28,7 @@ export function NotificationPrefs() {
         <fieldset key={type} className="mt-3 border-t border-slate-800 pt-2">
           <legend className="text-sm font-bold">{NOTIFICATION_LABELS[type]}</legend>
           <Toggle label="Notification sur l’appareil" checked={me.notification_prefs[type]?.push ?? true} disabled={busy}
-            onChange={(v) => toggle(type, 'push', v)} />
-          <Toggle label="Par email (envoyé par un admin)" checked={me.notification_prefs[type]?.email ?? false} disabled={busy}
-            onChange={(v) => toggle(type, 'email', v)} />
+            onChange={(v) => toggle(type, v)} />
         </fieldset>
       ))}
     </Card>

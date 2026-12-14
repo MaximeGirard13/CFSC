@@ -26,7 +26,7 @@ export function DraftBar(props: Props) {
       : 'Pas encore publié'
 
   return (
-    <div className="sticky bottom-20 space-y-2 rounded-2xl border border-amber-500/40 bg-slate-900 p-3">
+    <div className="space-y-2 rounded-2xl border border-amber-500/40 bg-slate-900 p-3">
       <p className="text-xs text-amber-200">
         {status}
         <span className="block text-slate-400">
@@ -38,9 +38,7 @@ export function DraftBar(props: Props) {
         {!dirty && savedAt && (
           <Button small variant="ghost" disabled={busy} onClick={props.onDiscard}>Abandonner le brouillon</Button>
         )}
-        {dirty && (
-          <Button small variant="ghost" disabled={busy} onClick={props.onSave}>Enregistrer le brouillon</Button>
-        )}
+        <Button small variant="ghost" disabled={busy || !dirty} onClick={props.onSave}>Enregistrer le brouillon</Button>
         <Button small disabled={busy || empty} onClick={props.onPublish}>Publier</Button>
       </div>
     </div>
