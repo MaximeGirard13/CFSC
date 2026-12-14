@@ -1,3 +1,4 @@
+import { MAX_STARTERS } from './selection'
 import { formatLongDate, formatTime } from './weeks'
 
 type Context = { kickoff: string; timezone: string; venue: string; address: string }
@@ -32,13 +33,27 @@ export function compositionMessage(context: Context, title: string, turquoise: s
   ].join('\n')
 }
 
-export const availabilityOpenMessage = (context: Context, link: string) =>
-  [
+/** Réponses déjà reçues : `available` = joueurs qui viennent, `responded` = oui + non */
+export type AvailabilityProgress = { available: number; responded: number }
+
+/** Places restantes sur les 10 ; null tant que personne n'a répondu */
+export function remainingPlacesLine({ available, responded }: AvailabilityProgress, capacity = MAX_STARTERS) {
+  if (responded <= 0) return null
+  const left = capacity - available
+  if (left <= 0) return `✅ *Complet* (${capacity}/${capacity}) ! Indique quand même ta dispo pour être remplaçant.`
+  return `⏳ *Il reste ${left} place${left > 1 ? 's' : ''}* sur ${capacity}.`
+}
+
+export const availabilityOpenMessage = (context: Context, link: string, progress?: AvailabilityProgress) => {
+  const places = progress ? remainingPlacesLine(progress) : null
+  return [
     '📣 *Les dispos sont ouvertes !*',
     ...header(context),
+    ...(places ? ['', places] : []),
     '',
     `Indique si tu viens ou non ici :\n${link}`,
   ].join('\n')
+}
 
 export const inviteMessage = (groupName: string, link: string) =>
   `⚽ Rejoins « ${groupName} » sur l'appli Classico du Mercredi :\n${link}`
