@@ -443,6 +443,33 @@ export async function scenarios(t) {
     (await t.admin('select 1 from matches where group_id = $1 and week_key >= $2 and scheduled_at > now()',
       [GROUP, next.week_key])).length === 2)
 
+  // Ouverture automatique : règle « X jours avant à telle heure », jamais avant la fin du match précédent (migration 025)
+  t.check('règle : ancien jour d’ouverture repris (lundi pour mercredi = 2 jours)',
+    (await t.admin('select open_days_before from groups where id = $1', [GROUP]))[0].open_days_before === 2)
+  const [{ id: laterId }] = await t.admin(`select id from matches where group_id = $1 and week_key = $2`, [GROUP, later])
+  const opening = async () => (await t.admin(`select availability_opens_at as o, private.rule_opening(group_id, scheduled_at) as rule,
+    private.previous_match_end(group_id, scheduled_at, id) as prev from matches where id = $1`, [laterId]))[0]
+  let o = await opening()
+  t.check('règle : ouverture du match = règle du groupe', o.o.getTime() === o.rule.getTime())
+  await t.as(other, 'update groups set open_days_before = 1 where id = $1', [GROUP])
+  t.check('membre : ne change pas la règle',
+    (await t.admin('select open_days_before from groups where id = $1', [GROUP]))[0].open_days_before === 2)
+  await t.as(boss, `update groups set open_days_before = 1, default_open_time = '19:00' where id = $1`, [GROUP])
+  o = await opening()
+  const [{ expected }] = await t.admin(`select ((scheduled_at at time zone 'Europe/Paris')::date - 1 + time '19:00')
+    at time zone 'Europe/Paris' as expected from matches where id = $1`, [laterId])
+  t.check('règle : appliquée aux matchs à venir dès l’enregistrement', o.o.getTime() === expected.getTime())
+  await t.as(boss, `update groups set open_days_before = 14 where id = $1`, [GROUP])
+  o = await opening()
+  t.check('règle : jamais avant la fin du match précédent', o.prev && o.rule < o.prev && o.o.getTime() === o.prev.getTime())
+  await t.rejects('Ouvrir maintenant refusé avant la fin du match précédent', boss,
+    `update matches set availability_mode = 'all' where id = $1`, [laterId])
+  await t.rejects('Sélection refusée avant la fin du match précédent', boss,
+    `update matches set availability_mode = 'players' where id = $1`, [laterId])
+  await t.as(boss, `update groups set open_days_before = 2, default_open_time = '08:00' where id = $1`, [GROUP])
+  o = await opening()
+  t.check('règle : retour au réglage habituel', o.o.getTime() === o.rule.getTime())
+
   // Durées de conservation automatiques (tâche de nuit, migration 023)
   await t.rejects('membre : pas d’accès à la tâche de nuit', boss, 'select private.gdpr_nightly()')
   const [chris] = await t.admin(`select last_name, nickname from players where first_name = 'Chris' and deleted_at is not null`)
