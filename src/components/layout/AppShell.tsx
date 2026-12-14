@@ -1,7 +1,8 @@
 import { Suspense, useEffect } from 'react'
-import { Outlet, useNavigate } from 'react-router'
+import { Outlet, useLocation, useNavigate } from 'react-router'
 import { Spinner } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
+import { takeReturnPath } from '@/features/auth/returnPath'
 import { BottomNav } from './BottomNav'
 import { Copyright } from './Copyright'
 import { Header } from './Header'
@@ -10,6 +11,13 @@ export function AppShell() {
   const { week, roster } = useApp()
   const error = week.error ?? roster.error
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+
+  // Après la connexion, rouvre l'onglet du lien d'origine (ex. lien WhatsApp vers /dispos)
+  useEffect(() => {
+    const target = takeReturnPath()
+    if (target && target !== pathname) void navigate(target, { replace: true })
+  }, []) // une seule fois, à l’ouverture
 
   // Une notification touchée alors que l'appli est ouverte nous envoie l'onglet à afficher
   useEffect(() => {

@@ -1,5 +1,6 @@
 import { Fingerprint } from 'lucide-react'
-import { Link } from 'react-router'
+import { useEffect } from 'react'
+import { Link, useLocation } from 'react-router'
 import { Button } from '@/components/ui/basics'
 import { useAction } from '@/components/ui/Toast'
 import { env } from '@/lib/env'
@@ -7,9 +8,14 @@ import { passkeysSupported, signInWithPasskey } from '@/lib/passkeys'
 import { supabase, unwrap } from '@/lib/supabase'
 import { AuthLayout } from './AuthLayout'
 import { EmailAuthForm } from './EmailAuthForm'
+import { rememberReturnPath } from './returnPath'
 
 export function LoginScreen() {
   const { busy, run } = useAction()
+  const { pathname } = useLocation()
+
+  // Ouvert depuis un lien vers un onglet (ex. /dispos) : on y revient après la connexion
+  useEffect(() => rememberReturnPath(pathname), [pathname])
 
   const google = () =>
     run(() =>
