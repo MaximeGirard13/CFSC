@@ -31,7 +31,7 @@ export function LoginScreen() {
     <AuthLayout title="Application privée — connecte-toi">
       {!env.isConfigured && (
         <p className="rounded-xl bg-amber-500/15 p-3 text-sm text-amber-200">
-          Supabase n’est pas encore configuré : renseigne <code>.env.local</code> (voir DEPLOY_FREEBOX.md).
+          Supabase n’est pas encore configuré : renseigne <code>.env.local</code> (voir DEPLOY.md).
         </p>
       )}
       <Button variant="secondary" disabled={busy} onClick={google}>

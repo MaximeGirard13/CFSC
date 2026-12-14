@@ -3,8 +3,6 @@
 Hébergement : **Cloudflare Pages** (site), **Supabase Free** (base et connexion),
 **GitHub Actions** (maintien en activité et sauvegardes). Coût : 0 €.
 
-> Tu as une Freebox Delta ou Ultra et préfères l'héberger chez toi ? Voir `DEPLOY_FREEBOX.md`.
-
 ## 1. Supabase
 
 1. Projet **Free**, région **Paris**, Postgres par défaut.
