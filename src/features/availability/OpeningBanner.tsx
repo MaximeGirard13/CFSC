@@ -3,6 +3,7 @@ import { useApp } from '@/context/AppContext'
 import { isOpenForEveryone, isWindowOpen } from '@/domain/availability'
 import { availabilityOpenMessage, whatsappUrl } from '@/domain/whatsapp'
 import { buttonClass } from '@/components/ui/basics'
+import { appLink } from '@/features/auth/returnPath'
 import { formatShortDate, formatTime, isLocked } from '@/domain/weeks'
 import type { MatchRow } from '@/types/database.types'
 
@@ -25,7 +26,7 @@ export function OpeningBanner({ match }: { match: MatchRow }) {
   const shareable = me.is_admin && isOpenForEveryone(match, week.now)
   const shareMessage = availabilityOpenMessage(
     { kickoff: match.scheduled_at, timezone, venue: group.venue_name, address: group.venue_address },
-    window.location.origin,
+    appLink('/dispos'),
   )
   return (
     <div className="space-y-2">
