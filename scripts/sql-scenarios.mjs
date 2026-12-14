@@ -341,6 +341,23 @@ export async function scenarios(t) {
   t.check('ouverture à tous : sans ceux déjà prévenus', list.length === 2 &&
     list[1].recipient_ids.includes(alexId) && !list[1].recipient_ids.includes(bossId))
   t.check('tâche planifiée : aucune annonce en double', (await tick()) === 0 && (await notices()).length === 2)
+
+  // Parcours admin : Sélection enregistrée, puis « Ouvrir maintenant » → le reste du groupe, sans doublon
+  await t.as(boss, `update matches set availability_mode = 'default',
+    availability_opens_at = scheduled_at - interval '1 hour' where id = $1`, [next.id])
+  await t.admin('delete from notifications_feed where match_id = $1', [next.id])
+  await t.as(boss, `update matches set availability_mode = 'players' where id = $1`, [next.id])
+  list = await notices()
+  t.check('admin : Sélection → seuls les cochés', list.length === 1 && list[0].recipient_ids.join() === bossId)
+  await t.as(boss, `update matches set availability_mode = 'all' where id = $1`, [next.id])
+  list = await notices()
+  t.check('admin : puis Ouvrir maintenant → les autres seulement', list.length === 2 &&
+    list[1].recipient_ids.includes(alexId) && !list[1].recipient_ids.includes(bossId))
+  t.check('admin : Alex voit l’annonce, pas celle de la Sélection',
+    (await t.as(other, `select id from notifications_feed where match_id = $1`, [next.id])).map((r) => r.id).join() === list[1].id)
+  await t.as(boss, `update matches set availability_mode = 'players' where id = $1`, [next.id])
+  await t.as(boss, `update matches set availability_mode = 'all' where id = $1`, [next.id])
+  t.check('admin : allers-retours sans nouvelle notif', (await notices()).length === 2)
   t.check('tâche planifiée : pas de second match créé',
     (await t.admin(`select n.id from matches m join matches n on n.week_key = m.week_key and n.group_id = m.group_id
       where m.id = $1`, [next.id])).length === 1)
