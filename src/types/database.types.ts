@@ -50,7 +50,7 @@ export type AccountRequestRow = {
 export type MatchRow = {
   id: string; group_id: string; week_key: string; scheduled_at: string; duration_min: number
   availability_mode: AvailabilityMode; availability_opens_at: string | null
-  cancelled_at: string | null; availability_announced_at: string | null; availability_notified_ids: string[]
+  cancelled_at: string | null; availability_announced_at: string | null; availability_notified_ids: string[]; availability_opens_custom: boolean
   availability_reminded_at: string | null; created_at: string
 }
 

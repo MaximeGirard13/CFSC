@@ -71,6 +71,39 @@ describe('Admin : ouverture des disponibilités', () => {
     expect(refreshSession).toHaveBeenCalledOnce()
   })
 
+  it('règle un match à part, puis revient à la règle commune', async () => {
+    render(<AvailabilitySettings match={m} />)
+    await user.click(screen.getByRole('checkbox', { name: 'Régler ce match à part' }))
+    const input = screen.getByLabelText(/Ouverture de ce match/) as HTMLInputElement
+    fireEvent.change(input, { target: { value: '2026-12-15T09:30' } })
+    await user.click(saveButton())
+    expect(db.update).toHaveBeenCalledWith('matches',
+      { availability_opens_custom: true, availability_opens_at: '2026-12-15T08:30:00.000Z' })
+    expect(db.update).not.toHaveBeenCalledWith('groups', expect.anything())
+  })
+
+  it('décocher l’exception remet le match sur la règle commune', async () => {
+    const custom = match({ availability_opens_custom: true, availability_opens_at: '2026-12-15T08:30:00Z' })
+    setApp({
+      me: me({ is_admin: true }), roster: roster([]), refreshSession,
+      group: { ...app.group, open_days_before: 2, default_open_time: '08:00:00' },
+      week: { match: custom, matches: [previous, custom], now: new Date('2026-12-14T10:00:00Z'), earlyIds: () => [], refresh } as never,
+    })
+    render(<AvailabilitySettings match={custom} />)
+    expect((screen.getByLabelText(/Ouverture de ce match/) as HTMLInputElement).value).toBe('2026-12-15T09:30')
+    await user.click(screen.getByRole('checkbox', { name: 'Régler ce match à part' }))
+    await user.click(saveButton())
+    expect(db.update).toHaveBeenCalledWith('matches', { availability_opens_custom: false })
+  })
+
+  it('exception : refuse une date avant la fin du match précédent', async () => {
+    render(<AvailabilitySettings match={m} />)
+    await user.click(screen.getByRole('checkbox', { name: 'Régler ce match à part' }))
+    fireEvent.change(screen.getByLabelText(/Ouverture de ce match/), { target: { value: '2026-12-09T20:00' } })
+    expect(screen.getByRole('alert').textContent).toMatch(/avant la fin du match précédent/)
+    expect(saveButton().disabled).toBe(true)
+  })
+
   it('annule une saisie non enregistrée', async () => {
     render(<AvailabilitySettings match={m} />)
     const days = screen.getByLabelText(/Jours avant le match/) as HTMLInputElement
