@@ -1,4 +1,4 @@
-import { Clock, ExternalLink, FolderOpen, Play, Plus, Trash2, Video } from 'lucide-react'
+import { ChevronDown, Clock, ExternalLink, FolderOpen, Play, Plus, Trash2, Video } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/basics'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
@@ -244,7 +244,7 @@ export function MatchVideos({ matchId, playedAt, api }: {
 
   return (
     <section className="mt-3 overflow-hidden rounded-xl border border-slate-800">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
+      <button type="button" aria-expanded={open} aria-controls={`videos-${matchId}`} onClick={() => setOpen(!open)}
         className="flex w-full items-center gap-2 p-3 text-left text-sm font-bold hover:bg-slate-800/50">
         <span aria-hidden className="grid size-7 place-items-center rounded-full bg-emerald-500/15 text-emerald-400">
           <Play className="ml-0.5 size-3.5 fill-current" />
@@ -253,9 +253,11 @@ export function MatchVideos({ matchId, playedAt, api }: {
         <span className="ml-auto rounded-full bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-300">
           {videos.length ? `${videos.length} vidéo${videos.length > 1 ? 's' : ''}` : 'aucune'}
         </span>
+        <ChevronDown aria-hidden
+          className={`size-5 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="space-y-3 px-3 pb-3">
+        <div id={`videos-${matchId}`} className="space-y-3 px-3 pb-3">
           {selected && (
             <div>
               <Player video={selected} />

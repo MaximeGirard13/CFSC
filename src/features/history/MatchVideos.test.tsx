@@ -57,6 +57,20 @@ describe('Vidéos du match', () => {
       .toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
   })
 
+  it('le chevron replie et déplie les vidéos', async () => {
+    renderVideos([video('a', 'Caméra 1', 'https://nas.example/cam1.mp4')])
+    const toggle = screen.getByRole('button', { name: /Vidéos du match/ })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(document.querySelector('video')).toBeNull()
+    await user.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(toggle.querySelector('svg.rotate-180')).not.toBeNull()
+    expect(document.querySelector('video')).not.toBeNull()
+    await user.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(document.querySelector('video')).toBeNull()
+  })
+
   it('un lien de partage s’ouvre dans un nouvel onglet', async () => {
     renderVideos([video('a', 'Terrain 3', 'https://x.quickconnect.to/sharing/abc')])
     await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
