@@ -7,16 +7,18 @@ import { Button, Card } from '@/components/ui/basics'
 import { Input } from '@/components/ui/forms'
 import { useAction, useToast } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
-import { initialTeams, invertColors, swap, type Teams } from '@/domain/lineup'
+import { MAX_COMPOSITIONS_PER_MEMBER, initialTeams, invertColors, swap, type Teams } from '@/domain/lineup'
 import type { SlotKey } from '@/domain/selection'
 import { TeamColumn } from './TeamColumn'
 
 type Props = {
   starters: SlotKey[]
+  /** Propositions encore possibles pour un membre ; null pour un admin (sans limite) */
+  remaining?: number | null
   onPropose: (teams: Teams, title: string) => Promise<{ duplicate: boolean }>
 }
 
-export function LineupEditor({ starters, onPropose }: Props) {
+export function LineupEditor({ starters, remaining = null, onPropose }: Props) {
   const { roster } = useApp()
   const [teams, setTeams] = useState(() =>
     initialTeams(starters, (key) => roster.byId.get(key)?.position ?? 'Polyvalent'),
@@ -69,8 +71,18 @@ export function LineupEditor({ starters, onPropose }: Props) {
       <div className="mt-3 flex gap-2">
         <Input aria-label="Titre de la compo" placeholder="Titre (facultatif)" maxLength={60}
           value={title} onChange={(e) => setTitle(e.target.value)} />
-        <Button disabled={busy} onClick={propose}>Proposer</Button>
+        <Button disabled={busy || remaining === 0} onClick={propose}>Proposer</Button>
       </div>
+      {remaining === 0 ? (
+        <p className="mt-2 text-xs text-amber-300">
+          Tu as déjà proposé {MAX_COMPOSITIONS_PER_MEMBER} compos : supprimes-en une pour en proposer une autre.
+          Tu peux toujours voter pour celles des autres.
+        </p>
+      ) : remaining !== null && (
+        <p className="mt-2 text-xs text-slate-400">
+          Encore {remaining} proposition{remaining > 1 ? 's' : ''} possible{remaining > 1 ? 's' : ''} sur {MAX_COMPOSITIONS_PER_MEMBER}.
+        </p>
+      )}
     </Card>
   )
 }

@@ -3,6 +3,8 @@ import type { PlayerPosition } from '@/types/database.types'
 import type { SlotKey } from './selection'
 
 export const TEAM_SIZE = 5
+/** Propositions de compo par match pour un membre non admin (même règle côté serveur, migration 023) */
+export const MAX_COMPOSITIONS_PER_MEMBER = 3
 export type Teams = { turquoise: SlotKey[]; noire: SlotKey[] }
 
 /** Point de départ : alternance après tri par poste, pour séparer notamment les gardiens */

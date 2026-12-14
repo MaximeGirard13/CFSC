@@ -118,6 +118,29 @@ describe('Compos : avant la compo définitive', () => {
     expect(within(card('Compo b')).getByRole('button', { name: 'Supprimer la compo' })).toBeTruthy()
   })
 
+  it('limite un membre à 3 propositions de compo, pas l’admin', async () => {
+    asMember('p2')
+    const mineAt = (n: number) => Array.from({ length: n }, (_, i) => compo(`m${i}`, { author_player_id: 'p2' }))
+    mockHooks([compo('a', { author_player_id: 'p1' }), ...mineAt(2)])
+    const { unmount } = renderTab()
+    expect(screen.getByText('Encore 1 proposition possible sur 3.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Proposer' })).toHaveProperty('disabled', false)
+    unmount()
+
+    const api = mockHooks(mineAt(3))
+    renderTab()
+    expect(screen.getByText(/Tu as déjà proposé 3 compos/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Proposer' }))
+    expect(api.propose).not.toHaveBeenCalled()
+    cleanup()
+
+    asAdmin()
+    mockHooks(Array.from({ length: 5 }, (_, i) => compo(`b${i}`, { author_player_id: 'p1' })))
+    renderTab()
+    expect(screen.getByRole('button', { name: 'Proposer' })).toHaveProperty('disabled', false)
+    expect(screen.queryByText(/proposition.* possible/)).toBeNull()
+  })
+
   it('demande confirmation avant de supprimer une compo, avec son nom et les votes perdus', async () => {
     const api = mockHooks([compo('a', { title: 'Compo de Maxime 2', voterIds: ['p1', 'p2', 'p3'] })])
     renderTab()
