@@ -78,7 +78,7 @@ Deno.serve(async (request) => {
   const { data: subscriptions } = await supabase
     .from('push_subscriptions').select('id, endpoint, p256dh, auth').in('player_id', wanted)
 
-  const message = JSON.stringify({ ...describe(record, group?.timezone ?? 'Europe/Paris'), tag: record.id, url: PATHS[record.type] ?? '/' })
+  const message = JSON.stringify({ ...describe(record, group?.timezone ?? 'Europe/Paris'), tag: record.id, type: record.type, url: PATHS[record.type] ?? '/' })
   const expired: string[] = []
   let sent = 0
 
