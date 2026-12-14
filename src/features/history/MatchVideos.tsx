@@ -1,11 +1,11 @@
-import { Clock, ExternalLink, FolderOpen, Play, Plus, Video, X } from 'lucide-react'
+import { Clock, ExternalLink, FolderOpen, Play, Plus, Trash2, Video } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/basics'
-import { Input, inputClass } from '@/components/ui/forms'
+import { inputClass } from '@/components/ui/forms'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import {
-  cameraLabel, formatClock, isHttpsUrl, parsePastedVideos, parseTimestamp, planYouTubeVideos, sliceFileHint, sliceLabel, sliceTiming, sliceWindow,
+  formatClock, parsePastedVideos, planYouTubeVideos, sliceFileHint, sliceLabel, sliceTiming,
   suggestLabel, videoFolderName, videoSlice, videoSource, youtubeWatchUrl, type Slice, type VideoSource,
   type YouTubeVideo,
 } from '@/domain/videos'
@@ -105,33 +105,15 @@ function Thumb({ video, selected, onSelect }: { video: Shown; selected: boolean;
       <span className="relative block aspect-video bg-slate-950">
         {video.source.kind === 'youtube'
           ? <img src={video.source.thumbnail} alt="" loading="lazy" onError={hideOnError} className="size-full object-cover" />
-          : <Video className="absolute left-1/2 top-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-slate-500" aria-hidden />}
+          : <Video className="absolute left-1/2 top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 text-slate-500" aria-hidden />}
         {selected && <span className="absolute inset-0 bg-emerald-500/15" />}
       </span>
-      <span className="block truncate px-2 py-1.5 text-[11px] font-semibold">{video.title}</span>
+      <span className="block truncate px-1.5 py-1 text-[10px] font-semibold">{video.title}</span>
     </button>
   )
 }
 
-/** Choix 1 / 2 en boutons */
-function Segmented({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
-  return (
-    <div role="group" aria-label={label} className="flex items-center gap-1.5">
-      <span className="w-16 text-[11px] text-slate-400">{label}</span>
-      {[1, 2].map((n) => (
-        <button key={n} type="button" aria-pressed={value === n} onClick={() => onChange(n)}
-          className={`size-8 rounded-lg text-xs font-bold ${value === n ? 'bg-emerald-500 text-slate-950' : 'bg-slate-900 text-slate-300 hover:bg-slate-700'}`}>
-          {n}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 const Help = ({ children }: { children: ReactNode }) => <p className="text-[11px] leading-snug text-slate-400">{children}</p>
-
-/** Caméra et partie proposées pour la n-ième vidéo : C1 P1, C2 P1, C1 P2, C2 P2 */
-const nextSlot = (count: number) => ({ camera: (count % 2) + 1, part: (Math.floor(count / 2) % 2) + 1 })
 
 /**
  * Ajout groupé : l'admin colle plusieurs liens YouTube (un par ligne). YouTube garde le nom du fichier comme titre :
@@ -151,7 +133,7 @@ function PasteYouTubeForm({ matchId, playedAt, existing, api }: {
     const source = videoSource(v.url)
     if (source.kind !== 'youtube' || known.has(source.id) || seen.has(source.id)) return []
     seen.add(source.id)
-    return [{ ...v, id: source.id }]
+    return [{ ...v, id: source.id, start: source.start }]
   })
   const items = pasted.map((v) => {
     const title = v.name || titles[v.url] || null
@@ -187,7 +169,7 @@ function PasteYouTubeForm({ matchId, playedAt, existing, api }: {
       let position = existing.length
       for (const p of plan) await api.addVideo(matchId, p.label, p.url, position++)
       for (const v of items.filter((i) => !i.slice)) {
-        await api.addVideo(matchId, v.title || suggestLabel(position), youtubeWatchUrl(v.id), position)
+        await api.addVideo(matchId, v.title || suggestLabel(position), youtubeWatchUrl(v.id, v.start), position)
         position += 1
       }
       setText('')
@@ -196,9 +178,9 @@ function PasteYouTubeForm({ matchId, playedAt, existing, api }: {
 
   return (
     <form onSubmit={submit} className="space-y-2 rounded-xl bg-slate-800/60 p-3">
-      <p className="flex items-center gap-1.5 text-xs font-bold text-slate-200"><Plus className="size-4" /> Coller plusieurs liens YouTube</p>
+      <p className="flex items-center gap-1.5 text-xs font-bold text-slate-200"><Plus className="size-4" /> Ajouter des vidéos YouTube</p>
       <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} aria-label="Liens YouTube"
-        placeholder={'Un lien par ligne, ex. https://youtu.be/…'} className={`${inputClass} py-2 text-sm`} />
+        placeholder={'Un lien par ligne, ex. https://youtu.be/…\nou : nom du fichier + lien'} className={`${inputClass} py-2 text-sm`} />
       {items.length > 0 && (
         <ul className="space-y-1 text-[11px]" aria-label="Vidéos reconnues">
           {items.map((v) => {
@@ -221,99 +203,13 @@ function PasteYouTubeForm({ matchId, playedAt, existing, api }: {
         <Plus className="size-4" /> {items.length > 1 ? `Ajouter ${items.length} vidéos` : 'Ajouter la vidéo collée'}
       </Button>
       <Help>
-        Garde le nom du fichier comme titre sur YouTube (c’est le réglage par défaut) : caméra, partie et coup d’envoi
-        sont alors trouvés tout seuls.
+        Mets les vidéos sur YouTube en « non répertorié » et garde le nom du fichier comme titre (réglage par défaut) :
+        caméra, partie et moment du coup d’envoi sont trouvés tout seuls. Lien de partage ou de YouTube Studio, les deux marchent.
       </Help>
-    </form>
-  )
-}
-
-function AddVideoForm({ matchId, playedAt, count, api }: {
-  matchId: string; playedAt: string; count: number; api: ReturnType<typeof useHistory>
-}) {
-  const { timezone, group } = useApp()
-  const [url, setUrl] = useState('')
-  const [label, setLabel] = useState('')
-  const [camera, setCamera] = useState(nextSlot(count).camera)
-  const [part, setPart] = useState(nextSlot(count).part)
-  const [kickoff, setKickoff] = useState('')
-  const { busy, run } = useAction()
-
-  const link = url.trim()
-  const source = link ? videoSource(link) : null
-  const youtube = source?.kind === 'youtube' ? source : null
-  // Fichier du serveur du complexe reconnu (dans le lien ou le nom) : libellé et calage automatiques
-  const slice = youtube ? null : videoSlice({ url: link, label }, timezone)
-  // Sans lien, un nom de fichier reconnu renvoie au dossier de partage du groupe
-  const target = link || (slice && group.video_share_url) || ''
-  const valid = isHttpsUrl(target)
-  const range = sliceWindow(playedAt, group.match_duration_min || 60, timezone)
-
-  const reset = () => {
-    setUrl('')
-    setLabel('')
-    setKickoff('')
-    setCamera(nextSlot(count + 1).camera)
-    setPart(nextSlot(count + 1).part)
-  }
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!valid) return
-    void run(async () => {
-      if (youtube) {
-        const start = parseTimestamp(kickoff) || youtube.start
-        await api.addVideo(matchId, cameraLabel(camera, part), youtubeWatchUrl(youtube.id, start), count)
-      } else {
-        const name = slice ? sliceFileHint(slice, timezone) : label.trim() || suggestLabel(count)
-        await api.addVideo(matchId, name, target, count)
-      }
-      reset()
-    }, 'Vidéo ajoutée')
-  }
-
-  return (
-    <form onSubmit={submit} className="space-y-2.5 rounded-xl bg-slate-800/60 p-3">
-      <p className="flex items-center gap-1.5 text-xs font-bold text-slate-200"><Plus className="size-4" /> Ajouter une vidéo</p>
-      <Input aria-label="Lien de la vidéo" type="url" inputMode="url" placeholder="Lien YouTube, ex. https://youtu.be/…"
-        value={url} onChange={(e) => setUrl(e.target.value)} />
-
-      {youtube ? (
-        <div className="flex items-start gap-3">
-          <span className="aspect-video w-24 shrink-0 overflow-hidden rounded-lg bg-slate-950">
-            <img src={youtube.thumbnail} alt="" onError={hideOnError} className="size-full object-cover" />
-          </span>
-          <div className="min-w-0 space-y-1.5">
-            <Segmented label="Caméra" value={camera} onChange={setCamera} />
-            <Segmented label="Partie" value={part} onChange={setPart} />
-            <label className="flex items-center gap-1.5">
-              <span className="w-16 text-[11px] leading-tight text-slate-400">Coup d’envoi à</span>
-              <span className="w-[4.5rem]">
-                <Input aria-label="Coup d’envoi dans la vidéo" placeholder={youtube.start ? formatClock(youtube.start) : 'mm:ss'}
-                  className="!px-2 text-xs" value={kickoff} onChange={(e) => setKickoff(e.target.value)} />
-              </span>
-            </label>
-          </div>
-        </div>
-      ) : (
-        <>
-          <Input aria-label="Nom de la vidéo" placeholder="ou nom du fichier du complexe, ex. Terrain 3 Camera 1-20261209-185958.mp4"
-            maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} />
-          {slice && <p className="text-[11px] text-emerald-300">Reconnu : {sliceLabel(slice, playedAt, timezone)}</p>}
-        </>
-      )}
-
-      <Button type="submit" small disabled={busy || !valid}><Plus className="size-4" /> Ajouter</Button>
       <Help>
-        <strong>YouTube</strong> (vidéo « non répertoriée ») : colle le lien de partage ou celui de YouTube Studio, choisis la
-        caméra et la partie et, si besoin, le moment du coup d’envoi.
+        Si le titre est introuvable, ajoute le nom du fichier sur la même ligne que le lien, ex.{' '}
+        <span className="font-mono">Terrain 3 Camera 1-20261209-185958 https://youtu.be/…</span>
       </Help>
-      {!youtube && (
-        <Help>
-          <strong>Serveur du complexe</strong> : dossier <strong className="font-mono">{videoFolderName(playedAt, timezone)}</strong>,
-          fichiers dont l’heure est entre <strong>{range.from}</strong> et <strong>{range.to}</strong> ; tape juste le nom du fichier.
-        </Help>
-      )}
     </form>
   )
 }
@@ -336,8 +232,8 @@ export function MatchVideos({ matchId, playedAt, api }: {
 
   const selected = videos.find((v) => v.id === selectedId) ?? videos[0]
   const remove = (video: Shown) => {
-    if (!window.confirm(`Retirer « ${video.title} » ? (la vidéo reste sur YouTube ou sur le serveur)`)) return
-    void run(() => api.removeVideo(video.id), 'Vidéo retirée')
+    if (!window.confirm(`Supprimer « ${video.title} » de ce match ? (la vidéo reste sur YouTube)`)) return
+    void run(() => api.removeVideo(video.id), 'Vidéo supprimée')
   }
 
   return (
@@ -365,15 +261,16 @@ export function MatchVideos({ matchId, playedAt, api }: {
                 </a>
                 {me.is_admin && (
                   <button type="button" disabled={busy} onClick={() => remove(selected)}
-                    aria-label={`Retirer ${selected.title}`} className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-rose-300">
-                    <X className="size-4" />
+                    aria-label={`Supprimer ${selected.title}`}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 font-semibold text-rose-300 ring-1 ring-rose-500/40 hover:bg-rose-500/10 disabled:opacity-50">
+                    <Trash2 className="size-3.5" aria-hidden /> Supprimer
                   </button>
                 )}
               </div>
             </div>
           )}
           {videos.length > 1 && (
-            <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="Vidéos">
+            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4" role="tablist" aria-label="Vidéos">
               {videos.map((v) => (
                 <Thumb key={v.id} video={v} selected={v.id === selected?.id} onSelect={() => setSelectedId(v.id)} />
               ))}
@@ -391,7 +288,6 @@ export function MatchVideos({ matchId, playedAt, api }: {
             </a>
           )}
           {me.is_admin && <PasteYouTubeForm matchId={matchId} playedAt={playedAt} existing={videos} api={api} />}
-          {me.is_admin && <AddVideoForm matchId={matchId} playedAt={playedAt} count={videos.length} api={api} />}
           <p className="text-[11px] text-slate-500">
             Réservé aux membres du groupe : ne partage pas ces vidéos en dehors (droit à l’image).
           </p>

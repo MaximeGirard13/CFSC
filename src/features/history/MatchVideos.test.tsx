@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '@/components/ui/Toast'
@@ -80,38 +80,6 @@ describe('Vidéos du match', () => {
     expect(screen.getByText('…Camera 1-20261209-201943.mp4')).toBeTruthy()
   })
 
-  it('l’admin n’a qu’à taper le nom du fichier quand le dossier du club est renseigné', async () => {
-    setApp({ me: me({ is_admin: true }), group: { video_share_url: 'https://nas.example/sharing/abc', match_duration_min: 60 } as never })
-    const api = { videos: [], addVideo: vi.fn(async () => {}), removeVideo: vi.fn(async () => {}) }
-    render(<ToastProvider><MatchVideos matchId="m1" playedAt="2026-12-09T18:30:00Z"
-      api={api as unknown as ReturnType<typeof useHistory>} /></ToastProvider>)
-    await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
-    await user.type(screen.getByLabelText('Nom de la vidéo'), 'Terrain 3 Camera 2-20261209-185958.mp4')
-    expect(screen.getByText(/Reconnu : Caméra 2 · 18h59 · coup d’envoi à 30:02/)).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Ajouter' }))
-    expect(api.addVideo).toHaveBeenCalledWith('m1', 'Camera 2-20261209-185958', 'https://nas.example/sharing/abc', 0)
-  })
-
-  it('l’admin colle un lien YouTube Studio, choisit caméra, partie et coup d’envoi', async () => {
-    const api = renderVideos([], true)
-    await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
-    await user.type(screen.getByLabelText('Lien de la vidéo'), 'https://studio.youtube.com/video/dQw4w9WgXcQ/edit')
-    expect(screen.queryByLabelText('Nom de la vidéo')).toBeNull()
-    await user.click(within(screen.getByRole('group', { name: 'Caméra' })).getByRole('button', { name: '2' }))
-    await user.type(screen.getByLabelText('Coup d’envoi dans la vidéo'), '30:02')
-    await user.click(screen.getByRole('button', { name: 'Ajouter' }))
-    expect(api.addVideo).toHaveBeenCalledWith(
-      'm1', 'Caméra 2 · Partie 1', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1802', 0)
-  })
-
-  it('l’admin ajoute une vidéo avec un libellé proposé', async () => {
-    const api = renderVideos([], true)
-    await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
-    await user.type(screen.getByLabelText('Lien de la vidéo'), 'https://nas.example/t3.mp4')
-    await user.click(screen.getByRole('button', { name: 'Ajouter' }))
-    expect(api.addVideo).toHaveBeenCalledWith('m1', 'Terrain 3 · Caméra 1 · Partie 1', 'https://nas.example/t3.mp4', 0)
-  })
-
   it('colle plusieurs liens YouTube : titre lu sur YouTube, caméra, partie et coup d’envoi trouvés', async () => {
     Object.assign(titles, {
       'https://youtu.be/aaaaaaaaaaa': 'Terrain 3 Camera 2-20261209-195958',
@@ -139,4 +107,37 @@ describe('Vidéos du match', () => {
     await user.paste('https://youtu.be/zzzzzzzzzzz')
     expect(await screen.findByText(/Titre introuvable/, undefined, { timeout: 2000 })).toBeTruthy()
   })
+
+  it('un lien YouTube Studio sans nom de fichier garde son départ et un nom proposé', async () => {
+    const api = renderVideos([], true)
+    await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
+    await user.click(screen.getByLabelText('Liens YouTube'))
+    await user.paste('Mon match https://studio.youtube.com/video/dQw4w9WgXcQ/edit')
+    await user.click(screen.getByRole('button', { name: 'Ajouter la vidéo collée' }))
+    expect(api.addVideo).toHaveBeenCalledWith('m1', 'Mon match', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 0)
+  })
+
+  it('un seul moyen d’ajout : plus de formulaire vidéo par vidéo', async () => {
+    renderVideos([], true)
+    await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
+    expect(screen.queryByLabelText('Lien de la vidéo')).toBeNull()
+    expect(screen.queryByLabelText('Nom de la vidéo')).toBeNull()
+  })
+
+  it('l’admin supprime une vidéo après confirmation ; un membre ne voit pas le bouton', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    const api = renderVideos([video('a', 'Caméra 1 · Partie 1', 'https://youtu.be/aaaaaaaaaaa')], true)
+    await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
+    const button = screen.getByRole('button', { name: 'Supprimer Caméra 1 · Partie 1' })
+    await user.click(button)
+    expect(api.removeVideo).not.toHaveBeenCalled()
+    await user.click(button)
+    expect(api.removeVideo).toHaveBeenCalledWith('a')
+    confirm.mockRestore()
+    cleanup()
+    renderVideos([video('a', 'Caméra 1 · Partie 1', 'https://youtu.be/aaaaaaaaaaa')])
+    await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
+    expect(screen.queryByRole('button', { name: /Supprimer/ })).toBeNull()
+  })
 })
+
