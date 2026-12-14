@@ -488,7 +488,7 @@ export async function scenarios(t) {
   t.check('exception retirée : retour à la règle commune', o.o.getTime() === o.rule.getTime())
   await t.as(boss, `update matches set availability_opens_custom = true, availability_opens_at = now() - interval '30 days' where id = $1`, [laterId])
   o = await opening()
-  t.check('exception : jamais avant la fin du match précédent', o.o.getTime() === o.prev.getTime())
+  t.check('exception : libre, même avant la fin du match précédent', o.o < o.prev && o.o.getTime() !== o.rule.getTime())
   await t.as(boss, `update matches set availability_opens_custom = false where id = $1`, [laterId])
   await t.as(boss, `update groups set open_days_before = 2 where id = $1`, [GROUP])
 

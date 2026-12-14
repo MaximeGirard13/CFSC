@@ -98,12 +98,14 @@ describe('Admin : ouverture des disponibilités', () => {
     expect(db.update).toHaveBeenCalledWith('matches', { availability_opens_custom: false })
   })
 
-  it('exception : refuse une date avant la fin du match précédent', async () => {
+  it('exception : libre, même avant la fin du match précédent', async () => {
     render(<AvailabilitySettings match={m} />)
     await user.click(screen.getByRole('checkbox', { name: 'Régler ce match à part' }))
     fireEvent.change(screen.getByLabelText(/Ouverture de ce match/), { target: { value: '2026-12-09T20:00' } })
-    expect(screen.getByRole('alert').textContent).toMatch(/avant la fin du match précédent/)
-    expect(saveButton().disabled).toBe(true)
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.click(saveButton())
+    expect(db.update).toHaveBeenCalledWith('matches',
+      { availability_opens_custom: true, availability_opens_at: '2026-12-09T19:00:00.000Z' })
   })
 
   it('annule une saisie non enregistrée', async () => {
