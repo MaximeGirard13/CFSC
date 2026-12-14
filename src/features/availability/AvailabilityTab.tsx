@@ -33,16 +33,20 @@ export function AvailabilityTab() {
   const canRemind = me.is_admin && !past && !match.cancelled_at &&
     (match.availability_mode !== 'default' || week.now >= new Date(match.availability_opens_at ?? match.scheduled_at))
 
+  const counts = countStatuses(rows.map((r) => r.status))
+  // Pour le message WhatsApp : places restantes dès qu'au moins un joueur a répondu (oui ou non)
+  const progress = { available: counts.available, responded: counts.available + counts.unavailable }
+
   const change = (playerId: string, status: AvailabilityStatus | null) =>
     void run(() => availabilities.setStatus(playerId, status))
 
   return (
     <>
-      <OpeningBanner match={match} />
+      <OpeningBanner match={match} progress={progress} />
       {canRemind && (
         <AvailabilityReminder match={match} targets={reminderTargets(match, rows, me.id, earlyIds, week.now)} />
       )}
-      <StatusCounters counts={countStatuses(rows.map((r) => r.status))} past={past} />
+      <StatusCounters counts={counts} past={past} />
       <ul className="space-y-2">
         {rows.map(({ player, status }) => (
           <AvailabilityRow

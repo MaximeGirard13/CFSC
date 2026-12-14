@@ -1,13 +1,13 @@
 import { Lock, LockOpen } from 'lucide-react'
 import { useApp } from '@/context/AppContext'
 import { isOpenForEveryone, isWindowOpen } from '@/domain/availability'
-import { availabilityOpenMessage, whatsappUrl } from '@/domain/whatsapp'
+import { availabilityOpenMessage, whatsappUrl, type AvailabilityProgress } from '@/domain/whatsapp'
 import { buttonClass } from '@/components/ui/basics'
 import { appLink } from '@/features/auth/returnPath'
 import { formatShortDate, formatTime, isLocked } from '@/domain/weeks'
 import type { MatchRow } from '@/types/database.types'
 
-export function OpeningBanner({ match }: { match: MatchRow }) {
+export function OpeningBanner({ match, progress }: { match: MatchRow; progress?: AvailabilityProgress }) {
   const { me, group, week, timezone } = useApp()
   const open = isWindowOpen(match, me.id, week.earlyIds(match.id), week.now)
   const locked = isLocked(match, week.now)
@@ -27,6 +27,7 @@ export function OpeningBanner({ match }: { match: MatchRow }) {
   const shareMessage = availabilityOpenMessage(
     { kickoff: match.scheduled_at, timezone, venue: group.venue_name, address: group.venue_address },
     appLink('/dispos'),
+    progress,
   )
   return (
     <div className="space-y-2">
