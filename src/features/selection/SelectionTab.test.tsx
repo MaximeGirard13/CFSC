@@ -187,6 +187,22 @@ describe('Sélection des 10 : admin', () => {
     expect(saved.discardDraft).toHaveBeenCalledOnce()
   })
 
+  it('place l’encart de publication sous la sélection, avec un bouton Enregistrer', async () => {
+    mockSelection()
+    render(<SelectionTab />)
+    const status = screen.getByText('Pas encore publié')
+    const sections = [...document.querySelectorAll('section')]
+    const bench = sections.find((s) => s !== startersCard() && s !== subsCard())!
+    // Remplaçants → encart → reste de l'effectif
+    expect(subsCard().compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(status.compareDocumentPosition(bench) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    const save = screen.getByRole('button', { name: 'Enregistrer le brouillon' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    await user.click(screen.getAllByRole('button', { name: 'Ajouter aux 10' })[0]!)
+    expect(save.disabled).toBe(false)
+  })
+
   it('fige la sélection une fois le match commencé', () => {
     setApp({
       me: me({ is_admin: true }), roster: roster(players),
