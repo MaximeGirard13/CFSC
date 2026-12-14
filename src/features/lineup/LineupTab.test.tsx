@@ -1,0 +1,156 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ToastProvider } from '@/components/ui/Toast'
+import type { Composition } from '@/hooks/useCompositions'
+import { match, me, player, roster, setApp } from '@/test/mockApp'
+import LineupTab from './LineupTab'
+
+vi.mock('@/context/AppContext', () => import('@/test/mockApp'))
+
+const hooks = vi.hoisted(() => ({ selection: {} as object, compositions: {} as Record<string, unknown> }))
+vi.mock('@/hooks/useSelection', () => ({ useSelection: () => hooks.selection }))
+vi.mock('@/hooks/useCompositions', () => ({ useCompositions: () => hooks.compositions }))
+
+const ten = Array.from({ length: 10 }, (_, i) => `p${i + 1}`)
+const user = userEvent.setup()
+
+function compo(id: string, over: Partial<Composition> = {}): Composition {
+  return {
+    id, match_id: 'm1', title: `Compo ${id}`, author_player_id: 'p1',
+    team_turquoise: ten.slice(0, 5), team_noire: ten.slice(5), signature: id, selection_signature: 's',
+    is_final: false, created_at: '2026-12-14T08:00:00Z', voterIds: [], ...over,
+  }
+}
+
+function mockHooks(compositions: Composition[], starters = ten) {
+  hooks.selection = { loading: false, published: { starters, substitutes: [] } }
+  const api = {
+    loading: false,
+    compositions,
+    propose: vi.fn(async () => ({ duplicate: false })),
+    toggleVote: vi.fn(async () => {}),
+    setFinal: vi.fn(async () => {}),
+    unsetFinal: vi.fn(async () => {}),
+    archive: vi.fn(async () => {}),
+    remove: vi.fn(async () => {}),
+  }
+  hooks.compositions = api
+  return api
+}
+
+const card = (title: string) => screen.getByRole('heading', { name: title }).closest('section')!
+const renderTab = () => render(<ToastProvider><LineupTab /></ToastProvider>)
+
+const asAdmin = (now = '2026-12-14T10:00:00Z') =>
+  setApp({ me: me({ id: 'p1', is_admin: true }), roster: roster(ten.map((id) => player(id))),
+    week: { match: match(), now: new Date(now) } })
+const asMember = (id = 'p2') =>
+  setApp({ me: me({ id, is_admin: false }), roster: roster(ten.map((p) => player(p))) })
+
+beforeEach(() => asAdmin())
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+describe('Compos : avant la compo définitive', () => {
+  it('ouvre l’éditeur seulement quand les 10 sont publiés', () => {
+    mockHooks([], ten.slice(0, 8))
+    renderTab()
+    expect(screen.getByText(/Il faut que les 10 soient publiés .*8\/10/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Proposer' })).toBeNull()
+  })
+
+  it('propose une compo à partir des 10 publiés', async () => {
+    const api = mockHooks([])
+    renderTab()
+    await user.click(screen.getByRole('button', { name: 'Proposer' }))
+    expect(api.propose).toHaveBeenCalledOnce()
+    const [teams] = api.propose.mock.calls[0] as unknown as [{ turquoise: string[]; noire: string[] }]
+    expect([...teams.turquoise, ...teams.noire].sort()).toEqual([...ten].sort())
+    expect(await screen.findByText('Compo proposée')).toBeTruthy()
+  })
+
+  it('permet de voter, et l’admin peut choisir la compo définitive', async () => {
+    const api = mockHooks([compo('a', { voterIds: ['p1'] }), compo('b')])
+    renderTab()
+    const a = card('Compo a')
+    const vote = within(a).getByRole('button', { name: /Voté/ })
+    expect(vote.getAttribute('aria-pressed')).toBe('true')
+    await user.click(vote)
+    expect(api.toggleVote).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }))
+
+    await user.click(within(card('Compo b')).getByRole('button', { name: /Compo définitive/ }))
+    expect(api.setFinal).toHaveBeenCalledWith('b')
+    expect(await screen.findByText('Compo définitive enregistrée : les votes sont fermés')).toBeTruthy()
+  })
+
+  it('n’autorise pas une compo dont les joueurs ne sont plus les 10', () => {
+    const outdated = compo('a', { team_noire: ['p6', 'p7', 'p8', 'p9', 'p11'] })
+    mockHooks([outdated])
+    renderTab()
+    const a = card('Compo a')
+    expect(within(a).getByText('Joueurs modifiés')).toBeTruthy()
+    expect(within(a).queryByRole('button', { name: /Compo définitive/ })).toBeNull()
+  })
+
+  it('un membre ne peut pas choisir la compo définitive, ni supprimer celle d’un autre', () => {
+    asMember('p2')
+    mockHooks([compo('a', { author_player_id: 'p1' }), compo('b', { author_player_id: 'p2' })])
+    renderTab()
+    expect(screen.queryByRole('button', { name: /Compo définitive/ })).toBeNull()
+    expect(within(card('Compo a')).queryByRole('button', { name: 'Supprimer la compo' })).toBeNull()
+    expect(within(card('Compo b')).getByRole('button', { name: 'Supprimer la compo' })).toBeTruthy()
+  })
+})
+
+describe('Compos : compo définitive choisie', () => {
+  it('ferme les votes et les nouvelles propositions', () => {
+    mockHooks([compo('a', { is_final: true }), compo('b')])
+    renderTab()
+    expect(screen.getByText(/La compo définitive est choisie/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Proposer' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Voter|Voté/ })).toBeNull()
+    expect(within(card('Compo a')).getByText('Compo définitive')).toBeTruthy()
+    // Une seule compo définitive : plus de bouton pour en choisir une autre
+    expect(within(card('Compo b')).queryByRole('button', { name: /Compo définitive/ })).toBeNull()
+  })
+
+  it('l’admin peut l’annuler pour rouvrir les votes', async () => {
+    const api = mockHooks([compo('a', { is_final: true })])
+    renderTab()
+    expect(screen.getByText(/Tu peux l’annuler pour les rouvrir/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /Annuler la compo définitive/ }))
+    expect(api.unsetFinal).toHaveBeenCalledWith('a')
+    expect(await screen.findByText('Compo définitive annulée : les votes sont rouverts')).toBeTruthy()
+  })
+
+  it('un membre ne peut pas l’annuler', () => {
+    asMember()
+    mockHooks([compo('a', { is_final: true })])
+    renderTab()
+    expect(screen.queryByText(/Tu peux l’annuler/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Annuler la compo définitive/ })).toBeNull()
+  })
+
+  it('affiche une erreur si l’annulation échoue', async () => {
+    const api = mockHooks([compo('a', { is_final: true })])
+    api.unsetFinal.mockRejectedValueOnce(new Error('Le match a commencé'))
+    renderTab()
+    await user.click(screen.getByRole('button', { name: /Annuler la compo définitive/ }))
+    expect(await screen.findByText('Le match a commencé')).toBeTruthy()
+  })
+})
+
+describe('Compos : après le coup d’envoi', () => {
+  it('fige tout ; une fois le match joué, l’admin peut archiver', () => {
+    asAdmin('2026-12-16T19:45:00Z')
+    mockHooks([compo('a', { is_final: true })])
+    renderTab()
+    expect(screen.queryByRole('button', { name: /Annuler la compo définitive/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Supprimer la compo' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Archiver dans l’Historique' })).toBeTruthy()
+  })
+})

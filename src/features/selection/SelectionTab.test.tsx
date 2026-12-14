@@ -1,0 +1,200 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { emptyDraft, type Draft } from '@/domain/selection'
+import { match, me, player, roster, setApp } from '@/test/mockApp'
+import { SelectionTab } from './SelectionTab'
+
+vi.mock('@/context/AppContext', () => import('@/test/mockApp'))
+
+const selection = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
+const availabilities = vi.hoisted(() => ({ byPlayer: new Map<string, string>() }))
+vi.mock('@/hooks/useSelection', () => ({ useSelection: () => selection.current }))
+vi.mock('@/hooks/useAvailabilities', () => ({ useAvailabilities: () => availabilities }))
+
+const ids = Array.from({ length: 12 }, (_, i) => `p${i + 1}`)
+const players = ids.map((id) => player(id))
+const user = userEvent.setup()
+
+function mockSelection(over: { published?: Draft; saved?: Draft | null; publishedAt?: string; savedAt?: string } = {}) {
+  const api = {
+    loading: false,
+    published: emptyDraft,
+    publishedAt: undefined,
+    saved: null,
+    savedAt: undefined,
+    publish: vi.fn(async () => {}),
+    saveDraft: vi.fn(async () => {}),
+    discardDraft: vi.fn(async () => {}),
+    ...over,
+  }
+  selection.current = api
+  return api
+}
+
+const startersCard = () => screen.getByRole('heading', { name: /Les 10/ }).closest('section')!
+const subsCard = () => screen.getByRole('heading', { name: /Remplaçants/ }).closest('section')!
+const row = (card: HTMLElement, name: string) => within(card).getByText(name).closest('li')!
+
+beforeEach(() => {
+  availabilities.byPlayer = new Map(ids.map((id) => [id, 'available']))
+  setApp({ me: me({ is_admin: true }), roster: roster(players) })
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+describe('Sélection des 10 : membre', () => {
+  beforeEach(() => setApp({ me: me({ is_admin: false }), roster: roster(players) }))
+
+  it('indique que les 10 ne sont pas publiés', () => {
+    mockSelection()
+    render(<SelectionTab />)
+    expect(screen.getByText('Les 10 ne sont pas encore publiés.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Publier' })).toBeNull()
+  })
+
+  it('affiche les 10 publiés, la file, et le partage WhatsApp, sans boutons d’édition', () => {
+    mockSelection({
+      published: { starters: ids.slice(0, 10), substitutes: ['p11'] },
+      publishedAt: '2026-12-14T09:00:00Z',
+    })
+    render(<SelectionTab />)
+    expect(within(startersCard()).getByText('10/10')).toBeTruthy()
+    expect(within(subsCard()).getByText('P11')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Partager sur WhatsApp' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Retirer' })).toBeNull()
+    expect(screen.queryByLabelText('Nom de l’invité')).toBeNull()
+  })
+
+  it('ne propose aucun match quand la semaine est vide', () => {
+    setApp({ week: { match: null, now: new Date() } })
+    render(<SelectionTab />)
+    expect(screen.getByText('Aucun match cette semaine.')).toBeTruthy()
+  })
+})
+
+describe('Sélection des 10 : admin', () => {
+  it('compose les 10 puis publie la sélection éditée', async () => {
+    const api = mockSelection()
+    render(<SelectionTab />)
+    expect(screen.getByText('Pas encore publié')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Publier' }) as HTMLButtonElement).disabled).toBe(true)
+
+    for (const _ of ids.slice(0, 10)) {
+      await user.click(screen.getAllByRole('button', { name: 'Ajouter aux 10' })[0]!)
+    }
+    expect(within(startersCard()).getByText('10/10')).toBeTruthy()
+    // Les 10 complets : plus d'ajout direct ni d'invité
+    expect(screen.queryByRole('button', { name: 'Ajouter aux 10' })).toBeNull()
+    expect(screen.queryByLabelText('Nom de l’invité')).toBeNull()
+
+    await user.click(screen.getAllByRole('button', { name: '+ Remp.' })[0]!)
+    expect(within(subsCard()).getByText('Remplaçants (1)')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Publier' }))
+    expect(api.publish).toHaveBeenCalledWith({ starters: ids.slice(0, 10), substitutes: ['p11'] })
+  })
+
+  it('remplace un titulaire retiré par le premier remplaçant', async () => {
+    mockSelection({
+      published: { starters: ids.slice(0, 10), substitutes: ['p11', 'p12'] },
+      publishedAt: '2026-12-14T09:00:00Z',
+    })
+    render(<SelectionTab />)
+    await user.click(within(row(startersCard(), 'P3')).getByRole('button', { name: 'Retirer' }))
+    expect(within(startersCard()).queryByText('P3')).toBeNull()
+    expect(within(startersCard()).getByText('P11')).toBeTruthy()
+    expect(within(subsCard()).getByText('Remplaçants (1)')).toBeTruthy()
+    expect(screen.getByText('Modifications non enregistrées')).toBeTruthy()
+    // Pas de partage tant que la modification n'est pas publiée
+    expect(screen.queryByRole('link', { name: 'Partager sur WhatsApp' })).toBeNull()
+  })
+
+  it('réordonne la file et fait passer un remplaçant titulaire quand une place se libère', async () => {
+    mockSelection({ published: { starters: ids.slice(0, 10), substitutes: ['p11', 'p12'] }, publishedAt: 'x' })
+    render(<SelectionTab />)
+    const p12 = row(subsCard(), 'P12')
+    expect((within(p12).getByRole('button', { name: 'Descendre' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(p12).getByRole('button', { name: 'Passer titulaire' }) as HTMLButtonElement).disabled).toBe(true)
+    await user.click(within(p12).getByRole('button', { name: 'Monter' }))
+    expect(within(subsCard()).getAllByRole('listitem').map((li) => li.textContent)).toEqual(
+      [expect.stringContaining('P12'), expect.stringContaining('P11')],
+    )
+
+    await user.click(within(row(startersCard(), 'P1')).getByRole('button', { name: 'Mettre remplaçant' }))
+    expect(within(startersCard()).getByText('9/10')).toBeTruthy()
+    await user.click(within(row(subsCard(), 'P11')).getByRole('button', { name: 'Passer titulaire' }))
+    expect(within(startersCard()).getByText('P11')).toBeTruthy()
+    expect(within(subsCard()).getAllByRole('listitem').map((li) => li.textContent)).toEqual(
+      [expect.stringContaining('P12'), expect.stringContaining('P1')],
+    )
+  })
+
+  it('ajoute un invité comme titulaire, sans bouton « Mettre remplaçant »', async () => {
+    mockSelection()
+    render(<SelectionTab />)
+    const input = screen.getByLabelText('Nom de l’invité')
+    await user.type(input, '  Karim ')
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }))
+    const guest = row(startersCard(), 'Karim (invité)')
+    expect(within(guest).queryByRole('button', { name: 'Mettre remplaçant' })).toBeNull()
+    expect((input as HTMLInputElement).value).toBe('')
+  })
+
+  it('retire automatiquement un blessé de la sélection publiée', () => {
+    const injured = players.map((p) => (p.id === 'p2' ? { ...p, is_injured: true } : p))
+    setApp({ me: me({ is_admin: true }), roster: roster(injured) })
+    mockSelection({ published: { starters: ids.slice(0, 10), substitutes: ['p11'] }, publishedAt: 'x' })
+    render(<SelectionTab />)
+    expect(within(startersCard()).queryByText('P2')).toBeNull()
+    expect(within(startersCard()).getByText('P11')).toBeTruthy()
+    const absents = screen.getByRole('heading', { name: /Absents \/ Blessés \(1\)/ }).closest('section')!
+    expect(within(absents).getByText('P2')).toBeTruthy()
+  })
+
+  it('signale un titulaire indisponible', () => {
+    availabilities.byPlayer.set('p4', 'unavailable')
+    mockSelection({ published: { starters: ids.slice(0, 10), substitutes: [] }, publishedAt: 'x' })
+    render(<SelectionTab />)
+    expect(within(row(startersCard(), 'P4')).getByText('Indisponible')).toBeTruthy()
+  })
+
+  it('enregistre un brouillon privé, puis peut l’abandonner après confirmation', async () => {
+    const api = mockSelection({ published: { starters: ['p1'], substitutes: [] }, publishedAt: 'x' })
+    const { rerender } = render(<SelectionTab />)
+    await user.click(screen.getAllByRole('button', { name: 'Ajouter aux 10' })[0]!)
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }))
+    expect(api.saveDraft).toHaveBeenCalledWith({ starters: ['p1', 'p2'], substitutes: [] })
+
+    // Le brouillon revient du serveur : c'est lui qui sert de base
+    const saved = mockSelection({
+      published: { starters: ['p1'], substitutes: [] }, publishedAt: 'x',
+      saved: { starters: ['p1', 'p2'], substitutes: [] }, savedAt: '2026-12-14T10:15:00Z',
+    })
+    rerender(<SelectionTab />)
+    expect(within(startersCard()).getByText('P2')).toBeTruthy()
+    expect(screen.getByText(/Brouillon enregistré le .* à 11:15/)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Partager sur WhatsApp' })).toBeNull()
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    await user.click(screen.getByRole('button', { name: 'Abandonner le brouillon' }))
+    expect(saved.discardDraft).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Abandonner le brouillon' }))
+    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(saved.discardDraft).toHaveBeenCalledOnce()
+  })
+
+  it('fige la sélection une fois le match commencé', () => {
+    setApp({
+      me: me({ is_admin: true }), roster: roster(players),
+      week: { match: match(), now: new Date('2026-12-16T19:00:00Z') },
+    })
+    mockSelection({ published: { starters: ids.slice(0, 10), substitutes: [] }, publishedAt: 'x' })
+    render(<SelectionTab />)
+    expect(screen.queryByRole('button', { name: 'Retirer' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Publier' })).toBeNull()
+  })
+})

@@ -1,0 +1,165 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NotificationCenter } from '@/components/layout/NotificationCenter'
+import { me, setApp, TZ } from '@/test/mockApp'
+import type { NotificationRow, NotificationType } from '@/types/database.types'
+import { describeNotification, NOTIFICATION_LABELS, useNotifications } from './useNotifications'
+
+vi.mock('@/context/AppContext', () => import('@/test/mockApp'))
+
+const mocks = vi.hoisted(() => ({
+  feed: { data: undefined as NotificationRow[] | undefined },
+  update: vi.fn(),
+  eq: vi.fn(async () => ({ data: null, error: null })),
+  showNotification: vi.fn(async () => {}),
+  pushEnabledHere: vi.fn(() => false),
+}))
+vi.mock('./useRealtimeQuery', () => ({
+  useRealtimeQuery: () => ({ data: mocks.feed.data, loading: false, refresh: async () => {} }),
+}))
+vi.mock('@/lib/supabase', async (original) => ({
+  ...(await original<typeof import('@/lib/supabase')>()),
+  supabase: { from: () => ({ update: (values: unknown) => (mocks.update(values), { eq: mocks.eq }) }) },
+}))
+vi.mock('@/services/notifier', () => ({ showNotification: mocks.showNotification }))
+vi.mock('@/services/push', () => ({ pushEnabledHere: mocks.pushEnabledHere }))
+
+function notif(id: string, type: NotificationType, created_at: string, payload: NotificationRow['payload'] = {}) {
+  return { id, group_id: 'g1', match_id: 'm1', type, payload, created_at } as NotificationRow
+}
+const selection = notif('n1', 'selection_published', '2026-12-14T09:00:00Z', { starters: 10 })
+const final = notif('n2', 'composition_final', '2026-12-14T10:00:00Z', { title: 'Les costauds' })
+const old = notif('n0', 'availability_opened', '2026-11-30T09:00:00Z', { scheduled_at: '2026-12-02T18:30:00Z' })
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.pushEnabledHere.mockReturnValue(false)
+  mocks.feed.data = undefined
+})
+afterEach(cleanup)
+
+describe('describeNotification', () => {
+  it('décrit chaque type en français', () => {
+    expect(describeNotification(selection, TZ)).toEqual({ title: 'Les 10 sont publiés', body: 'Va voir si tu es dans la liste !' })
+    expect(describeNotification(final, TZ)).toEqual({ title: 'Compo définitive', body: '« Les costauds » a été retenue.' })
+    expect(describeNotification(old, TZ).body).toMatch(/^Dis si tu viens au match du .*2 décembre.* à 19:30\.$/)
+    const moved = notif('n3', 'match_rescheduled', 'x', { old: '2026-12-16T18:30:00Z', new: '2026-12-17T19:00:00Z' })
+    expect(describeNotification(moved, TZ)).toEqual({ title: 'Match décalé', body: expect.stringMatching(/17 décembre.* à 20:00\.$/) })
+    const cancelled = notif('n4', 'match_rescheduled', 'x', { old: '2026-12-16T18:30:00Z', cancelled: true })
+    expect(describeNotification(cancelled, TZ)).toEqual({ title: 'Match annulé', body: expect.stringMatching(/16 décembre.* à 19:30 est annulé\.$/) })
+  })
+  it('a un libellé de préférence pour chaque type', () => {
+    expect(Object.keys(NOTIFICATION_LABELS).sort()).toEqual(
+      ['availability_opened', 'composition_final', 'match_rescheduled', 'selection_published'],
+    )
+  })
+})
+
+describe('useNotifications', () => {
+  it('compte les non lues depuis la dernière lecture', () => {
+    mocks.feed.data = [final, selection, old]
+    const { result } = renderHook(() => useNotifications(me(), TZ))
+    expect(result.current.items).toHaveLength(3)
+    expect(result.current.unreadCount).toBe(2)
+  })
+
+  it('n’affiche pas de notification système pour l’historique déjà chargé', () => {
+    mocks.feed.data = [selection, old]
+    renderHook(() => useNotifications(me(), TZ))
+    expect(mocks.showNotification).not.toHaveBeenCalled()
+  })
+
+  it('affiche une notification système pour une nouveauté, avec l’onglet à ouvrir', () => {
+    mocks.feed.data = [selection]
+    const { rerender } = renderHook(() => useNotifications(me(), TZ))
+    mocks.feed.data = [final, selection]
+    rerender()
+    expect(mocks.showNotification).toHaveBeenCalledOnce()
+    expect(mocks.showNotification).toHaveBeenCalledWith(
+      'Compo définitive', '« Les costauds » a été retenue.', 'n2', '/compos',
+    )
+  })
+
+  it('respecte la préférence push désactivée pour ce type', () => {
+    const prefs = { ...me().notification_prefs, composition_final: { push: false, email: false } }
+    mocks.feed.data = [selection]
+    const { rerender } = renderHook(() => useNotifications(me({ notification_prefs: prefs }), TZ))
+    mocks.feed.data = [final, selection]
+    rerender()
+    expect(mocks.showNotification).not.toHaveBeenCalled()
+  })
+
+  it('ne double pas une notification déjà envoyée en push sur cet appareil', () => {
+    mocks.pushEnabledHere.mockReturnValue(true)
+    mocks.feed.data = [selection]
+    const { rerender } = renderHook(() => useNotifications(me(), TZ))
+    mocks.feed.data = [final, selection]
+    rerender()
+    expect(mocks.showNotification).not.toHaveBeenCalled()
+  })
+
+  it('marque tout comme lu, seulement s’il y a des non lues', async () => {
+    mocks.feed.data = [old]
+    const { result, rerender } = renderHook(() => useNotifications(me(), TZ))
+    await act(() => result.current.markAllRead())
+    expect(mocks.update).not.toHaveBeenCalled()
+
+    mocks.feed.data = [selection, old]
+    rerender()
+    await act(() => result.current.markAllRead())
+    expect(mocks.update).toHaveBeenCalledWith({ notifications_read_at: expect.any(String) })
+    expect(mocks.eq).toHaveBeenCalledWith('id', 'me')
+  })
+})
+
+describe('Centre de notifications', () => {
+  beforeEach(() => {
+    // jsdom ne gère pas toujours <dialog>
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false }
+  })
+
+  function Where() {
+    return <p data-testid="path">{useLocation().pathname}</p>
+  }
+  const renderCenter = () => render(
+    <MemoryRouter initialEntries={['/']}>
+      <NotificationCenter />
+      <Routes><Route path="*" element={<Where />} /></Routes>
+    </MemoryRouter>,
+  )
+
+  it('affiche le nombre de non lues et ouvre l’onglet de la notification touchée', async () => {
+    const refreshSession = vi.fn(async () => {})
+    setApp({ refreshSession })
+    mocks.feed.data = [final, selection, old]
+    renderCenter()
+    const bell = screen.getByRole('button', { name: 'Notifications (2 non lues)' })
+    await userEvent.click(bell)
+    await userEvent.click(screen.getByRole('button', { name: /Les 10 sont publiés/ }))
+    expect(screen.getByTestId('path').textContent).toBe('/les-10')
+    expect(screen.queryByRole('heading', { name: 'Notifications' })).toBeNull()
+    expect(mocks.update).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(refreshSession).toHaveBeenCalled())
+  })
+
+  it('mène à l’onglet Compos pour la compo définitive', async () => {
+    setApp()
+    mocks.feed.data = [final]
+    renderCenter()
+    await userEvent.click(screen.getByRole('button', { name: /Notifications/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Compo définitive/ }))
+    expect(screen.getByTestId('path').textContent).toBe('/compos')
+  })
+
+  it('indique quand il n’y a rien', async () => {
+    setApp()
+    mocks.feed.data = []
+    renderCenter()
+    await userEvent.click(screen.getByRole('button', { name: 'Notifications (0 non lues)' }))
+    expect(screen.getByText('Aucune notification pour le moment.')).toBeTruthy()
+  })
+})
