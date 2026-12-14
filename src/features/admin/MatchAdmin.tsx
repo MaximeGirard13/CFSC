@@ -5,6 +5,7 @@ import { useApp } from '@/context/AppContext'
 import { addDays, isLocked, toInstant, weekBounds } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import { AvailabilitySettings } from './AvailabilitySettings'
+import { CancelledMatches } from './CancelledMatches'
 import { RescheduleForm } from './RescheduleForm'
 import { ResetUpcomingWeeks } from './ResetUpcomingWeeks'
 
@@ -46,6 +47,7 @@ export function MatchAdmin() {
           <AvailabilitySettings key={`a-${match.id}`} match={match} />
         </>
       )}
+      <CancelledMatches />
       {canAdd && (
         <Button variant="secondary" className="w-full" disabled={busy} onClick={addMatch}>
           <CalendarPlus className="size-4" /> Ajouter un match cette semaine

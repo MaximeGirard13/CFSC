@@ -8,18 +8,23 @@ import type { NotificationRow, NotificationType, PlayerRow } from '@/types/datab
 import { useRealtimeQuery } from './useRealtimeQuery'
 
 export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
-  match_rescheduled: 'Changement de date ou d’heure',
+  match_rescheduled: 'Match décalé, annulé ou rétabli',
   selection_published: 'Les 10 sont publiés',
   composition_final: 'Compo définitive enregistrée',
   availability_opened: 'Les dispos sont ouvertes (et rappels)',
 }
 
+/** Un match annulé puis rétabli garde sa date : seul le statut « annulé » a changé */
+export const isRestored = (p: { old?: string; new?: string; cancelled?: boolean }) =>
+  !p.cancelled && Boolean(p.old && p.new) && new Date(p.old!).getTime() === new Date(p.new!).getTime()
+
 export function describeNotification(n: NotificationRow, timezone: string) {
   const when = (iso?: string) => (iso ? `${formatLongDate(iso, timezone)} à ${formatTime(iso, timezone)}` : '')
   if (n.type === 'match_rescheduled') {
-    return n.payload.cancelled
-      ? { title: 'Match annulé', body: `Le match du ${when(n.payload.old)} est annulé.` }
-      : { title: 'Match décalé', body: `Nouveau rendez-vous : ${when(n.payload.new)}.` }
+    if (n.payload.cancelled) return { title: 'Match annulé', body: `Le match du ${when(n.payload.old)} est annulé.` }
+    // Annulation annulée : même date avant et après
+    if (isRestored(n.payload)) return { title: 'Match rétabli', body: `Le match du ${when(n.payload.new)} a bien lieu finalement.` }
+    return { title: 'Match décalé', body: `Nouveau rendez-vous : ${when(n.payload.new)}.` }
   }
   if (n.type === 'availability_opened') {
     if (n.payload.reminder) {

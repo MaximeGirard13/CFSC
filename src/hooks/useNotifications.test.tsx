@@ -50,6 +50,8 @@ describe('describeNotification', () => {
     expect(describeNotification(moved, TZ)).toEqual({ title: 'Match décalé', body: expect.stringMatching(/17 décembre.* à 20:00\.$/) })
     const cancelled = notif('n4', 'match_rescheduled', 'x', { old: '2026-12-16T18:30:00Z', cancelled: true })
     expect(describeNotification(cancelled, TZ)).toEqual({ title: 'Match annulé', body: expect.stringMatching(/16 décembre.* à 19:30 est annulé\.$/) })
+    const restored = notif('n6', 'match_rescheduled', 'x', { old: '2026-12-16T18:30:00Z', new: '2026-12-16T18:30:00+00:00', cancelled: false })
+    expect(describeNotification(restored, TZ)).toEqual({ title: 'Match rétabli', body: expect.stringMatching(/16 décembre.* à 19:30 a bien lieu finalement\.$/) })
   })
   it('décrit le rappel des dispos', () => {
     const reminder = notif('n5', 'availability_opened', 'x', { scheduled_at: '2026-12-16T18:30:00Z', reminder: true })
