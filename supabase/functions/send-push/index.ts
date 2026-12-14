@@ -64,7 +64,7 @@ Deno.serve(async (request) => {
   const { record } = (await request.json()) as { record?: NotificationRecord }
   if (!record?.group_id) return new Response('ignored', { status: 200 })
 
-  const { data: group } = await supabase.from('groups').select('timezone').eq('id', record.group_id).single()
+  const { data: group } = await supabase.from('groups').select('timezone, logo_url').eq('id', record.group_id).single()
   const { data: players } = await supabase
     .from('players').select('id, notification_prefs')
     .eq('group_id', record.group_id).is('deleted_at', null).is('anonymized_at', null)
@@ -78,7 +78,7 @@ Deno.serve(async (request) => {
   const { data: subscriptions } = await supabase
     .from('push_subscriptions').select('id, endpoint, p256dh, auth').in('player_id', wanted)
 
-  const message = JSON.stringify({ ...describe(record, group?.timezone ?? 'Europe/Paris'), tag: record.id, type: record.type, url: PATHS[record.type] ?? '/' })
+  const message = JSON.stringify({ ...describe(record, group?.timezone ?? 'Europe/Paris'), tag: record.id, type: record.type, url: PATHS[record.type] ?? '/', icon: group?.logo_url ?? undefined })
   const expired: string[] = []
   let sent = 0
 

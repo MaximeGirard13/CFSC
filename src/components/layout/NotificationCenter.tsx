@@ -9,8 +9,8 @@ import { useApp } from '@/context/AppContext'
 import { describeNotification, useNotifications } from '@/hooks/useNotifications'
 
 export function NotificationCenter() {
-  const { me, timezone, refreshSession } = useApp()
-  const { items, unreadCount, markAllRead } = useNotifications(me, timezone)
+  const { me, group, timezone, refreshSession } = useApp()
+  const { items, unreadCount, markAllRead } = useNotifications(me, timezone, group.logo_url)
   const [open, setOpen] = useState(false)
 
   const navigate = useNavigate()

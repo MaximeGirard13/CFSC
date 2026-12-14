@@ -33,7 +33,7 @@ export function describeNotification(n: NotificationRow, timezone: string) {
   return { title: 'Compo définitive', body: `« ${n.payload.title ?? ''} » a été retenue.` }
 }
 
-export function useNotifications(me: PlayerRow, timezone: string) {
+export function useNotifications(me: PlayerRow, timezone: string, logoUrl?: string | null) {
   const query = useRealtimeQuery<NotificationRow[]>(
     `notifications:${me.group_id}`,
     () => unwrap(
@@ -53,12 +53,12 @@ export function useNotifications(me: PlayerRow, timezone: string) {
       for (const n of query.data.filter((item) => !seen.current!.has(item.id))) {
         if (!pushEnabledHere() && (me.notification_prefs[n.type]?.push ?? true)) {
           const { title, body } = describeNotification(n, timezone)
-          void showNotification(title, body, n.id, notificationPath(n.type))
+          void showNotification(title, body, n.id, notificationPath(n.type), logoUrl)
         }
       }
     }
     seen.current = new Set(query.data.map((n) => n.id))
-  }, [query.data, me.notification_prefs, timezone])
+  }, [query.data, me.notification_prefs, timezone, logoUrl])
 
   return {
     items,
