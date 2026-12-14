@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '@/components/ui/Toast'
@@ -45,7 +45,13 @@ describe('Vidéos du match', () => {
     await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
     expect(document.querySelector('video')?.getAttribute('src')).toBe('https://nas.example/cam1.mp4')
     await user.click(screen.getByRole('tab', { name: 'Caméra 2' }))
-    expect(screen.getByTitle('Caméra 2').getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')
+    // Vignette d'abord : rien n'est chargé depuis YouTube avant le clic
+    expect(screen.queryByTitle('Caméra 2')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Lire Caméra 2' }))
+    expect(screen.getByTitle('Caméra 2').getAttribute('src')).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&playsinline=1&autoplay=1')
+    expect(screen.getByRole('link', { name: /Ouvrir dans YouTube/ }).getAttribute('href'))
+      .toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
   })
 
   it('un lien de partage s’ouvre dans un nouvel onglet', async () => {
@@ -82,6 +88,18 @@ describe('Vidéos du match', () => {
     expect(screen.getByText(/Reconnu : Caméra 2 · 18h59 · coup d’envoi à 30:02/)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: /Ajouter/ }))
     expect(api.addVideo).toHaveBeenCalledWith('m1', 'Camera 2-20261209-185958', 'https://nas.example/sharing/abc', 0)
+  })
+
+  it('l’admin colle un lien YouTube Studio, choisit caméra, partie et coup d’envoi', async () => {
+    const api = renderVideos([], true)
+    await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
+    await user.type(screen.getByLabelText('Lien de la vidéo'), 'https://studio.youtube.com/video/dQw4w9WgXcQ/edit')
+    expect(screen.queryByLabelText('Nom de la vidéo')).toBeNull()
+    await user.click(within(screen.getByRole('group', { name: 'Caméra' })).getByRole('button', { name: '2' }))
+    await user.type(screen.getByLabelText('Coup d’envoi dans la vidéo'), '30:02')
+    await user.click(screen.getByRole('button', { name: /Ajouter/ }))
+    expect(api.addVideo).toHaveBeenCalledWith(
+      'm1', 'Caméra 2 · Partie 1', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1802', 0)
   })
 
   it('l’admin ajoute une vidéo avec un libellé proposé', async () => {
