@@ -25,10 +25,10 @@ export function compositionMessage(context: Context, title: string, turquoise: s
     `⚽ *${title}*`,
     ...header(context),
     '',
-    '🩵 *Turquoises*',
+    '🟩👕 *Turquoises*',
     ...numbered(turquoise),
     '',
-    '🖤 *Noirs*',
+    '⬛👕 *Noirs*',
     ...numbered(noire),
   ].join('\n')
 }

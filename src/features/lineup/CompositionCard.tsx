@@ -86,9 +86,11 @@ export function CompositionCard({ match, composition: c, starters, api, locked, 
             <ThumbsUp className="size-4" /> {voted ? 'Voté' : 'Voter'}
           </Button>
         )}
-        <a href={whatsappUrl(message)} target="_blank" rel="noreferrer" className={buttonClass('whatsapp', true)}>
-          WhatsApp
-        </a>
+        {!played && (
+          <a href={whatsappUrl(message)} target="_blank" rel="noreferrer" className={buttonClass('whatsapp', true)}>
+            WhatsApp
+          </a>
+        )}
         {me.is_admin && !locked && !hasFinal && !changed && (
           <Button small variant="secondary" disabled={busy}
             onClick={() => void run(() => api.setFinal(c.id), 'Compo définitive enregistrée : les votes sont fermés')}>

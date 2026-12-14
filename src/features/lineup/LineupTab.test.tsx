@@ -200,6 +200,12 @@ describe('Compos : compo définitive choisie', () => {
 })
 
 describe('Compos : après le coup d’envoi', () => {
+  it('propose le partage WhatsApp tant que le match n’est pas terminé', () => {
+    mockHooks([compo('a')])
+    renderTab()
+    expect(within(card('Compo a')).getByRole('link', { name: 'WhatsApp' })).toBeTruthy()
+  })
+
   it('fige tout ; une fois le match joué, l’admin peut archiver', () => {
     asAdmin('2026-12-16T19:45:00Z')
     mockHooks([compo('a', { is_final: true })])
@@ -207,5 +213,6 @@ describe('Compos : après le coup d’envoi', () => {
     expect(screen.queryByRole('button', { name: /Annuler la compo définitive/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Supprimer la compo' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Archiver dans l’Historique' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'WhatsApp' })).toBeNull()
   })
 })

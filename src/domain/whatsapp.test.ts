@@ -30,10 +30,10 @@ describe('message WhatsApp des dispos', () => {
 })
 
 describe('message WhatsApp des compos', () => {
-  it('nomme les équipes Turquoises et Noirs', () => {
+  it('nomme les équipes Turquoises et Noirs avec un maillot', () => {
     const text = compositionMessage(context, 'Compo 1', ['Alice'], ['Bob'])
-    expect(text).toContain('🩵 *Turquoises*\n1. Alice')
-    expect(text).toContain('🖤 *Noirs*\n1. Bob')
+    expect(text).toContain('🟩👕 *Turquoises*\n1. Alice')
+    expect(text).toContain('⬛👕 *Noirs*\n1. Bob')
     expect(text).not.toContain('Noires')
   })
 })
