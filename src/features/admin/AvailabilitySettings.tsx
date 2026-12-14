@@ -17,8 +17,8 @@ const modes = [
 
 /** Qui reçoit la notification « dispos ouvertes » */
 const notified: Record<AvailabilityMode, string> = {
-  default: 'Tout le groupe est prévenu à l’heure d’ouverture.',
-  all: 'Tout le groupe est prévenu dès l’enregistrement.',
+  default: 'Tout le groupe est prévenu à l’heure d’ouverture (sauf ceux déjà prévenus par la Sélection).',
+  all: 'Tout le groupe est prévenu dès l’enregistrement (sauf ceux déjà prévenus par la Sélection).',
   players: 'Seuls les joueurs cochés sont prévenus, dès l’enregistrement.',
 }
 
