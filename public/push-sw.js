@@ -57,3 +57,9 @@ self.addEventListener('notificationclick', (event) => {
     }),
   )
 })
+
+// Ancien cache des pages (versions d'avant le 14/12/2026) : il pouvait resservir une page
+// d'une version supprimée du serveur, d'où une page noire. On le supprime.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(caches.delete('pages'))
+})
