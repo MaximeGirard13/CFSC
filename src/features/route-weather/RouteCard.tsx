@@ -1,5 +1,5 @@
 import { Car, Navigation } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Button, Card, buttonClass } from '@/components/ui/basics'
 import { Toggle } from '@/components/ui/forms'
 import { useApp } from '@/context/AppContext'
@@ -10,6 +10,9 @@ import { errorMessage } from '@/lib/supabase'
 import { drivingRoute, googleMapsUrl, wazeUrl, type Route } from '@/services/geoRoutingApi'
 import { AddressAutocomplete } from './AddressAutocomplete'
 
+// Leaflet n'est chargé que si la carte s'affiche
+const RouteMap = lazy(() => import('./RouteMap'))
+
 export function RouteCard({ kickoff }: { kickoff: string | undefined }) {
   const { me, group, timezone } = useApp()
   const { busy, update } = useUpdateMe()
@@ -17,6 +20,10 @@ export function RouteCard({ kickoff }: { kickoff: string | undefined }) {
   const [result, setResult] = useState<{ route?: Route; error?: string }>({})
   const venue = { lat: group.venue_lat, lon: group.venue_lon }
   const { home_lat: lat, home_lon: lon, allow_external_geocoding: consent } = me
+  const ends = useMemo(() => lat === null || lon === null ? null : {
+    home: [lat, lon] as [number, number],
+    venue: [group.venue_lat, group.venue_lon] as [number, number],
+  }, [lat, lon, group.venue_lat, group.venue_lon])
 
   useEffect(() => {
     setResult({})
@@ -38,7 +45,7 @@ export function RouteCard({ kickoff }: { kickoff: string | undefined }) {
         <strong>{group.venue_name}</strong><br />{group.venue_address}
       </p>
       <Toggle label="Calculer mon trajet" disabled={busy} checked={consent}
-        description="Envoie ton adresse à l’API Adresse et à OSRM (consentement RGPD)."
+        description="Utilise l’API Adresse, OSRM et OpenStreetMap (détails dans la charte RGPD)."
         onChange={(v) => void update({ allow_external_geocoding: v })} />
 
       {consent && (
@@ -68,6 +75,12 @@ export function RouteCard({ kickoff }: { kickoff: string | undefined }) {
             (trafic ×{advice.coefficient.toLocaleString('fr-FR')}) · arrivée {ARRIVAL_MARGIN_MIN} min avant
           </p>
         </div>
+      )}
+
+      {consent && result.route && ends && (
+        <Suspense fallback={<div className="mt-3 h-52 animate-pulse rounded-2xl bg-slate-800" />}>
+          <RouteMap path={result.route.path} home={ends.home} venue={ends.venue} />
+        </Suspense>
       )}
 
       <div className="mt-3 grid grid-cols-2 gap-2">
