@@ -18,27 +18,7 @@
     <!-- Nom affiché sous l'icône sur l'écran d'accueil de l'iPhone -->
     <meta name="apple-mobile-web-app-title" content="CFSC" />
     <title>Classico du Mercredi</title>
-    <script>
-      // Garde-fou de démarrage (avant React) : si un fichier de l'appli ne se charge plus
-      // (version périmée après une mise à jour), on vide les caches et on recharge, une seule fois par minute.
-      window.__fdmRecover = function () {
-        try {
-          var last = Number(sessionStorage.getItem('fdm.recovery-reload') || 0)
-          if (last && Date.now() - last < 60000) return false
-          sessionStorage.setItem('fdm.recovery-reload', String(Date.now()))
-        } catch (e) {}
-        var steps = []
-        if (window.caches) steps.push(caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n) })) }))
-        if (navigator.serviceWorker) steps.push(navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister() })) }))
-        Promise.all(steps).catch(function () {}).then(function () { location.reload() })
-        return true
-      }
-      window.addEventListener('error', function (event) {
-        var el = event.target
-        var url = el && (el.src || el.href)
-        if (url && /\/assets\//.test(url) && (el.tagName === 'SCRIPT' || el.tagName === 'LINK')) window.__fdmRecover()
-      }, true)
-    </script>
+    <script src="/boot-guard.js"></script>
     <style>
       /* Message affiché seulement si l'appli n'a pas démarré au bout de quelques secondes */
       .boot-fallback { opacity: 0; animation: boot-show 0s 8s forwards; font-family: system-ui, sans-serif;
@@ -52,7 +32,7 @@
     <div id="root">
       <div class="boot-fallback">
         <p>L'appli met du temps à démarrer.</p>
-        <a href="/" onclick="sessionStorage.removeItem('fdm.recovery-reload'); window.__fdmRecover(); return false">Recharger l'appli</a>
+        <a href="/" id="boot-reload">Recharger l'appli</a>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

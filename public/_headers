@@ -1,14 +1,18 @@
 # En-têtes HTTP appliqués par Cloudflare Pages
 # - Strict-Transport-Security : toujours en HTTPS
 # - Permissions-Policy : aucun accès caméra, micro, position GPS, paiement ou USB
-# - Content-Security-Policy : pas d'affichage du site dans un cadre d'un autre site, ni plugins, ni détournement des liens relatifs
+# - Content-Security-Policy : liste des serveurs autorisés. Scripts : uniquement ceux du site.
+#   Appels : Supabase, météo (open-meteo), adresse (data.geopf.fr), itinéraire (OSRM), mots de passe
+#   compromis (pwnedpasswords), titre des vidéos (youtube.com). Vidéos intégrées : youtube-nocookie.
+#   Images et vidéos directes : toute adresse https. Pas d'affichage dans un cadre d'un autre site.
+#   Un nouveau service externe doit être ajouté ici, sinon le navigateur le bloque.
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
-  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.open-meteo.com https://data.geopf.fr https://router.project-osrm.org https://api.pwnedpasswords.com https://www.youtube.com; frame-src https://www.youtube-nocookie.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 
 # Fichiers avec empreinte dans le nom : cache long
 /assets/*
@@ -20,6 +24,8 @@
 /sw.js
   Cache-Control: no-cache
 /registerSW.js
+  Cache-Control: no-cache
+/boot-guard.js
   Cache-Control: no-cache
 /manifest.webmanifest
   Cache-Control: no-cache
