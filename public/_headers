@@ -1,8 +1,14 @@
 # En-têtes HTTP appliqués par Cloudflare Pages
+# - Strict-Transport-Security : toujours en HTTPS
+# - Permissions-Policy : aucun accès caméra, micro, position GPS, paiement ou USB
+# - Content-Security-Policy : pas d'affichage du site dans un cadre d'un autre site, ni plugins, ni détournement des liens relatifs
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
 
 # Fichiers avec empreinte dans le nom : cache long
 /assets/*
