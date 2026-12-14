@@ -72,6 +72,18 @@ describe('Vidéos du match', () => {
     expect(screen.getByText('…Camera 1-20261209-201943.mp4')).toBeTruthy()
   })
 
+  it('l’admin n’a qu’à taper le nom du fichier quand le dossier du club est renseigné', async () => {
+    setApp({ me: me({ is_admin: true }), group: { video_share_url: 'https://nas.example/sharing/abc', match_duration_min: 60 } as never })
+    const api = { videos: [], addVideo: vi.fn(async () => {}), removeVideo: vi.fn(async () => {}) }
+    render(<ToastProvider><MatchVideos matchId="m1" playedAt="2026-12-09T18:30:00Z"
+      api={api as unknown as ReturnType<typeof useHistory>} /></ToastProvider>)
+    await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
+    await user.type(screen.getByLabelText('Nom de la vidéo'), 'Terrain 3 Camera 2-20261209-185958.mp4')
+    expect(screen.getByText(/Reconnu : Caméra 2 · 18h59 · coup d’envoi à 30:02/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /Ajouter/ }))
+    expect(api.addVideo).toHaveBeenCalledWith('m1', 'Camera 2-20261209-185958', 'https://nas.example/sharing/abc', 0)
+  })
+
   it('l’admin ajoute une vidéo avec un libellé proposé', async () => {
     const api = renderVideos([], true)
     await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))

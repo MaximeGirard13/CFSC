@@ -56,7 +56,8 @@ function AddVideoForm({ matchId, playedAt, count, api }: {
 }) {
   const { timezone, group } = useApp()
   const [label, setLabel] = useState('')
-  const [url, setUrl] = useState('')
+  // Par défaut, le lien du dossier de partage : il suffit alors de taper le nom du fichier
+  const [url, setUrl] = useState(group.video_share_url ?? '')
   const { busy, run } = useAction()
   const valid = isHttpsUrl(url.trim())
   // Nom de fichier du complexe reconnu (dans le lien ou le nom) : libellé et calage automatiques
@@ -70,7 +71,7 @@ function AddVideoForm({ matchId, playedAt, count, api }: {
       const name = slice ? sliceFileHint(slice, timezone) : label.trim() || suggestLabel(count)
       await api.addVideo(matchId, name, url.trim(), count)
       setLabel('')
-      setUrl('')
+      setUrl(group.video_share_url ?? '')
     }, 'Vidéo ajoutée')
   }
 
