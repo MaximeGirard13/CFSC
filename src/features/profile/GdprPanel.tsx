@@ -1,6 +1,7 @@
 import { Download, Eraser, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button, Card } from '@/components/ui/basics'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { Field, Input, Toggle } from '@/components/ui/forms'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
@@ -14,6 +15,7 @@ export function GdprPanel() {
   const { me, roster } = useApp()
   const { busy, update } = useUpdateMe()
   const action = useAction()
+  const [confirm, confirmDialog] = useConfirm()
   const [confirmation, setConfirmation] = useState('')
   const blocker = deletionBlocker(me, roster.players)
 
@@ -26,8 +28,13 @@ export function GdprPanel() {
       URL.revokeObjectURL(url)
     })
 
-  const eraseOptional = () => {
-    if (!window.confirm('Effacer surnom, photo, date de naissance, téléphone et adresse ?')) return
+  const eraseOptional = async () => {
+    if (!(await confirm({
+      title: 'Effacer tes données facultatives ?',
+      message: 'Surnom, photo, date de naissance, téléphone et adresse seront effacés.',
+      warning: 'C’est irréversible.',
+      confirmLabel: 'Effacer',
+    }))) return
     void removeAvatarFile(me.avatar_path)
     void update({
       avatar_path: null, nickname: null, birth_date: null, phone: null, home_address: null, home_lat: null, home_lon: null,
@@ -81,6 +88,7 @@ export function GdprPanel() {
           </div>
         )}
       </Card>
+      {confirmDialog}
     </>
   )
 }

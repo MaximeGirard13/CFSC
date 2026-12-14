@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Card } from '@/components/ui/basics'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { Field, Input, PositionSelect, Toggle } from '@/components/ui/forms'
 import { useApp } from '@/context/AppContext'
 import { ageOn } from '@/domain/birthdays'
@@ -12,6 +13,7 @@ import { useUpdateMe } from './useUpdateMe'
 export function ProfileForm() {
   const { me, week, timezone } = useApp()
   const { busy, update } = useUpdateMe()
+  const [confirm, confirmDialog] = useConfirm()
   const [form, setForm] = useState({
     first_name: me.first_name,
     last_name: me.last_name ?? '',
@@ -27,13 +29,16 @@ export function ProfileForm() {
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
   const emailLocked = !me.is_admin || me.is_protected_default
 
-  const save = (event: FormEvent) => {
+  const save = async (event: FormEvent) => {
     event.preventDefault()
     const { email, ...rest } = form
     const emailChanged = !emailLocked && email.trim().toLowerCase() !== (me.email ?? '')
-    if (emailChanged && !window.confirm(
-      'Changer d’email détache ton compte actuel de cette fiche : il faudra te reconnecter avec la nouvelle adresse. Continuer ?',
-    )) return
+    if (emailChanged && !(await confirm({
+      title: 'Changer d’email ?',
+      message: 'Ton compte actuel sera détaché de cette fiche : il faudra te reconnecter avec la nouvelle adresse.',
+      confirmLabel: 'Changer d’email',
+      tone: 'primary',
+    }))) return
     void update({
       ...rest,
       last_name: form.last_name.trim() || null,
@@ -101,6 +106,7 @@ export function ProfileForm() {
           <Button type="submit" disabled={busy} className="w-full">Enregistrer</Button>
         </form>
       </Card>
+      {confirmDialog}
     </>
   )
 }

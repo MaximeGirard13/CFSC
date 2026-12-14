@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyDraft, type Draft } from '@/domain/selection'
+import '@/test/dialog'
 import { match, me, player, roster, setApp } from '@/test/mockApp'
 import { SelectionTab } from './SelectionTab'
 
@@ -182,11 +183,12 @@ describe('Sélection des 10 : admin', () => {
     expect(screen.getByText(/Brouillon enregistré le .* à 11:15/)).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Partager sur WhatsApp' })).toBeNull()
 
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
     await user.click(screen.getByRole('button', { name: 'Abandonner le brouillon' }))
+    await user.click(screen.getByRole('button', { name: 'Garder le brouillon' }))
     expect(saved.discardDraft).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Abandonner le brouillon' }))
-    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('alertdialog', { name: 'Abandonner le brouillon ?' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Abandonner' }))
     expect(saved.discardDraft).toHaveBeenCalledOnce()
   })
 

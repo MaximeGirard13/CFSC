@@ -2,6 +2,7 @@ import { Activity, LineChart, RefreshCw, Trophy, Unplug } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Button, Card, EmptyState, Spinner } from '@/components/ui/basics'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { formatTime } from '@/domain/weeks'
@@ -16,6 +17,7 @@ export default function StatsTab() {
   const match = week.match
   const footbar = useFootbar(match?.id)
   const { busy, run } = useAction()
+  const [confirm, confirmDialog] = useConfirm()
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const handled = useRef(false)
@@ -62,8 +64,13 @@ export default function StatsTab() {
     )
   }
 
-  const disconnect = () => {
-    if (!window.confirm('Déconnecter Footbar et supprimer les stats importées ?')) return
+  const disconnect = async () => {
+    if (!(await confirm({
+      title: 'Déconnecter Footbar ?',
+      message: 'Les stats importées depuis Footbar seront supprimées de l’appli.',
+      warning: 'C’est irréversible.',
+      confirmLabel: 'Déconnecter',
+    }))) return
     void run(async () => {
       await disconnectFootbar()
       await footbar.reload()
@@ -121,6 +128,7 @@ export default function StatsTab() {
       <Button variant="ghost" className="w-full" disabled={busy} onClick={disconnect}>
         <Unplug className="size-4" /> Déconnecter Footbar et supprimer mes stats
       </Button>
+      {confirmDialog}
     </>
   )
 }

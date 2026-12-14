@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Card } from '@/components/ui/basics'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { Field, Input } from '@/components/ui/forms'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
@@ -12,6 +13,7 @@ export function RescheduleForm({ match }: { match: MatchRow }) {
   const { week, timezone } = useApp()
   const [value, setValue] = useState(() => localParts(match.scheduled_at, timezone))
   const { busy, run } = useAction()
+  const [confirm, confirmDialog] = useConfirm()
   const { monday, sunday } = weekBounds(match.week_key)
 
   const update = (patch: Partial<MatchRow>, success: string) =>
@@ -25,8 +27,13 @@ export function RescheduleForm({ match }: { match: MatchRow }) {
     void update({ scheduled_at: toInstant(value.day, value.time, timezone) }, 'Match décalé')
   }
 
-  const cancel = () => {
-    if (window.confirm('Annuler ce match ? Le groupe sera prévenu.')) {
+  const cancel = async () => {
+    if (await confirm({
+      title: 'Annuler ce match ?',
+      message: 'Le groupe sera prévenu de l’annulation.',
+      confirmLabel: 'Annuler le match',
+      cancelLabel: 'Garder le match',
+    })) {
       void update({ cancelled_at: new Date().toISOString() }, 'Match annulé')
     }
   }
@@ -49,6 +56,7 @@ export function RescheduleForm({ match }: { match: MatchRow }) {
           <Button variant="danger" disabled={busy} onClick={cancel}>Annuler le match</Button>
         </div>
       </form>
+      {confirmDialog}
     </Card>
   )
 }

@@ -1,6 +1,7 @@
 import { ChevronDown, LogOut, Shield, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useApp } from '@/context/AppContext'
 import { GroupSwitcher } from '@/features/group/GroupSwitcher'
 import { supabase } from '@/lib/supabase'
@@ -21,6 +22,7 @@ function useRealtimeStatus() {
 
 export function Header() {
   const { me, group } = useApp()
+  const [confirm, confirmDialog] = useConfirm()
   const [switching, setSwitching] = useState(false)
   const { pathname } = useLocation()
   const connected = useRealtimeStatus()
@@ -51,7 +53,11 @@ export function Header() {
           )}
           <Link to="/compte" className={iconLink} aria-label="Mon compte"><UserRound className="size-5" /></Link>
           <button type="button" className={iconLink} aria-label="Se déconnecter" title="Se déconnecter"
-            onClick={() => window.confirm('Te déconnecter ?') && void supabase.auth.signOut()}>
+            onClick={async () => {
+              if (await confirm({ title: 'Te déconnecter ?', message: 'Tu devras te reconnecter pour revenir sur l’appli.', confirmLabel: 'Se déconnecter', tone: 'primary' })) {
+                void supabase.auth.signOut()
+              }
+            }}>
             <LogOut className="size-5" />
           </button>
         </div>
@@ -59,6 +65,7 @@ export function Header() {
         {pathname !== '/historique' && <WeekSelector />}
       </div>
       {switching && <GroupSwitcher onClose={() => setSwitching(false)} />}
+      {confirmDialog}
     </header>
   )
 }
