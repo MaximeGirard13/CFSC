@@ -33,6 +33,8 @@ La configuration est dans `wrangler.jsonc` (site statique, toute adresse inconnu
    `https://cfsc.<ton-sous-domaine>.workers.dev`.
 
 À chaque envoi de code sur `main`, Cloudflare reconstruit et publie automatiquement.
+`npm run build` lance d'abord les vérifications (`npm run check` : types, tests, scénarios SQL) :
+si l'une échoue, le build s'arrête et la version en ligne reste inchangée.
 Dans la suite du guide, remplace `https://cfsc.foot-club.workers.dev` par cette adresse.
 
 ## 3. Brancher l'adresse publique
