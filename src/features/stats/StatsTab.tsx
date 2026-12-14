@@ -1,4 +1,4 @@
-import { Activity, RefreshCw, Unplug } from 'lucide-react'
+import { Activity, LineChart, RefreshCw, Trophy, Unplug } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Button, Card, EmptyState, Spinner } from '@/components/ui/basics'
@@ -7,7 +7,9 @@ import { useApp } from '@/context/AppContext'
 import { formatTime } from '@/domain/weeks'
 import { useFootbar } from '@/hooks/useFootbar'
 import { completeFootbarAuth, disconnectFootbar, footbarConfigured, startFootbarAuth } from '@/services/footbar'
-import { SessionStats } from './SessionStats'
+import { MatchDashboard } from './MatchDashboard'
+import { RecordsGrid } from './RecordsGrid'
+import { TrendChart } from './TrendChart'
 
 export default function StatsTab() {
   const { week, timezone, me } = useApp()
@@ -68,6 +70,9 @@ export default function StatsTab() {
     }, 'Footbar déconnecté, stats supprimées')
   }
 
+  const totalKm = (footbar.history.reduce((sum, s) => sum + (s.distance ?? 0), 0) / 1000)
+    .toLocaleString('fr-FR', { maximumFractionDigits: 1 })
+
   return (
     <>
       {!match ? (
@@ -86,7 +91,7 @@ export default function StatsTab() {
                 {formatTime(footbar.session.stop_date, timezone)}
                 {footbar.session.title ? ` · ${footbar.session.title}` : ''}
               </p>
-              <SessionStats session={footbar.session} />
+              <MatchDashboard session={footbar.session} history={footbar.history} />
             </>
           ) : (
             <p className="text-sm text-slate-300">
@@ -100,6 +105,17 @@ export default function StatsTab() {
             </p>
           )}
           <div className="mt-3">{attribution}</div>
+        </Card>
+      )}
+      {footbar.history.length >= 2 && (
+        <Card title={<><LineChart className="size-5 text-emerald-400" /> Ma progression</>}
+          subtitle={`${footbar.history.length} séances · ${totalKm} km parcourus au total`}>
+          <TrendChart history={footbar.history} timezone={timezone} currentId={footbar.session?.id} />
+        </Card>
+      )}
+      {footbar.history.length >= 1 && (
+        <Card title={<><Trophy className="size-5 text-amber-300" /> Mes records</>}>
+          <RecordsGrid history={footbar.history} timezone={timezone} />
         </Card>
       )}
       <Button variant="ghost" className="w-full" disabled={busy} onClick={disconnect}>
