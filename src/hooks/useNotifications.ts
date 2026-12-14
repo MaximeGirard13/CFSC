@@ -56,7 +56,7 @@ export function useNotifications(me: PlayerRow, timezone: string, logoUrl?: stri
       for (const n of query.data.filter((item) => !seen.current!.has(item.id))) {
         if (!pushEnabledHere() && (me.notification_prefs[n.type]?.push ?? true)) {
           const { title, body } = describeNotification(n, timezone)
-          void showNotification(title, body, n.id, notificationPath(n.type), logoUrl)
+          void showNotification(title, body, n.id, notificationPath(n.type, n.match_id), logoUrl)
         }
       }
     }

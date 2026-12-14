@@ -15,9 +15,17 @@ const PATHS_BY_TITLE = {
   'Les dispos sont ouvertes': '/dispos',
 }
 
+const ID = /^[0-9a-f-]{36}$/i
+
 function notificationUrl(data) {
-  if (typeof data.url === 'string' && data.url.startsWith('/') && data.url !== '/') return data.url
-  return PATHS_BY_TYPE[data.type] || PATHS_BY_TITLE[data.title] || '/'
+  const path = typeof data.url === 'string' && data.url.startsWith('/') && data.url !== '/'
+    ? data.url
+    : PATHS_BY_TYPE[data.type] || PATHS_BY_TITLE[data.title] || '/'
+  if (path.includes('?')) return path
+  // Match concerné : envoyé par send-push, sinon retrouvé par l'appli grâce à la notification (tag)
+  if (typeof data.match === 'string' && ID.test(data.match)) return `${path}?match=${data.match}`
+  if (typeof data.tag === 'string' && ID.test(data.tag)) return `${path}?notif=${data.tag}`
+  return path
 }
 self.notificationUrl = notificationUrl
 
