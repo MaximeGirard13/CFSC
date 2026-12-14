@@ -49,7 +49,7 @@ export type AccountRequestRow = {
 export type MatchRow = {
   id: string; group_id: string; week_key: string; scheduled_at: string; duration_min: number
   availability_mode: AvailabilityMode; availability_opens_at: string | null
-  cancelled_at: string | null; availability_announced_at: string | null; created_at: string
+  cancelled_at: string | null; availability_announced_at: string | null; availability_notified_ids: string[]; created_at: string
 }
 
 export type EarlyAccessRow = { match_id: string; player_id: string }
@@ -86,6 +86,7 @@ export type NotificationRow = {
   payload: {
     old?: string; new?: string; cancelled?: boolean; title?: string; starters?: number; scheduled_at?: string
   }
+  recipient_ids: string[] | null
   created_at: string
 }
 export type AuditLogRow = {

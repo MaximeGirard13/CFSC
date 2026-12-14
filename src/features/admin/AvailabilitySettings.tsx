@@ -15,6 +15,13 @@ const modes = [
   { id: 'players', label: 'Sélection' },
 ] as const
 
+/** Qui reçoit la notification « dispos ouvertes » */
+const notified: Record<AvailabilityMode, string> = {
+  default: 'Tout le groupe est prévenu à l’heure d’ouverture.',
+  all: 'Tout le groupe est prévenu dès l’enregistrement.',
+  players: 'Seuls les joueurs cochés sont prévenus, dès l’enregistrement.',
+}
+
 type Draft = { mode: AvailabilityMode; opening: string; early: string[] }
 
 const sameDraft = (a: Draft, b: Draft) =>
@@ -83,6 +90,7 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
   return (
     <Card title="Ouverture des disponibilités">
       <Tabs<AvailabilityMode> tabs={modes} value={draft.mode} onChange={(mode) => edit({ mode })} />
+      <p className="mt-2 text-xs text-slate-400">{notified[draft.mode]}</p>
       {draft.mode === 'default' && (
         <div className="mt-3">
           <Field label="Date d’ouverture" hint="Jamais après le coup d’envoi.">

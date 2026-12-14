@@ -15,6 +15,8 @@ type NotificationRecord = {
   group_id: string
   type: 'match_rescheduled' | 'selection_published' | 'composition_final' | 'availability_opened'
   payload: Record<string, unknown>
+  /** Destinataires (ex. joueurs cochés en mode Sélection) ; absent = tout le groupe */
+  recipient_ids?: string[] | null
 }
 
 const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
@@ -70,7 +72,9 @@ Deno.serve(async (request) => {
     .eq('group_id', record.group_id).is('deleted_at', null).is('anonymized_at', null)
 
   // Une personne qui a désactivé ce type de notification n'est pas dérangée
+  const targeted = Array.isArray(record.recipient_ids) ? new Set(record.recipient_ids) : null
   const wanted = (players ?? [])
+    .filter((p) => !targeted || targeted.has(p.id))
     .filter((p) => (p.notification_prefs as Record<string, { push?: boolean }>)?.[record.type]?.push !== false)
     .map((p) => p.id)
   if (wanted.length === 0) return new Response('nobody', { status: 200 })

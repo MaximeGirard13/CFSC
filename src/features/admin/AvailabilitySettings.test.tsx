@@ -82,6 +82,15 @@ describe('Admin : ouverture des disponibilités', () => {
     expect(refresh).toHaveBeenCalledOnce()
   })
 
+  it('indique qui reçoit la notification selon le mode', async () => {
+    render(<AvailabilitySettings match={m} />)
+    expect(screen.getByText(/Tout le groupe est prévenu à l’heure d’ouverture/)).toBeTruthy()
+    await user.click(screen.getByRole('tab', { name: 'Sélection' }))
+    expect(screen.getByText(/Seuls les joueurs cochés sont prévenus/)).toBeTruthy()
+    await user.click(screen.getByRole('tab', { name: 'Ouvrir maintenant' }))
+    expect(screen.getByText(/Tout le groupe est prévenu dès l’enregistrement/)).toBeTruthy()
+  })
+
   it('annule un changement de mode', async () => {
     render(<AvailabilitySettings match={m} />)
     await user.click(screen.getByRole('tab', { name: 'Sélection' }))
