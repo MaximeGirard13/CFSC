@@ -27,3 +27,38 @@ export function mvpWinners(votes: { voted_player_id: string }[]) {
   const best = Math.max(0, ...tally.values())
   return { ids: [...tally].filter(([, n]) => n === best).map(([id]) => id), votes: best }
 }
+
+export type Side = 'turquoise' | 'noire'
+export type MatchOutcome = Side | 'nul' | null
+
+/** Maillot vainqueur d'un match archivé ; null tant que le score n'est pas saisi */
+export function matchOutcome(match: Pick<HistoryRow, 'score_turquoise' | 'score_noire'>): MatchOutcome {
+  const { score_turquoise: t, score_noire: n } = match
+  if (t === null || n === null) return null
+  return t > n ? 'turquoise' : n > t ? 'noire' : 'nul'
+}
+
+export type JerseyRecord = { played: number; wins: number; draws: number; losses: number }
+const emptyRecord = (): JerseyRecord => ({ played: 0, wins: 0, draws: 0, losses: 0 })
+
+/**
+ * Bilan par maillot : victoires de chaque couleur sur tous les matchs joués,
+ * et, si un joueur est donné, ses matchs sous chaque maillot.
+ */
+export function jerseyRecords(history: HistoryRow[], playerKey?: string) {
+  const teams = { turquoise: emptyRecord(), noire: emptyRecord() }
+  const player = { turquoise: emptyRecord(), noire: emptyRecord() }
+  for (const match of history) {
+    const outcome = matchOutcome(match)
+    for (const side of ['turquoise', 'noire'] as const) {
+      const wore = playerKey !== undefined && match[side].some((p) => p.key === playerKey)
+      for (const record of wore ? [teams[side], player[side]] : [teams[side]]) {
+        record.played += 1
+        if (outcome === side) record.wins += 1
+        else if (outcome === 'nul') record.draws += 1
+        else if (outcome) record.losses += 1
+      }
+    }
+  }
+  return { teams, player }
+}

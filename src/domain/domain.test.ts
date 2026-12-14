@@ -5,7 +5,8 @@ import { deletionBlocker } from './gdpr'
 import { isStrongPassword, passwordRules } from './password'
 import { initialTeams, invertColors, isValidLineup, playersChanged, swap } from './lineup'
 import { addPlayer, emptyDraft, guestKey, removePlayer, withoutAbsent } from './selection'
-import { mvpWinners } from './stats'
+import { jerseyRecords, matchOutcome, mvpWinners } from './stats'
+import type { HistoryRow } from '@/types/database.types'
 import { departureAdvice } from './traffic'
 import { localParts, matchPhase, toInstant, upcomingWeekKey, weekBounds, weekKeyOf } from './weeks'
 
@@ -111,6 +112,28 @@ describe('divers', () => {
   it('désigne les ex æquo à l’homme du match', () => {
     const votes = ['a', 'b', 'a', 'b', 'c'].map((voted_player_id) => ({ voted_player_id }))
     expect(mvpWinners(votes)).toEqual({ ids: ['a', 'b'], votes: 2 })
+  })
+})
+
+describe('bilan des maillots', () => {
+  const game = (t: number | null, n: number | null, turquoise: string[], noire: string[]) => ({
+    score_turquoise: t, score_noire: n,
+    turquoise: turquoise.map((key) => ({ key, name: key })), noire: noire.map((key) => ({ key, name: key })),
+  }) as HistoryRow
+  const history = [game(5, 3, ['me', 'a'], ['b']), game(2, 2, ['a'], ['me']), game(1, 4, ['me'], ['b']), game(null, null, ['b'], ['me'])]
+
+  it('désigne le maillot vainqueur, le nul ou rien sans score', () => {
+    expect(history.map(matchOutcome)).toEqual(['turquoise', 'nul', 'noire', null])
+  })
+  it('compte les victoires de chaque couleur', () => {
+    const { teams } = jerseyRecords(history)
+    expect(teams.turquoise).toEqual({ played: 4, wins: 1, draws: 1, losses: 1 })
+    expect(teams.noire).toEqual({ played: 4, wins: 1, draws: 1, losses: 1 })
+  })
+  it('compte les matchs d’un joueur sous chaque maillot', () => {
+    const { player } = jerseyRecords(history, 'me')
+    expect(player.turquoise).toEqual({ played: 2, wins: 1, draws: 0, losses: 1 })
+    expect(player.noire).toEqual({ played: 2, wins: 0, draws: 1, losses: 0 })
   })
 })
 
