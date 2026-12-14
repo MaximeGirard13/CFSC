@@ -6,5 +6,7 @@
     "directory": "./dist",
     // Toute adresse inconnue renvoie index.html (navigation gérée par l'application)
     "not_found_handling": "single-page-application"
-  }
+  },
+  // Requis par Cloudflare pour construire les branches autres que main (commande `wrangler preview`)
+  "previews": {}
 }
