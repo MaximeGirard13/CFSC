@@ -13,3 +13,4 @@ Cl*OAuth*
 *secret*
 *.pem
 *.key
+*.tsbuildinfo
