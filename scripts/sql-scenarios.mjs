@@ -492,6 +492,20 @@ export async function scenarios(t) {
   await t.as(boss, `update matches set availability_opens_custom = false where id = $1`, [laterId])
   await t.as(boss, `update groups set open_days_before = 2 where id = $1`, [GROUP])
 
+  // Tâche planifiée robuste : un groupe en erreur ne bloque pas les annonces des autres (migration 029)
+  const [{ id: brokenGroup }] = await t.admin(`insert into groups (name, slug, max_matches_per_week) values ('Essai', 'essai-tick', 1) returning id`)
+  await t.admin('alter table matches disable trigger matches_guard')
+  await t.admin(`update groups set timezone = 'Pas/UnFuseau' where id = $1`, [brokenGroup])
+  await t.admin('alter table matches enable trigger matches_guard')
+  const [{ id: openMe }] = await t.admin(`select id from matches where group_id = $1 and week_key = $2`, [GROUP, later])
+  await t.as(boss, `update matches set availability_opens_custom = true, availability_opens_at = now() + interval '1 hour' where id = $1`, [openMe])
+  await t.admin('alter table matches disable trigger matches_announce_open')
+  await t.admin(`update matches set availability_opens_at = now() - interval '1 minute' where id = $1`, [openMe])
+  await t.admin('alter table matches enable trigger matches_announce_open')
+  t.check('tâche planifiée : un groupe en erreur ne bloque pas les annonces', (await tick()) >= 1 &&
+    (await t.admin('select availability_announced_at from matches where id = $1', [openMe]))[0].availability_announced_at)
+  await t.admin('delete from groups where id = $1', [brokenGroup])
+
   // Durées de conservation automatiques (tâche de nuit, migration 023)
   await t.rejects('membre : pas d’accès à la tâche de nuit', boss, 'select private.gdpr_nightly()')
   const [chris] = await t.admin(`select last_name, nickname from players where first_name = 'Chris' and deleted_at is not null`)
