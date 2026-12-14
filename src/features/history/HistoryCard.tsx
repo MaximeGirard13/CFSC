@@ -49,8 +49,6 @@ export function HistoryCard({ entry, api }: { entry: HistoryRow; api: ReturnType
       </p>
 
       <MvpSection entry={entry} api={api} />
-      <MatchVideos matchId={entry.match_id} playedAt={entry.played_at} api={api} />
-
       {editing && (
         <div className="mt-3 space-y-2">
           <ScoreInputs value={score} onChange={setScore} />
@@ -71,6 +69,9 @@ export function HistoryCard({ entry, api }: { entry: HistoryRow; api: ReturnType
         )}
       </div>
       {editingTeams && <HistoryTeamsEditor entry={entry} api={api} onClose={() => setEditingTeams(false)} />}
+
+      {/* Vidéos sous le score et les actions */}
+      <MatchVideos matchId={entry.match_id} playedAt={entry.played_at} api={api} />
     </Card>
   )
 }

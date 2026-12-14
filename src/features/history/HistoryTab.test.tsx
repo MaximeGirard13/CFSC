@@ -69,3 +69,18 @@ describe('Historique : maillots', () => {
     expect(screen.getAllByLabelText('Homme du match')).toHaveLength(1)
   })
 })
+
+describe('Historique : carte de match', () => {
+  it('score et actions avant les vidéos', () => {
+    const app = setApp({ roster: roster([player('me'), player('a'), player('b'), player('c')]) })
+    Object.assign(app.week, { matches: [match()], goToWeek: vi.fn(), selectMatch: vi.fn() })
+    hooks.history = {
+      loading: false, history: [entry('1', 5, 3)], mvpVotes: [],
+      videos: [{ id: 'v', match_id: 'm-1', label: 'Caméra 1 · Partie 1', url: 'https://youtu.be/aaaaaaaaaaa', position: 0, created_at: '' }],
+    }
+    render(<MemoryRouter><ToastProvider><HistoryTab /></ToastProvider></MemoryRouter>)
+    const actions = screen.getByRole('button', { name: 'Voir cette semaine' })
+    const videos = screen.getByRole('button', { name: /Vidéos du match/ })
+    expect(actions.compareDocumentPosition(videos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
