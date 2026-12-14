@@ -6,7 +6,6 @@ import { me, player, roster, setApp } from '@/test/mockApp'
 import { MemberList } from './MemberList'
 
 vi.mock('@/context/AppContext', () => import('@/test/mockApp'))
-vi.mock('@/hooks/useAvailabilities', () => ({ useAvailabilities: () => ({ byPlayer: new Map() }) }))
 vi.mock('@/hooks/useHistory', () => ({ useHistory: () => ({ history: [] }) }))
 
 const user = userEvent.setup()
@@ -63,5 +62,19 @@ describe('gabarit des lignes membres', () => {
     expect(within(eloise).getByText(/^« La Fusée » · /)).toBeTruthy()
     expect(within(sebastien).getByText('Sébastien Durand')).toBeTruthy()
     expect(within(sebastien).getByText('Aucun match joué')).toBeTruthy()
+  })
+})
+
+describe('statut affiché dans les membres', () => {
+  it("n'affiche que blessure ou absence longue durée, jamais Disponible/Indisponible", () => {
+    setApp({
+      me: me(),
+      roster: roster([player('a', { first_name: 'Ana', is_injured: true }), player('b', { first_name: 'Bob' })]),
+      week: { match: null, now: new Date('2026-12-14T10:00:00Z') },
+    })
+    render(<MemberList />)
+    const [ana, bob] = within(screen.getByRole('list')).getAllByRole('listitem')
+    expect(within(ana!).getByText('Blessé')).toBeTruthy()
+    expect(bob!.textContent).not.toMatch(/Disponible|Indisponible|Sans statut/)
   })
 })
