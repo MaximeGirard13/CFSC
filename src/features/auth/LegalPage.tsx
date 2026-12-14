@@ -5,7 +5,7 @@ const SECTIONS = [
   ['Éditeur', `${COPYRIGHT_HOLDER}, particulier. Site privé et non commercial, réservé aux membres du groupe. Directeur de la publication : ${COPYRIGHT_HOLDER}. Contact : par l’administrateur du groupe, dans l’application.`],
   ['Hébergement du site', 'Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, États-Unis (cloudflare.com).'],
   ['Hébergement des données', 'Supabase, Inc., 970 Toa Payoh North #07-04, Singapour 318992 (supabase.com). Base de données située dans la région de Paris (Union européenne).'],
-  ['Propriété intellectuelle', `© ${COPYRIGHT_HOLDER}. Le code, le logo et les contenus de l’application ne peuvent être reproduits sans autorisation.`],
+  ['Propriété intellectuelle', `© ${COPYRIGHT_HOLDER}. Le code et les contenus de l’application ne peuvent être reproduits sans autorisation. Le logo et l’écusson du CFSC appartiennent au club CFSC.`],
   ['Données personnelles', 'Voir les règles de confidentialité ci-dessous. L’application n’utilise ni publicité, ni cookie de suivi.'],
 ] as const
 
