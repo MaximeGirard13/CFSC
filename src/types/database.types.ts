@@ -16,6 +16,7 @@ export type GroupRow = {
   match_weekday: number; default_kickoff: string; match_duration_min: number
   max_matches_per_week: number; mvp_vote_enabled: boolean
   default_open_weekday: number; default_open_time: string; video_share_url: string | null
+  contact_email: string | null
   invite_code: string; timezone: string; is_default: boolean; roster_version: number; created_at: string
 }
 
@@ -130,6 +131,7 @@ export type Database = {
     Views: { players_directory: { Row: DirectoryRow; Relationships: [] } }
     Functions: {
       claim_player_profile: Fn<Record<string, never>, null>
+      editor_contact_email: Fn<Record<string, never>, string | null>
       join_group: Fn<{
         p_invite_code: string; p_first_name: string; p_last_name: string | null; p_nickname: string | null
         p_birth_date: string | null; p_position: PlayerPosition; p_consent: boolean

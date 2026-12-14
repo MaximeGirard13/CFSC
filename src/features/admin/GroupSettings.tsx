@@ -3,6 +3,8 @@ import { Button, Card } from '@/components/ui/basics'
 import { Field, Input, Select, Toggle } from '@/components/ui/forms'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
+import { isContactEmail } from '@/domain/contact'
+import { refreshEditorContact } from '@/hooks/useEditorContact'
 import { AddressAutocomplete } from '@/features/route-weather/AddressAutocomplete'
 import { supabase, unwrap } from '@/lib/supabase'
 import { GroupLogo } from './GroupLogo'
@@ -25,6 +27,7 @@ export function GroupSettings() {
     default_open_time: group.default_open_time.slice(0, 5),
     mvp_vote_enabled: group.mvp_vote_enabled,
     video_share_url: group.video_share_url ?? '',
+    contact_email: group.contact_email ?? '',
   })
   const { busy, run } = useAction()
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
@@ -33,8 +36,10 @@ export function GroupSettings() {
     event.preventDefault()
     void run(async () => {
       const video_share_url = form.video_share_url.trim() || null
-      await unwrap(supabase.from('groups').update({ ...form, video_share_url }).eq('id', group.id))
-      await refreshSession()
+      const contact_email = form.contact_email.trim() || null
+      if (contact_email && !isContactEmail(contact_email)) throw new Error('Adresse email de contact invalide')
+      await unwrap(supabase.from('groups').update({ ...form, video_share_url, contact_email }).eq('id', group.id))
+      await Promise.all([refreshSession(), refreshEditorContact()])
     }, 'Réglages enregistrés')
   }
 
@@ -88,6 +93,18 @@ export function GroupSettings() {
           <Input type="url" inputMode="url" placeholder="https://…" pattern="https://.*" value={form.video_share_url}
             onChange={(e) => set({ video_share_url: e.target.value })} />
         </Field>
+      </Card>
+      <Card title="Contact de l’éditeur">
+        <Field label="Email de contact"
+          hint="Adresse PUBLIQUE : affichée dans les mentions légales, la charte, le pied de page et Mon compte, même pour les visiteurs non connectés. Utilise de préférence une adresse dédiée (alias), pas ton adresse personnelle.">
+          <Input type="email" inputMode="email" autoComplete="off" placeholder="contact@exemple.fr" maxLength={254}
+            value={form.contact_email} onChange={(e) => set({ contact_email: e.target.value })} />
+        </Field>
+        {!form.contact_email.trim() && (
+          <p className="mt-2 text-xs text-amber-300">
+            Aucune adresse renseignée : personne ne peut contacter l’éditeur. La loi (LCEN, RGPD) impose un moyen de contact direct.
+          </p>
+        )}
       </Card>
       <Card title="Options">
         <Toggle label="Vote « Homme du match »" description="Ouvert aux 10 joueurs pendant 48 h après le match."

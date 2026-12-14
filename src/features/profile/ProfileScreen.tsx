@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import { EditorContactDetails } from '@/components/layout/EditorContact'
+import { Card } from '@/components/ui/basics'
 import { Tabs } from '@/components/ui/Tabs'
+import { useApp } from '@/context/AppContext'
 import { GdprPanel } from './GdprPanel'
 import { NotificationPrefs } from './NotificationPrefs'
 import { ProfileForm } from './ProfileForm'
@@ -11,6 +14,19 @@ const tabs = [
   { id: 'gdpr', label: 'Données & RGPD' },
 ] as const
 
+/** Moyen de contacter l'éditeur de l'appli (question, bug, demande sur tes données) */
+export function ContactEditorCard() {
+  const { me } = useApp()
+  return (
+    <Card title="Contacter l’éditeur">
+      <p className="mb-2 text-sm text-slate-300">
+        Une question, un bug, une idée ou une demande sur tes données personnelles ? Écris à l’éditeur de l’application :
+      </p>
+      <p className="text-sm"><EditorContactDetails isAdmin={me.is_admin} /></p>
+    </Card>
+  )
+}
+
 export default function ProfileScreen() {
   const [tab, setTab] = useState<(typeof tabs)[number]['id']>('profile')
   return (
@@ -21,10 +37,16 @@ export default function ProfileScreen() {
         <>
           <ProfileForm />
           <NotificationPrefs />
+          <ContactEditorCard />
         </>
       )}
       {tab === 'security' && <SecurityPanel />}
-      {tab === 'gdpr' && <GdprPanel />}
+      {tab === 'gdpr' && (
+        <>
+          <GdprPanel />
+          <ContactEditorCard />
+        </>
+      )}
     </>
   )
 }
