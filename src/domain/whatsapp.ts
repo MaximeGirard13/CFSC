@@ -10,12 +10,21 @@ const header = ({ kickoff, timezone, venue, address }: Context) => [
 
 const numbered = (names: string[]) => names.map((name, i) => `${i + 1}. ${name}`)
 
+/** Places encore libres parmi les 10 ; null quand les 10 sont au complet */
+export function remainingPlacesLine(starters: number, capacity = MAX_STARTERS) {
+  const left = capacity - starters
+  if (left <= 0) return null
+  return `⏳ *Il reste ${left} place${left > 1 ? 's' : ''}* sur ${capacity} !`
+}
+
 export function selectionMessage(context: Context, starters: string[], substitutes: string[]) {
+  const places = remainingPlacesLine(starters.length)
   return [
     '⚽ *Les 10 du match*',
     ...header(context),
     '',
     ...numbered(starters),
+    ...(places ? ['', places] : []),
     ...(substitutes.length ? ['', '*Remplaçants*', ...numbered(substitutes)] : []),
   ].join('\n')
 }
@@ -33,27 +42,13 @@ export function compositionMessage(context: Context, title: string, turquoise: s
   ].join('\n')
 }
 
-/** Réponses déjà reçues : `available` = joueurs qui viennent, `responded` = oui + non */
-export type AvailabilityProgress = { available: number; responded: number }
-
-/** Places restantes sur les 10 ; null tant que personne n'a répondu */
-export function remainingPlacesLine({ available, responded }: AvailabilityProgress, capacity = MAX_STARTERS) {
-  if (responded <= 0) return null
-  const left = capacity - available
-  if (left <= 0) return `✅ *Complet* (${capacity}/${capacity}) ! Indique quand même ta dispo pour être remplaçant.`
-  return `⏳ *Il reste ${left} place${left > 1 ? 's' : ''}* sur ${capacity}.`
-}
-
-export const availabilityOpenMessage = (context: Context, link: string, progress?: AvailabilityProgress) => {
-  const places = progress ? remainingPlacesLine(progress) : null
-  return [
+export const availabilityOpenMessage = (context: Context, link: string) =>
+  [
     '📣 *Les dispos sont ouvertes !*',
     ...header(context),
-    ...(places ? ['', places] : []),
     '',
     `Indique si tu viens ou non ici :\n${link}`,
   ].join('\n')
-}
 
 export const inviteMessage = (groupName: string, link: string) =>
   `⚽ Rejoins « ${groupName} » sur l'appli Classico du Mercredi :\n${link}`

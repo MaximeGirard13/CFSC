@@ -4,6 +4,7 @@ import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { absenceOn, effectiveStatus } from '@/domain/availability'
+import { MAX_STARTERS } from '@/domain/selection'
 import { selectionMessage, whatsappUrl } from '@/domain/whatsapp'
 import { isLocked, localParts } from '@/domain/weeks'
 import { useAvailabilities } from '@/hooks/useAvailabilities'
@@ -64,9 +65,13 @@ function MatchSelection({ match }: { match: MatchRow }) {
 
   const message = selectionMessage(
     { kickoff: match.scheduled_at, timezone, venue: group.venue_name, address: group.venue_address },
-    selection.published.starters.map(roster.nameOf),
-    selection.published.substitutes.map(roster.nameOf),
+    draft.starters.map(roster.nameOf),
+    draft.substitutes.map(roster.nameOf),
   )
+  // Partage : les 10 publiés et à jour, ou (même en brouillon) des 10 incomplets pour annoncer les places restantes
+  const upToDate = Boolean(selection.publishedAt) && !dirty && !selection.saved
+  const incomplete = draft.starters.length > 0 && draft.starters.length < MAX_STARTERS
+  const shareable = me.is_admin && (upToDate || (editable && incomplete))
 
   return (
     <>
@@ -80,8 +85,8 @@ function MatchSelection({ match }: { match: MatchRow }) {
                 onCancel={reset} onSave={() => void saveDraft()}
                 onDiscard={() => void discardDraft()} onPublish={() => void publish()} />
             )} />
-          {/* Partage (admins seulement) juste au-dessus des remplaçants, une fois la version publiée à jour */}
-          {me.is_admin && selection.publishedAt && !dirty && !selection.saved && (
+          {/* Partage (admins seulement) juste au-dessus des remplaçants */}
+          {shareable && (
             <a href={whatsappUrl(message)} target="_blank" rel="noreferrer" className={`${buttonClass('whatsapp')} w-full`}>
               Partager sur WhatsApp
             </a>
