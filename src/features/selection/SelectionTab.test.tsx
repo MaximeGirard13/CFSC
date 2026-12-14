@@ -57,7 +57,7 @@ describe('Sélection des 10 : membre', () => {
     expect(screen.queryByRole('button', { name: 'Publier' })).toBeNull()
   })
 
-  it('affiche les 10 publiés, la file, et le partage WhatsApp, sans boutons d’édition', () => {
+  it('affiche les 10 publiés et la file, sans boutons d’édition ni partage WhatsApp', () => {
     mockSelection({
       published: { starters: ids.slice(0, 10), substitutes: ['p11'] },
       publishedAt: '2026-12-14T09:00:00Z',
@@ -65,10 +65,8 @@ describe('Sélection des 10 : membre', () => {
     render(<SelectionTab />)
     expect(within(startersCard()).getByText('10/10')).toBeTruthy()
     expect(within(subsCard()).getByText('P11')).toBeTruthy()
-    const share = screen.getByRole('link', { name: 'Partager sur WhatsApp' })
-    // Bouton de partage juste au-dessus de l'encart Remplaçants
-    expect(share.nextElementSibling).toBe(subsCard())
-    expect(startersCard().compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Le partage WhatsApp est réservé aux admins
+    expect(screen.queryByRole('link', { name: 'Partager sur WhatsApp' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Retirer' })).toBeNull()
     expect(screen.queryByLabelText('Nom de l’invité')).toBeNull()
   })
@@ -100,6 +98,17 @@ describe('Sélection des 10 : admin', () => {
 
     await user.click(screen.getByRole('button', { name: 'Publier' }))
     expect(api.publish).toHaveBeenCalledWith({ starters: ids.slice(0, 10), substitutes: ['p11'] })
+  })
+
+  it('propose à l’admin le partage WhatsApp juste au-dessus des Remplaçants', () => {
+    mockSelection({
+      published: { starters: ids.slice(0, 10), substitutes: ['p11'] },
+      publishedAt: '2026-12-14T09:00:00Z',
+    })
+    render(<SelectionTab />)
+    const share = screen.getByRole('link', { name: 'Partager sur WhatsApp' })
+    expect(share.nextElementSibling).toBe(subsCard())
+    expect(startersCard().compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('remplace un titulaire retiré par le premier remplaçant', async () => {

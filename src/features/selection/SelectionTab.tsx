@@ -80,8 +80,8 @@ function MatchSelection({ match }: { match: MatchRow }) {
                 onCancel={reset} onSave={() => void saveDraft()}
                 onDiscard={() => void discardDraft()} onPublish={() => void publish()} />
             )} />
-          {/* Partage juste au-dessus des remplaçants, une fois la version publiée à jour */}
-          {selection.publishedAt && !dirty && !selection.saved && (
+          {/* Partage (admins seulement) juste au-dessus des remplaçants, une fois la version publiée à jour */}
+          {me.is_admin && selection.publishedAt && !dirty && !selection.saved && (
             <a href={whatsappUrl(message)} target="_blank" rel="noreferrer" className={`${buttonClass('whatsapp')} w-full`}>
               Partager sur WhatsApp
             </a>
