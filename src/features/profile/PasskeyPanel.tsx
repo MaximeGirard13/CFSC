@@ -1,6 +1,7 @@
 import { Fingerprint, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Button, Card } from '@/components/ui/basics'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { formatShortDate } from '@/domain/weeks'
@@ -15,6 +16,7 @@ export function PasskeyPanel() {
   const { timezone } = useApp()
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null)
   const { busy, run } = useAction()
+  const [confirm, confirmDialog] = useConfirm()
 
   const load = useCallback(() => {
     listPasskeys().then(setPasskeys, () => setPasskeys([]))
@@ -27,7 +29,11 @@ export function PasskeyPanel() {
     if (await run(registerPasskey, 'Empreinte activée sur cet appareil')) load()
   }
   const remove = async (passkey: Passkey) => {
-    if (!window.confirm(`Supprimer « ${passkey.friendly_name ?? 'cet appareil'} » ?`)) return
+    if (!(await confirm({
+      title: 'Supprimer cet appareil ?',
+      message: <>« {passkey.friendly_name ?? 'cet appareil'} » ne pourra plus te connecter par empreinte ou Face ID.</>,
+      confirmLabel: 'Supprimer',
+    }))) return
     if (await run(() => deletePasskey(passkey.id), 'Appareil supprimé')) load()
   }
 
@@ -61,6 +67,7 @@ export function PasskeyPanel() {
           <Fingerprint className="size-4" /> Activer sur cet appareil
         </Button>
       )}
+      {confirmDialog}
     </Card>
   )
 }
