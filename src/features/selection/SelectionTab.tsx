@@ -67,6 +67,12 @@ function MatchSelection({ match }: { match: MatchRow }) {
       {(selection.publishedAt || editable) && (
         <>
           <StartersGrid draft={draft} editable={editable} apply={apply} statusOf={statusOf} />
+          {/* Partage juste au-dessus des remplaçants, une fois la version publiée à jour */}
+          {selection.publishedAt && !dirty && !selection.saved && (
+            <a href={whatsappUrl(message)} target="_blank" rel="noreferrer" className={`${buttonClass('whatsapp')} w-full`}>
+              Partager sur WhatsApp
+            </a>
+          )}
           <SubstitutesList draft={draft} editable={editable} apply={apply} statusOf={statusOf} />
         </>
       )}
@@ -79,12 +85,6 @@ function MatchSelection({ match }: { match: MatchRow }) {
       )}
       {editable && <GuestPlayerForm draft={draft} apply={apply} />}
       <BenchList draft={draft} editable={editable} apply={apply} statusOf={statusOf} past={locked} />
-
-      {selection.publishedAt && !dirty && !selection.saved && (
-        <a href={whatsappUrl(message)} target="_blank" rel="noreferrer" className={`${buttonClass('whatsapp')} w-full`}>
-          Partager sur WhatsApp
-        </a>
-      )}
     </>
   )
 }

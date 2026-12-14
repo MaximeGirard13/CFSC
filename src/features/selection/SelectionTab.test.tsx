@@ -64,7 +64,10 @@ describe('Sélection des 10 : membre', () => {
     render(<SelectionTab />)
     expect(within(startersCard()).getByText('10/10')).toBeTruthy()
     expect(within(subsCard()).getByText('P11')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Partager sur WhatsApp' })).toBeTruthy()
+    const share = screen.getByRole('link', { name: 'Partager sur WhatsApp' })
+    // Bouton de partage juste au-dessus de l'encart Remplaçants
+    expect(share.nextElementSibling).toBe(subsCard())
+    expect(startersCard().compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Retirer' })).toBeNull()
     expect(screen.queryByLabelText('Nom de l’invité')).toBeNull()
   })
