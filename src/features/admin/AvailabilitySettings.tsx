@@ -4,7 +4,7 @@ import { Field, Input } from '@/components/ui/forms'
 import { Tabs } from '@/components/ui/Tabs'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
-import { effectiveOpening, MAX_DAYS_BEFORE, previousMatchEnd } from '@/domain/opening'
+import { effectiveOpening, MAX_DAYS_BEFORE } from '@/domain/opening'
 import { formatShortDate, formatTime } from '@/domain/weeks'
 import { displayName } from '@/hooks/usePlayers'
 import { supabase, unwrap } from '@/lib/supabase'
@@ -55,16 +55,13 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
   const ruleChanged = !sameRule(draft, saved)
   const ruleValid = Number.isInteger(draft.days) && draft.days >= 0 && draft.days <= MAX_DAYS_BEFORE && /^\d\d:\d\d$/.test(draft.time)
   const opening = ruleValid ? effectiveOpening(matches, match, timezone, { daysBefore: draft.days, time: draft.time }) : null
-  const previousEnd = previousMatchEnd(matches, match)
   const at = (ms: number) => {
     const iso = new Date(ms).toISOString()
     return `${formatShortDate(iso, timezone)} à ${formatTime(iso, timezone)}`
   }
-  // Jamais d'ouverture avant la fin du match précédent
-  const previousRunning = previousEnd !== null && previousEnd > week.now.getTime()
-  const blocked = draft.mode === 'default'
-    ? ruleChanged && (!ruleValid || Boolean(opening?.tooEarly))
-    : draft.mode !== saved.mode && previousRunning
+  // Automatique : jamais d'ouverture avant la fin du match précédent. Ouvrir maintenant et Sélection
+  // ouvrent tout de suite, sans tenir compte de l'automatique.
+  const blocked = draft.mode === 'default' && ruleChanged && (!ruleValid || Boolean(opening?.tooEarly))
   const canSave = changed && !blocked
 
   const edit = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
@@ -130,11 +127,6 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
             </p>
           )}
         </div>
-      )}
-      {draft.mode !== 'default' && draft.mode !== saved.mode && previousRunning && previousEnd !== null && (
-        <p role="alert" className="mt-2 text-xs text-amber-300">
-          Le match précédent n’est pas terminé : ouverture possible à partir du {at(previousEnd)}.
-        </p>
       )}
       {draft.mode === 'players' && (
         <ul className="mt-3 grid grid-cols-2 gap-1">

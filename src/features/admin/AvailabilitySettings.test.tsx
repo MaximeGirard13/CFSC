@@ -87,7 +87,7 @@ describe('Admin : ouverture des disponibilités', () => {
     expect(saveButton().disabled).toBe(true)
   })
 
-  it('refuse Ouvrir maintenant tant que le match précédent n’est pas terminé', async () => {
+  it('Ouvrir maintenant ne tient pas compte de l’automatique, même match précédent en cours', async () => {
     const running = match({ id: 'm0', scheduled_at: '2026-12-14T09:30:00Z' }) // fini à 11h30 (Paris)
     setApp({
       me: me({ is_admin: true }), roster: roster([]), refreshSession,
@@ -96,8 +96,9 @@ describe('Admin : ouverture des disponibilités', () => {
     })
     render(<AvailabilitySettings match={m} />)
     await user.click(screen.getByRole('tab', { name: 'Ouvrir maintenant' }))
-    expect(screen.getByRole('alert').textContent).toMatch(/pas terminé : ouverture possible à partir du lun\. 14 déc\. à 11:30/)
-    expect(saveButton().disabled).toBe(true)
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.click(saveButton())
+    expect(db.update).toHaveBeenCalledWith('matches', { availability_mode: 'all' })
   })
 
   it('ne change pas de mode avant le clic sur Enregistrer', async () => {

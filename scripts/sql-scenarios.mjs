@@ -462,10 +462,14 @@ export async function scenarios(t) {
   await t.as(boss, `update groups set open_days_before = 14 where id = $1`, [GROUP])
   o = await opening()
   t.check('règle : jamais avant la fin du match précédent', o.prev && o.rule < o.prev && o.o.getTime() === o.prev.getTime())
-  await t.rejects('Ouvrir maintenant refusé avant la fin du match précédent', boss,
-    `update matches set availability_mode = 'all' where id = $1`, [laterId])
-  await t.rejects('Sélection refusée avant la fin du match précédent', boss,
-    `update matches set availability_mode = 'players' where id = $1`, [laterId])
+  await t.as(boss, `update matches set availability_mode = 'players' where id = $1`, [laterId])
+  t.check('Sélection : possible sans tenir compte de l’automatique',
+    (await t.admin('select availability_mode from matches where id = $1', [laterId]))[0].availability_mode === 'players')
+  await t.as(boss, `update matches set availability_mode = 'all' where id = $1`, [laterId])
+  t.check('Ouvrir maintenant : ouvert tout de suite, sans tenir compte de l’automatique',
+    (await t.admin('select availability_mode, availability_announced_at from matches where id = $1', [laterId]))
+      .every((r) => r.availability_mode === 'all' && r.availability_announced_at))
+  await t.as(boss, `update matches set availability_mode = 'default' where id = $1`, [laterId])
   await t.as(boss, `update groups set open_days_before = 2, default_open_time = '08:00' where id = $1`, [GROUP])
   o = await opening()
   t.check('règle : retour au réglage habituel', o.o.getTime() === o.rule.getTime())

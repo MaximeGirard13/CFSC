@@ -88,8 +88,8 @@ suivante est créé tout seul s'il manque.
 
 Depuis la migration 025, l'heure d'ouverture suit une règle commune à tous les matchs : « X jours avant le
 match, à telle heure » (Admin > Match & dispos > Ouverture des disponibilités > Automatique). Elle n'est
-jamais avant la fin du match précédent, et « Ouvrir maintenant » / « Sélection » sont refusés tant que le
-match précédent n'est pas terminé. Qui est prévenu : tout le groupe en « Automatique » et
+jamais avant la fin du match précédent. « Ouvrir maintenant » et « Sélection » ouvrent tout de suite,
+sans tenir compte de cette règle (migration 026). Qui est prévenu : tout le groupe en « Automatique » et
 « Ouvrir maintenant », seulement les joueurs cochés en « Sélection ». Personne n'est prévenu deux fois.
 
 Pour vérifier que la tâche tourne (SQL Editor) :
