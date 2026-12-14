@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { availabilityOpenMessage, remainingPlacesLine } from './whatsapp'
+import { availabilityOpenMessage, compositionMessage, remainingPlacesLine } from './whatsapp'
 
 const context = { kickoff: '2026-12-16T18:30:00Z', timezone: 'Europe/Paris', venue: 'Five Club', address: '1 rue du Stade' }
 const link = 'https://cfsc.example/dispos'
@@ -26,5 +26,14 @@ describe('message WhatsApp des dispos', () => {
     expect(remainingPlacesLine({ available: 9, responded: 9 })).toContain('Il reste 1 place*')
     expect(remainingPlacesLine({ available: 10, responded: 12 })).toContain('Complet')
     expect(remainingPlacesLine({ available: 11, responded: 11 })).toContain('remplaçant')
+  })
+})
+
+describe('message WhatsApp des compos', () => {
+  it('nomme les équipes Turquoises et Noirs', () => {
+    const text = compositionMessage(context, 'Compo 1', ['Alice'], ['Bob'])
+    expect(text).toContain('🩵 *Turquoises*\n1. Alice')
+    expect(text).toContain('🖤 *Noirs*\n1. Bob')
+    expect(text).not.toContain('Noires')
   })
 })
