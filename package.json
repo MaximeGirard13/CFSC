@@ -1,6 +1,8 @@
 {
   "name": "five-du-mercredi",
   "private": true,
+  "license": "UNLICENSED",
+  "author": "Maxime Girard",
   "version": "1.0.0",
   "type": "module",
   "engines": {

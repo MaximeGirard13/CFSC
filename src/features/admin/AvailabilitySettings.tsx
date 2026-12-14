@@ -1,4 +1,5 @@
-import { Card } from '@/components/ui/basics'
+import { useState } from 'react'
+import { Button, Card } from '@/components/ui/basics'
 import { Field, Input } from '@/components/ui/forms'
 import { Tabs } from '@/components/ui/Tabs'
 import { useAction } from '@/components/ui/Toast'
@@ -37,9 +38,19 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
         : supabase.from('match_early_access').delete().match({ match_id: match.id, player_id: playerId }),
     ))
 
-  const setOpening = (value: string) => {
-    const [day, time] = value.split('T')
-    if (day && time) update({ availability_opens_at: toInstant(day, time, timezone) })
+  const savedOpening = `${opens.day}T${opens.time}`
+  const [opening, setOpening] = useState(savedOpening)
+  // Une valeur rechargée depuis le serveur remplace la saisie en cours
+  const [lastSaved, setLastSaved] = useState(savedOpening)
+  if (lastSaved !== savedOpening) {
+    setLastSaved(savedOpening)
+    setOpening(savedOpening)
+  }
+  const [openDay, openTime] = opening.split('T')
+  const openingChanged = Boolean(openDay && openTime) && opening !== savedOpening
+
+  const saveOpening = () => {
+    if (openDay && openTime) update({ availability_opens_at: toInstant(openDay, openTime, timezone) })
   }
 
   return (
@@ -49,10 +60,17 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
       {match.availability_mode === 'default' && (
         <div className="mt-3">
           <Field label="Date d’ouverture" hint="Jamais après le coup d’envoi.">
-            <Input type="datetime-local" key={match.availability_opens_at} disabled={busy}
-              defaultValue={`${opens.day}T${opens.time}`} max={`${kickoff.day}T${kickoff.time}`}
-              onBlur={(e) => e.target.value !== `${opens.day}T${opens.time}` && setOpening(e.target.value)} />
+            <Input type="datetime-local" disabled={busy} value={opening}
+              max={`${kickoff.day}T${kickoff.time}`} onChange={(e) => setOpening(e.target.value)} />
           </Field>
+          <div className="mt-2 flex justify-end gap-2">
+            {openingChanged && (
+              <Button small variant="ghost" disabled={busy} onClick={() => setOpening(savedOpening)}>Annuler</Button>
+            )}
+            <Button small disabled={busy || !openingChanged} onClick={saveOpening}>
+              Enregistrer l’ouverture
+            </Button>
+          </div>
         </div>
       )}
       {match.availability_mode === 'players' && (
