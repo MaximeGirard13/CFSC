@@ -30,18 +30,14 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Réseau d'abord pour la page ; les données Supabase ne sont jamais mises en cache.
-        globPatterns: ['**/*.{js,css,ico,png,jpg,svg,woff2}'],
-        navigateFallback: null,
+        // La page (index.html) est mise en cache AVEC les fichiers de la même version : une page
+        // ne peut plus réclamer un fichier d'une ancienne version supprimé du serveur (page noire).
+        // Les données Supabase ne sont jamais mises en cache.
+        globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff2}'],
+        navigateFallback: 'index.html',
+        cleanupOutdatedCaches: true,
         // Réception des notifications push, même appli fermée
         importScripts: ['push-sw.js'],
-        runtimeCaching: [
-          {
-            urlPattern: ({ request }) => request.mode === 'navigate',
-            handler: 'NetworkFirst',
-            options: { cacheName: 'pages', networkTimeoutSeconds: 4 },
-          },
-        ],
       },
     }),
   ],
