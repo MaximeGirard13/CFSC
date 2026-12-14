@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '@/components/ui/Toast'
@@ -47,7 +47,13 @@ describe('Vidéos du match', () => {
     await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
     expect(document.querySelector('video')?.getAttribute('src')).toBe('https://nas.example/cam1.mp4')
     await user.click(screen.getByRole('tab', { name: 'Caméra 2' }))
-    expect(screen.getByTitle('Caméra 2').getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')
+    // Vignette d'abord : rien n'est chargé depuis YouTube avant le clic
+    expect(screen.queryByTitle('Caméra 2')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Lire Caméra 2' }))
+    expect(screen.getByTitle('Caméra 2').getAttribute('src')).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&playsinline=1&autoplay=1')
+    expect(screen.getByRole('link', { name: /Ouvrir dans YouTube/ }).getAttribute('href'))
+      .toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
   })
 
   it('un lien de partage s’ouvre dans un nouvel onglet', async () => {
@@ -80,47 +86,57 @@ describe('Vidéos du match', () => {
     render(<ToastProvider><MatchVideos matchId="m1" playedAt="2026-12-09T18:30:00Z"
       api={api as unknown as ReturnType<typeof useHistory>} /></ToastProvider>)
     await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
-    await user.type(screen.getByLabelText('Liens des vidéos'), 'Terrain 3 Camera 2-20261209-185958.mp4')
+    await user.type(screen.getByLabelText('Nom de la vidéo'), 'Terrain 3 Camera 2-20261209-185958.mp4')
     expect(screen.getByText(/Reconnu : Caméra 2 · 18h59 · coup d’envoi à 30:02/)).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: /Ajouter/ }))
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }))
     expect(api.addVideo).toHaveBeenCalledWith('m1', 'Camera 2-20261209-185958', 'https://nas.example/sharing/abc', 0)
+  })
+
+  it('l’admin colle un lien YouTube Studio, choisit caméra, partie et coup d’envoi', async () => {
+    const api = renderVideos([], true)
+    await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
+    await user.type(screen.getByLabelText('Lien de la vidéo'), 'https://studio.youtube.com/video/dQw4w9WgXcQ/edit')
+    expect(screen.queryByLabelText('Nom de la vidéo')).toBeNull()
+    await user.click(within(screen.getByRole('group', { name: 'Caméra' })).getByRole('button', { name: '2' }))
+    await user.type(screen.getByLabelText('Coup d’envoi dans la vidéo'), '30:02')
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }))
+    expect(api.addVideo).toHaveBeenCalledWith(
+      'm1', 'Caméra 2 · Partie 1', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1802', 0)
   })
 
   it('l’admin ajoute une vidéo avec un libellé proposé', async () => {
     const api = renderVideos([], true)
     await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
-    await user.type(screen.getByLabelText('Liens des vidéos'), 'https://nas.example/t3.mp4')
-    await user.click(screen.getByRole('button', { name: /Ajouter/ }))
+    await user.type(screen.getByLabelText('Lien de la vidéo'), 'https://nas.example/t3.mp4')
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }))
     expect(api.addVideo).toHaveBeenCalledWith('m1', 'Terrain 3 · Caméra 1 · Partie 1', 'https://nas.example/t3.mp4', 0)
   })
 
-  it('colle plusieurs liens YouTube : nom lu sur YouTube, rangés par caméra et par heure', async () => {
+  it('colle plusieurs liens YouTube : titre lu sur YouTube, caméra, partie et coup d’envoi trouvés', async () => {
     Object.assign(titles, {
       'https://youtu.be/aaaaaaaaaaa': 'Terrain 3 Camera 2-20261209-195958',
       'https://youtu.be/bbbbbbbbbbb': 'Terrain 3 Camera 1-20261209-191942',
-      'https://youtu.be/ccccccccccc': 'Terrain 3 Camera 2-20261209-185958',
     })
-    const api = renderVideos([video('x', 'Camera 2-20261209-185958', 'https://youtu.be/ccccccccccc')], true)
+    const api = renderVideos([video('x', 'Caméra 2 · Partie 1', 'https://youtu.be/ccccccccccc')], true)
     await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
-    const pasted = 'https://youtu.be/aaaaaaaaaaa\nhttps://youtu.be/bbbbbbbbbbb\nhttps://youtu.be/ccccccccccc'
-    await user.click(screen.getByLabelText('Liens des vidéos'))
-    await user.paste(pasted)
+    await user.click(screen.getByLabelText('Liens YouTube'))
     // la 3e est déjà rattachée au match : ignorée
-    const button = await screen.findByRole('button', { name: 'Ajouter 2 vidéos' })
+    await user.paste('https://youtu.be/aaaaaaaaaaa\nhttps://youtu.be/bbbbbbbbbbb\nhttps://youtu.be/ccccccccccc')
+    const button = screen.getByRole('button', { name: 'Ajouter 2 vidéos' })
     await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false), { timeout: 2000 })
-    expect(screen.getByText(/Reconnu : Caméra 1 · 19h19/)).toBeTruthy()
+    expect(screen.getByText('Reconnu : Caméra 1 · Partie 1 · coup d’envoi à 10:18')).toBeTruthy()
     await user.click(button)
     expect(api.addVideo.mock.calls).toEqual([
-      ['m1', 'Camera 1-20261209-191942', 'https://youtu.be/bbbbbbbbbbb', 1],
-      ['m1', 'Camera 2-20261209-195958', 'https://youtu.be/aaaaaaaaaaa', 2],
+      ['m1', 'Caméra 1 · Partie 1', 'https://www.youtube.com/watch?v=bbbbbbbbbbb&t=618', 1],
+      ['m1', 'Caméra 2 · Partie 2', 'https://www.youtube.com/watch?v=aaaaaaaaaaa', 2],
     ])
   })
 
-  it('demande le nom du fichier quand YouTube ne le donne pas', async () => {
+  it('demande le nom du fichier quand YouTube ne donne pas le titre', async () => {
     renderVideos([], true)
     await user.click(screen.getByRole('button', { name: /Vidéos du match/ }))
-    await user.click(screen.getByLabelText('Liens des vidéos'))
+    await user.click(screen.getByLabelText('Liens YouTube'))
     await user.paste('https://youtu.be/zzzzzzzzzzz')
-    expect(await screen.findByText(/Nom introuvable/, undefined, { timeout: 2000 })).toBeTruthy()
+    expect(await screen.findByText(/Titre introuvable/, undefined, { timeout: 2000 })).toBeTruthy()
   })
 })

@@ -1,10 +1,19 @@
 // Vidéos des matchs : l'appli ne stocke que des liens, et choisit comment les afficher.
 import { localParts, toInstant } from './weeks'
 
-export type VideoSource =
-  | { kind: 'youtube'; embed: string }
-  | { kind: 'file' }
-  | { kind: 'link' }
+export type YouTubeVideo = {
+  kind: 'youtube'
+  id: string
+  /** Lecteur intégré sans cookie publicitaire, démarrage éventuel au coup d'envoi */
+  embed: string
+  /** Lien public à partager (jamais le lien YouTube Studio, réservé au propriétaire) */
+  watch: string
+  thumbnail: string
+  /** Seconde de départ (paramètre t ou start du lien), 0 sinon */
+  start: number
+}
+
+export type VideoSource = YouTubeVideo | { kind: 'file' } | { kind: 'link' }
 
 const FILE_EXTENSIONS = /\.(mp4|m4v|webm|mov)$/i
 
@@ -20,11 +29,30 @@ export function isHttpsUrl(value: string) {
 function youtubeId(url: URL) {
   const host = url.hostname.replace(/^(www|m)\./, '')
   if (host === 'youtu.be') return url.pathname.slice(1).split('/')[0] || null
-  if (host !== 'youtube.com') return null
+  // Lien copié depuis YouTube Studio : studio.youtube.com/video/ID/edit
+  if (host === 'studio.youtube.com') {
+    const [, kind, id] = url.pathname.split('/')
+    return kind === 'video' && id ? id : null
+  }
+  if (host !== 'youtube.com' && host !== 'youtube-nocookie.com') return null
   if (url.pathname === '/watch') return url.searchParams.get('v')
   const [, kind, id] = url.pathname.split('/')
-  return kind && ['embed', 'shorts', 'live'].includes(kind) && id ? id : null
+  return kind && ['embed', 'shorts', 'live', 'v'].includes(kind) && id ? id : null
 }
+
+/** « 1802 », « 30m02s », « 1h2m5s » ou « 30:02 » en secondes (0 si illisible) */
+export function parseTimestamp(value: string | null | undefined) {
+  const text = (value ?? '').trim().toLowerCase()
+  if (!text) return 0
+  if (/^\d+$/.test(text)) return Number(text)
+  if (/^\d+(:\d{1,2}){1,2}$/.test(text)) return text.split(':').reduce((total, part) => total * 60 + Number(part), 0)
+  const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(text)
+  return m && (m[1] || m[2] || m[3]) ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0
+}
+
+/** Lien YouTube public et normalisé, avec le départ au coup d'envoi si connu */
+export const youtubeWatchUrl = (id: string, start = 0) =>
+  `https://www.youtube.com/watch?v=${id}${start > 0 ? `&t=${Math.floor(start)}` : ''}`
 
 /**
  * Comment lire une vidéo :
@@ -40,10 +68,23 @@ export function videoSource(link: string): VideoSource {
     return { kind: 'link' }
   }
   const id = youtubeId(url)
-  if (id && /^[\w-]{6,20}$/.test(id)) return { kind: 'youtube', embed: `https://www.youtube-nocookie.com/embed/${id}` }
+  if (id && /^[\w-]{6,20}$/.test(id)) {
+    const start = parseTimestamp(url.searchParams.get('t') ?? url.searchParams.get('start'))
+    const params = new URLSearchParams({ rel: '0', playsinline: '1' })
+    if (start > 0) params.set('start', String(start))
+    return {
+      kind: 'youtube', id, start,
+      embed: `https://www.youtube-nocookie.com/embed/${id}?${params}`,
+      watch: youtubeWatchUrl(id, start),
+      thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+    }
+  }
   if (FILE_EXTENSIONS.test(url.pathname) || url.pathname.includes('/fsdownload/')) return { kind: 'file' }
   return { kind: 'link' }
 }
+
+/** Libellé d'une vidéo YouTube du match */
+export const cameraLabel = (camera: number, part: number) => `Caméra ${camera} · Partie ${part}`
 
 /** Libellé proposé pour la vidéo suivante : Terrain 3, caméras 1 et 2, parties 1 et 2 */
 export function suggestLabel(count: number) {
@@ -157,4 +198,21 @@ export function parsePastedVideos(text: string, fallbackUrl?: string | null): Pa
     }
   }
   return videos
+}
+
+/**
+ * Range des vidéos YouTube dont le titre est le nom du fichier du complexe : caméra d'après le nom, partie dans l'ordre
+ * des heures (à la suite de celles déjà rattachées), et lien calé sur le coup d'envoi.
+ */
+export function planYouTubeVideos(videos: { id: string; slice: Slice }[], kickoff: string, existingLabels: string[]) {
+  const parts = new Map<number, number>()
+  return [...videos]
+    .sort((a, b) => a.slice.camera - b.slice.camera || a.slice.start.localeCompare(b.slice.start))
+    .map(({ id, slice }) => {
+      const before = parts.get(slice.camera)
+        ?? existingLabels.filter((l) => l.startsWith(`Caméra ${slice.camera} · `)).length
+      parts.set(slice.camera, before + 1)
+      const { seek } = sliceTiming(slice, kickoff)
+      return { id, label: cameraLabel(slice.camera, before + 1), url: youtubeWatchUrl(id, seek), seek }
+    })
 }

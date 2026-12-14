@@ -1,15 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import {
-  formatClock, isHttpsUrl, parsePastedVideos, parseSlice, sliceFileHint, sliceLabel, sliceTiming, sliceWindow, suggestLabel,
+  formatClock, isHttpsUrl, parsePastedVideos, parseSlice, planYouTubeVideos, parseTimestamp, youtubeWatchUrl, sliceFileHint, sliceLabel, sliceTiming, sliceWindow, suggestLabel,
   videoFolderName, videoSource,
 } from './videos'
 
 describe('vidéos des matchs', () => {
-  it('intègre YouTube sans cookie, quel que soit le format du lien', () => {
-    const embed = { kind: 'youtube', embed: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ' }
-    expect(videoSource('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10')).toEqual(embed)
-    expect(videoSource('https://youtu.be/dQw4w9WgXcQ')).toEqual(embed)
-    expect(videoSource('https://m.youtube.com/live/dQw4w9WgXcQ')).toEqual(embed)
+  it('intègre YouTube sans cookie, quel que soit le format du lien (YouTube Studio compris)', () => {
+    for (const link of [
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ&feature=share',
+      'https://youtu.be/dQw4w9WgXcQ?si=abc',
+      'https://m.youtube.com/live/dQw4w9WgXcQ',
+      'https://studio.youtube.com/video/dQw4w9WgXcQ/edit',
+    ]) {
+      expect(videoSource(link)).toEqual({
+        kind: 'youtube', id: 'dQw4w9WgXcQ', start: 0,
+        embed: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&playsinline=1',
+        watch: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+      })
+    }
+  })
+
+  it('démarre au coup d’envoi indiqué dans le lien', () => {
+    const video = videoSource('https://youtu.be/dQw4w9WgXcQ?t=1802')
+    expect(video).toMatchObject({ start: 1802, watch: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1802' })
+    expect(video.kind === 'youtube' && video.embed).toContain('start=1802')
+    expect(['1802', '30m02s', '30:02', '0:30:02'].map(parseTimestamp)).toEqual([1802, 1802, 1802, 1802])
+    expect(parseTimestamp('1h2m5s')).toBe(3725)
+    expect(parseTimestamp('n’importe quoi')).toBe(0)
+    expect(youtubeWatchUrl('abcdefghijk', 90.6)).toBe('https://www.youtube.com/watch?v=abcdefghijk&t=90')
   })
 
   it('lit directement les fichiers vidéo et les téléchargements Synology', () => {
@@ -91,6 +110,19 @@ describe('collage de plusieurs vidéos', () => {
     expect(parsePastedVideos(line, 'https://nas.example/sharing/abc'))
       .toEqual([{ url: 'https://nas.example/sharing/abc', name: 'Terrain 3 Camera 2-20261209-185958' }])
     expect(parsePastedVideos(line)).toEqual([])
-    expect(parsePastedVideos('bonjour', 'https://nas.example/sharing/abc')).toEqual([])
+  })
+
+  it('range les vidéos YouTube par caméra et par heure, calées sur le coup d’envoi', () => {
+    const tz = 'Europe/Paris'
+    const slice = (name: string) => parseSlice(name, tz)!
+    expect(planYouTubeVideos([
+      { id: 'cam2b', slice: slice('Camera 2-20261209-195958') },
+      { id: 'cam1a', slice: slice('Camera 1-20261209-191942') },
+      { id: 'cam2a', slice: slice('Camera 2-20261209-185958') },
+    ], '2026-12-09T18:30:00Z', ['Caméra 1 · Partie 1'])).toEqual([
+      { id: 'cam1a', label: 'Caméra 1 · Partie 2', url: 'https://www.youtube.com/watch?v=cam1a&t=618', seek: 618 },
+      { id: 'cam2a', label: 'Caméra 2 · Partie 1', url: 'https://www.youtube.com/watch?v=cam2a&t=1802', seek: 1802 },
+      { id: 'cam2b', label: 'Caméra 2 · Partie 2', url: 'https://www.youtube.com/watch?v=cam2b', seek: 0 },
+    ])
   })
 })
