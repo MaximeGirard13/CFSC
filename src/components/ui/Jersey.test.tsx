@@ -23,9 +23,9 @@ describe('Maillot du club', () => {
     const { container } = render(<><Jersey tone="turquoise" /><Jersey tone="noire" /></>)
     const ids = [...container.querySelectorAll('[id]')].map((el) => el.id)
     expect(new Set(ids).size).toBe(ids.length)
-    for (const el of container.querySelectorAll('[fill^="url(#"], [clip-path^="url(#"]')) {
-      const ref = (el.getAttribute('fill') ?? el.getAttribute('clip-path'))!.slice(5, -1)
-      expect(ids).toContain(ref)
-    }
+    const refs = [...container.querySelectorAll('*')].flatMap((el) =>
+      ['fill', 'clip-path'].map((a) => el.getAttribute(a)).filter((v) => v?.startsWith('url(#')))
+    expect(refs.length).toBeGreaterThan(0)
+    for (const ref of refs) expect(ids).toContain(ref!.slice(5, -1))
   })
 })
