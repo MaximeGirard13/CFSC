@@ -1,0 +1,55 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { me, player, roster, setApp } from '@/test/mockApp'
+import { MemberList } from './MemberList'
+
+vi.mock('@/context/AppContext', () => import('@/test/mockApp'))
+vi.mock('@/hooks/useAvailabilities', () => ({ useAvailabilities: () => ({ byPlayer: new Map() }) }))
+vi.mock('@/hooks/useHistory', () => ({ useHistory: () => ({ history: [] }) }))
+
+const user = userEvent.setup()
+const players = [
+  player('a', { first_name: 'Éloïse', nickname: 'La Fusée' }),
+  player('b', { first_name: 'Sébastien', last_name: 'Durand' }),
+  player('c', { first_name: 'Alex' }),
+]
+
+function show() {
+  setApp({ me: me(), roster: roster(players), week: { match: null, now: new Date('2026-12-14T10:00:00Z') } })
+  render(<MemberList />)
+}
+const names = () => within(screen.getByRole('list')).queryAllByRole('listitem').map((li) => li.textContent)
+const search = () => screen.getByRole('searchbox', { name: 'Rechercher un membre' })
+
+afterEach(cleanup)
+
+describe('recherche dans les membres', () => {
+  it('filtre sans tenir compte des accents ni de la casse', async () => {
+    show()
+    expect(names()).toHaveLength(3)
+    await user.type(search(), 'SEB')
+    expect(names()).toEqual([expect.stringContaining('Sébastien Durand')])
+    expect(screen.getByText('1 membre sur 3')).toBeTruthy()
+  })
+
+  it('trouve par surnom et affiche un message quand personne ne correspond', async () => {
+    show()
+    await user.type(search(), 'fusee')
+    expect(names()).toEqual([expect.stringContaining('Éloïse')])
+    await user.clear(search())
+    await user.type(search(), 'zz')
+    expect(names()).toHaveLength(0)
+    expect(screen.getByText('Aucun membre trouvé')).toBeTruthy()
+  })
+
+  it('le bouton croix efface la recherche', async () => {
+    show()
+    expect(screen.queryByRole('button', { name: 'Effacer la recherche' })).toBeNull()
+    await user.type(search(), 'alex')
+    await user.click(screen.getByRole('button', { name: 'Effacer la recherche' }))
+    expect((search() as HTMLInputElement).value).toBe('')
+    expect(names()).toHaveLength(3)
+  })
+})
