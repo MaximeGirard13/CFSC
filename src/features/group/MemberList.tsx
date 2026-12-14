@@ -70,21 +70,19 @@ export function MemberList() {
           return (
             <li key={p.id} className="flex items-center gap-3 py-3">
               <Avatar name={displayName(p)} src={roster.avatarOf(p.id)} />
-              {/* Même gabarit pour tout le monde : nom (+ ADMIN) / surnom · poste / statut + bilan */}
+              {/* Même gabarit pour tout le monde : nom (+ ADMIN) / surnom · poste / statut / bilan */}
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-5">
                   <span className="truncate" title={fullName}>{fullName}</span>
                   {p.is_admin && <span className="shrink-0"><Badge tone="cyan">ADMIN</Badge></span>}
                 </p>
                 <p className="truncate text-xs leading-4 text-slate-400">{identity}</p>
-                <div className="flex min-w-0 items-center gap-2 text-xs leading-4 text-slate-400">
-                  {next && nextDay && (
-                    <span className="shrink-0">
-                      <StatusBadge past={past} status={effectiveStatus(p, byPlayer.get(p.id), nextDay)} />
-                    </span>
-                  )}
-                  <span className="truncate">{record}</span>
-                </div>
+                {next && nextDay && (
+                  <p className="flex">
+                    <StatusBadge past={past} status={effectiveStatus(p, byPlayer.get(p.id), nextDay)} />
+                  </p>
+                )}
+                <p className="truncate text-xs leading-4 text-slate-400">{record}</p>
                 {p.email && p.id !== me.id && (
                   <a href={`mailto:${p.email}`} className="flex min-w-0 items-center gap-1 text-xs text-cyan-300">
                     <Mail aria-hidden className="size-3 shrink-0" /> <span className="truncate">{p.email}</span>
