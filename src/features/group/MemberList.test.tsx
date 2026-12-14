@@ -53,3 +53,15 @@ describe('recherche dans les membres', () => {
     expect(names()).toHaveLength(3)
   })
 })
+
+describe('gabarit des lignes membres', () => {
+  it('affiche toujours nom, surnom · poste et bilan, même sans match joué', () => {
+    show()
+    const items = within(screen.getByRole('list')).getAllByRole('listitem')
+    const eloise = items[0]!, sebastien = items[1]!
+    expect(within(eloise).getByText('Éloïse')).toBeTruthy()
+    expect(within(eloise).getByText(/^« La Fusée » · /)).toBeTruthy()
+    expect(within(sebastien).getByText('Sébastien Durand')).toBeTruthy()
+    expect(within(sebastien).getByText('Aucun match joué')).toBeTruthy()
+  })
+})
