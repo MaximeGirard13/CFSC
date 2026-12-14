@@ -21,6 +21,14 @@ function notificationUrl(data) {
 }
 self.notificationUrl = notificationUrl
 
+// Grande icône : le logo du groupe envoyé par la fonction send-push (adresse https),
+// sinon le logo de l'appli. La petite icône (badge, barre d'état Android) reste un dessin
+// blanc sur fond transparent inspiré de l'écusson : Android ne garde que sa silhouette.
+function notificationIcon(data) {
+  return typeof data.icon === 'string' && data.icon.startsWith('https://') ? data.icon : '/pwa-192x192.png'
+}
+self.notificationIcon = notificationIcon
+
 self.addEventListener('push', (event) => {
   let data = {}
   try {
@@ -32,7 +40,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(data.title || 'Five du Mercredi', {
       body: data.body || '',
       tag: data.tag,
-      icon: '/pwa-192x192.png',
+      icon: notificationIcon(data),
       badge: '/badge-96x96.png',
       data: { url: notificationUrl(data) },
     }),

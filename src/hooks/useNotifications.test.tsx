@@ -79,7 +79,7 @@ describe('useNotifications', () => {
     rerender()
     expect(mocks.showNotification).toHaveBeenCalledOnce()
     expect(mocks.showNotification).toHaveBeenCalledWith(
-      'Compo définitive', '« Les costauds » a été retenue.', 'n2', '/compos',
+      'Compo définitive', '« Les costauds » a été retenue.', 'n2', '/compos', undefined,
     )
   })
 

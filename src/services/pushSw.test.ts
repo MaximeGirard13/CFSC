@@ -12,6 +12,7 @@ function loadWorker() {
     registration: { showNotification: vi.fn(async () => {}) },
     clients: { matchAll: vi.fn(async () => [] as unknown[]), openWindow: vi.fn(async () => null) },
     notificationUrl: undefined as unknown as (data: Record<string, unknown>) => string,
+    notificationIcon: undefined as unknown as (data: Record<string, unknown>) => string,
   }
   runInNewContext(readFileSync('public/push-sw.js', 'utf8'), { self })
   return { self, handlers }
@@ -64,5 +65,21 @@ describe('Notifications push : onglet ouvert', () => {
     await done
     expect(postMessage).toHaveBeenCalledWith({ type: 'navigate', url: '/les-10' })
     expect(self.clients.openWindow).not.toHaveBeenCalled()
+  })
+})
+
+describe('Notifications push : logo', () => {
+  it('affiche le logo du groupe envoyé par la fonction, avec le badge inspiré de l’écusson', async () => {
+    const { self, handlers } = loadWorker()
+    const logo = 'https://projet.supabase.co/storage/v1/object/public/group-logos/g1/logo-1.jpg'
+    await push(handlers, { title: 'Compo définitive', body: 'x', icon: logo })
+    expect(self.registration.showNotification).toHaveBeenCalledWith('Compo définitive',
+      expect.objectContaining({ icon: logo, badge: '/badge-96x96.png' }))
+  })
+
+  it('sans logo (ou adresse non https), garde le logo de l’appli', () => {
+    const { self } = loadWorker()
+    expect(self.notificationIcon({})).toBe('/pwa-192x192.png')
+    expect(self.notificationIcon({ icon: 'http://exemple.fr/logo.jpg' })).toBe('/pwa-192x192.png')
   })
 })
