@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  formatClock, isHttpsUrl, parseSlice, parseTimestamp, youtubeWatchUrl, sliceFileHint, sliceLabel, sliceTiming, sliceWindow, suggestLabel,
+  formatClock, isHttpsUrl, parsePastedVideos, parseSlice, planYouTubeVideos, parseTimestamp, youtubeWatchUrl, sliceFileHint, sliceLabel, sliceTiming, sliceWindow, suggestLabel,
   videoFolderName, videoSource,
 } from './videos'
 
@@ -89,5 +89,40 @@ describe('vidéos des matchs', () => {
     it('donne la plage horaire des fichiers à prendre', () => {
       expect(sliceWindow(kickoff, 60, TZ)).toEqual({ from: '18h30', to: '20h30' })
     })
+  })
+})
+
+describe('collage de plusieurs vidéos', () => {
+  it('un lien par ligne, avec le nom du fichier éventuel, sans doublon', () => {
+    expect(parsePastedVideos([
+      'https://youtu.be/aaaaaaaaaaa',
+      'Terrain 3 Camera 1-20261209-185958.mp4 https://youtu.be/bbbbbbbbbbb.',
+      '',
+      'https://youtu.be/aaaaaaaaaaa',
+    ].join('\n'))).toEqual([
+      { url: 'https://youtu.be/aaaaaaaaaaa', name: '' },
+      { url: 'https://youtu.be/bbbbbbbbbbb', name: 'Terrain 3 Camera 1-20261209-185958' },
+    ])
+  })
+
+  it('un nom de fichier seul pointe vers le dossier du club, s’il est renseigné', () => {
+    const line = 'Terrain 3 Camera 2-20261209-185958.mp4'
+    expect(parsePastedVideos(line, 'https://nas.example/sharing/abc'))
+      .toEqual([{ url: 'https://nas.example/sharing/abc', name: 'Terrain 3 Camera 2-20261209-185958' }])
+    expect(parsePastedVideos(line)).toEqual([])
+  })
+
+  it('range les vidéos YouTube par caméra et par heure, calées sur le coup d’envoi', () => {
+    const tz = 'Europe/Paris'
+    const slice = (name: string) => parseSlice(name, tz)!
+    expect(planYouTubeVideos([
+      { id: 'cam2b', slice: slice('Camera 2-20261209-195958') },
+      { id: 'cam1a', slice: slice('Camera 1-20261209-191942') },
+      { id: 'cam2a', slice: slice('Camera 2-20261209-185958') },
+    ], '2026-12-09T18:30:00Z', ['Caméra 1 · Partie 1'])).toEqual([
+      { id: 'cam1a', label: 'Caméra 1 · Partie 2', url: 'https://www.youtube.com/watch?v=cam1a&t=618', seek: 618 },
+      { id: 'cam2a', label: 'Caméra 2 · Partie 1', url: 'https://www.youtube.com/watch?v=cam2a&t=1802', seek: 1802 },
+      { id: 'cam2b', label: 'Caméra 2 · Partie 2', url: 'https://www.youtube.com/watch?v=cam2b', seek: 0 },
+    ])
   })
 })

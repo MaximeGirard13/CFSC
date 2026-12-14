@@ -1,14 +1,15 @@
 import { Clock, ExternalLink, FolderOpen, Play, Plus, Video, X } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/basics'
-import { Input } from '@/components/ui/forms'
+import { Input, inputClass } from '@/components/ui/forms'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import {
-  cameraLabel, formatClock, isHttpsUrl, parseTimestamp, sliceFileHint, sliceLabel, sliceTiming, sliceWindow,
+  cameraLabel, formatClock, isHttpsUrl, parsePastedVideos, parseTimestamp, planYouTubeVideos, sliceFileHint, sliceLabel, sliceTiming, sliceWindow,
   suggestLabel, videoFolderName, videoSlice, videoSource, youtubeWatchUrl, type Slice, type VideoSource,
   type YouTubeVideo,
 } from '@/domain/videos'
+import { youtubeTitle } from '@/lib/youtubeTitle'
 import type { useHistory } from '@/hooks/useHistory'
 import type { MatchVideoRow } from '@/types/database.types'
 
@@ -131,6 +132,101 @@ const Help = ({ children }: { children: ReactNode }) => <p className="text-[11px
 
 /** Caméra et partie proposées pour la n-ième vidéo : C1 P1, C2 P1, C1 P2, C2 P2 */
 const nextSlot = (count: number) => ({ camera: (count % 2) + 1, part: (Math.floor(count / 2) % 2) + 1 })
+
+/**
+ * Ajout groupé : l'admin colle plusieurs liens YouTube (un par ligne). YouTube garde le nom du fichier comme titre :
+ * on le lit, et chaque vidéo est rangée toute seule (caméra, partie, départ au coup d'envoi).
+ */
+function PasteYouTubeForm({ matchId, playedAt, existing, api }: {
+  matchId: string; playedAt: string; existing: Shown[]; api: ReturnType<typeof useHistory>
+}) {
+  const { timezone } = useApp()
+  const [text, setText] = useState('')
+  const [titles, setTitles] = useState<Record<string, string | null>>({})
+  const { busy, run } = useAction()
+
+  const known = new Set(existing.flatMap((v) => (v.source.kind === 'youtube' ? [v.source.id] : [])))
+  const seen = new Set<string>()
+  const pasted = parsePastedVideos(text).flatMap((v) => {
+    const source = videoSource(v.url)
+    if (source.kind !== 'youtube' || known.has(source.id) || seen.has(source.id)) return []
+    seen.add(source.id)
+    return [{ ...v, id: source.id }]
+  })
+  const items = pasted.map((v) => {
+    const title = v.name || titles[v.url] || null
+    return { ...v, title, slice: title ? videoSlice({ url: '', label: title }, timezone) : null }
+  })
+  const recognized = items.flatMap((v) => (v.slice ? [{ id: v.id, slice: v.slice }] : []))
+  const plan = planYouTubeVideos(recognized, playedAt, existing.map((v) => v.label))
+  const planned = new Map(plan.map((p) => [p.id, p]))
+  const missingKey = pasted.filter((v) => !v.name && !(v.url in titles)).map((v) => v.url).join(' ')
+  const loading = missingKey !== ''
+
+  // Lit le titre des vidéos collées sur YouTube (une fois par lien, 8 s au plus)
+  useEffect(() => {
+    if (!missingKey) return
+    const urls = missingKey.split(' ')
+    const controller = new AbortController()
+    const done = (url: string, title: string | null) => setTitles((t) => (url in t ? t : { ...t, [url]: title }))
+    const timer = setTimeout(() => {
+      for (const url of urls) {
+        void youtubeTitle(url, controller.signal).then((title) => {
+          if (!controller.signal.aborted) done(url, title)
+        })
+      }
+    }, 300)
+    const giveUp = setTimeout(() => urls.forEach((url) => done(url, null)), 8000)
+    return () => { clearTimeout(timer); clearTimeout(giveUp); controller.abort() }
+  }, [missingKey])
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (!items.length || loading) return
+    void run(async () => {
+      let position = existing.length
+      for (const p of plan) await api.addVideo(matchId, p.label, p.url, position++)
+      for (const v of items.filter((i) => !i.slice)) {
+        await api.addVideo(matchId, v.title || suggestLabel(position), youtubeWatchUrl(v.id), position)
+        position += 1
+      }
+      setText('')
+    }, items.length > 1 ? `${items.length} vidéos ajoutées` : 'Vidéo ajoutée')
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-2 rounded-xl bg-slate-800/60 p-3">
+      <p className="flex items-center gap-1.5 text-xs font-bold text-slate-200"><Plus className="size-4" /> Coller plusieurs liens YouTube</p>
+      <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} aria-label="Liens YouTube"
+        placeholder={'Un lien par ligne, ex. https://youtu.be/…'} className={`${inputClass} py-2 text-sm`} />
+      {items.length > 0 && (
+        <ul className="space-y-1 text-[11px]" aria-label="Vidéos reconnues">
+          {items.map((v) => {
+            const p = planned.get(v.id)
+            return (
+              <li key={v.id} className={p ? 'text-emerald-300' : 'text-amber-300'}>
+                {p
+                  ? `Reconnu : ${p.label}${p.seek > 0 ? ` · coup d’envoi à ${formatClock(p.seek)}` : ''}`
+                  : v.title
+                    ? `« ${v.title} » : caméra et heure non reconnues, ajoutée sous ce nom`
+                    : !(v.url in titles)
+                      ? 'Lecture du titre sur YouTube…'
+                      : 'Titre introuvable : ajoute le nom du fichier sur la même ligne que le lien'}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <Button type="submit" small disabled={busy || loading || !items.length}>
+        <Plus className="size-4" /> {items.length > 1 ? `Ajouter ${items.length} vidéos` : 'Ajouter la vidéo collée'}
+      </Button>
+      <Help>
+        Garde le nom du fichier comme titre sur YouTube (c’est le réglage par défaut) : caméra, partie et coup d’envoi
+        sont alors trouvés tout seuls.
+      </Help>
+    </form>
+  )
+}
 
 function AddVideoForm({ matchId, playedAt, count, api }: {
   matchId: string; playedAt: string; count: number; api: ReturnType<typeof useHistory>
@@ -294,6 +390,7 @@ export function MatchVideos({ matchId, playedAt, api }: {
               </span>
             </a>
           )}
+          {me.is_admin && <PasteYouTubeForm matchId={matchId} playedAt={playedAt} existing={videos} api={api} />}
           {me.is_admin && <AddVideoForm matchId={matchId} playedAt={playedAt} count={videos.length} api={api} />}
           <p className="text-[11px] text-slate-500">
             Réservé aux membres du groupe : ne partage pas ces vidéos en dehors (droit à l’image).
