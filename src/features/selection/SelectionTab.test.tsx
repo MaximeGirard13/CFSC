@@ -13,6 +13,8 @@ const selection = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 const availabilities = vi.hoisted(() => ({ byPlayer: new Map<string, string>() }))
 vi.mock('@/hooks/useSelection', () => ({ useSelection: () => selection.current }))
 vi.mock('@/hooks/useAvailabilities', () => ({ useAvailabilities: () => availabilities }))
+const compositions = vi.hoisted(() => ({ current: [] as { is_final: boolean }[] }))
+vi.mock('@/hooks/useCompositions', () => ({ useCompositions: () => ({ compositions: compositions.current }) }))
 
 const ids = Array.from({ length: 12 }, (_, i) => `p${i + 1}`)
 const players = ids.map((id) => player(id))
@@ -108,6 +110,29 @@ describe('Sélection des 10 : admin', () => {
 
     await user.click(screen.getByRole('button', { name: 'Publier' }))
     expect(api.publish).toHaveBeenCalledWith({ starters: ids.slice(0, 10), substitutes: ['p11'] })
+  })
+
+  it('prévient que changer un des 10 efface les compos proposées', async () => {
+    compositions.current = [{ is_final: true }, { is_final: false }]
+    const published = { starters: ids.slice(0, 10), substitutes: [] }
+    const api = mockSelection({ published, publishedAt: '2026-12-14T09:00:00Z',
+      saved: { starters: [...ids.slice(0, 9), 'p11'], substitutes: [] }, savedAt: '2026-12-14T10:00:00Z' })
+    render(<SelectionTab />)
+    await user.click(screen.getByRole('button', { name: 'Publier' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent).toMatch(/les 2 compos proposées seront effacées, avec leurs votes, compo définitive comprise/)
+    await user.click(within(dialog).getByRole('button', { name: 'Publier et effacer' }))
+    expect(api.publish).toHaveBeenCalledOnce()
+    cleanup()
+
+    // Mêmes 10 dans un autre ordre : rien n'est effacé, pas de question
+    const same = mockSelection({ published, publishedAt: '2026-12-14T09:00:00Z',
+      saved: { starters: [...ids.slice(0, 10)].reverse(), substitutes: ['p11'] }, savedAt: '2026-12-14T10:00:00Z' })
+    render(<SelectionTab />)
+    await user.click(screen.getByRole('button', { name: 'Publier' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(same.publish).toHaveBeenCalledOnce()
+    compositions.current = []
   })
 
   it('propose à l’admin le partage WhatsApp juste au-dessus des Remplaçants', () => {
