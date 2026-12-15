@@ -1,11 +1,17 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useLocation } from 'react-router'
 import { Badge } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
 import { formatShortDate, formatTime, formatWeekRange, matchPhase, weekBounds } from '@/domain/weeks'
 
 export function WeekSelector() {
   const { week, timezone } = useApp()
-  const { match, weekKey, weekMatches, now } = week
+  const { pathname } = useLocation()
+  // Administration › Match & dispos : les matchs annulés y restent visibles, pour les rétablir
+  const admin = pathname === '/admin'
+  const { weekKey, now } = week
+  const match = admin ? week.adminMatch : week.match
+  const weekMatches = admin ? week.weekAllMatches : week.weekMatches
   const bounds = weekBounds(weekKey)
   const phase = match ? matchPhase(match, now) : null
   const isNext = match && week.nextMatch?.id === match.id
@@ -33,8 +39,9 @@ export function WeekSelector() {
               aria-pressed={m.id === match?.id}
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
                 m.id === match?.id ? 'bg-cyan-400 text-slate-950' : 'bg-slate-800 text-slate-300'
-              }`}>
+              } ${m.cancelled_at ? 'line-through opacity-70' : ''}`}>
               Match {i + 1} · {formatShortDate(m.scheduled_at, timezone)} {formatTime(m.scheduled_at, timezone)}
+              {m.cancelled_at && <span className="no-underline"> (annulé)</span>}
             </button>
           ))}
         </div>
@@ -42,6 +49,7 @@ export function WeekSelector() {
 
       <p className="flex items-center justify-center gap-2 text-xs text-slate-400">
         {match ? `Coup d’envoi ${formatTime(match.scheduled_at, timezone)}` : 'Aucun match'}
+        {match?.cancelled_at && <Badge tone="rose">Annulé</Badge>}
         {phase === 'live' && <Badge tone="amber">En cours</Badge>}
         {phase === 'finished' && <Badge>Passé</Badge>}
         {phase === 'upcoming' && isNext && <Badge tone="emerald">Prochain match</Badge>}

@@ -6,7 +6,6 @@ import { nextMatchSlot } from '@/domain/matchSlots'
 import { formatShortDate, formatTime, isLocked, toInstant, weekBounds } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import { AvailabilitySettings } from './AvailabilitySettings'
-import { CancelledMatches } from './CancelledMatches'
 import { MvpMatchSetting } from './MvpMatchSetting'
 import { RescheduleForm } from './RescheduleForm'
 import { ResetUpcomingWeeks } from './ResetUpcomingWeeks'
@@ -14,7 +13,9 @@ import { ResetUpcomingWeeks } from './ResetUpcomingWeeks'
 export function MatchAdmin() {
   const { group, week, timezone } = useApp()
   const { busy, run } = useAction()
-  const { match, weekMatches, weekKey, now } = week
+  const { weekMatches, weekKey, now } = week
+  // Match choisi dans le bandeau, annulé compris (pour le rétablir)
+  const shown = week.adminMatch
   const kickoff = group.default_kickoff.slice(0, 5)
   const lastSlot = toInstant(weekBounds(weekKey).sunday, kickoff, timezone)
   const canAdd = weekMatches.length < group.max_matches_per_week && new Date(lastSlot) > now
@@ -35,20 +36,18 @@ export function MatchAdmin() {
       <p className="text-sm text-slate-400">
         Semaine et match choisis dans le bandeau du haut. Maximum {group.max_matches_per_week} match(s) par semaine (modifiable dans Réglages). Un match ajouté prend les valeurs par défaut de son rang, puis se décale si besoin dans « Date et heure du match ».
       </p>
-      {!match && <EmptyState>Aucun match cette semaine.</EmptyState>}
-      {match && isLocked(match, now) && (
+      {!shown && <EmptyState>Aucun match cette semaine.</EmptyState>}
+      {shown && isLocked(shown, now) && (
         <EmptyState>Ce match a commencé ou est passé : date et heure sont verrouillées.</EmptyState>
       )}
-      {match && !isLocked(match, now) && (
-        <RescheduleForm key={`r-${match.id}-${match.scheduled_at}`} match={match} />
+      {shown && !isLocked(shown, now) && (
+        <RescheduleForm key={`r-${shown.id}-${shown.scheduled_at}-${shown.cancelled_at ?? ''}`} match={shown} />
       )}
-      {/* Matchs annulés : « Date et heure du match » avec le bouton Rétablir */}
-      <CancelledMatches />
-      {match && !isLocked(match, now) && (
+      {shown && !shown.cancelled_at && !isLocked(shown, now) && (
         <>
-          <AvailabilitySettings key={`a-${match.id}`} match={match} />
+          <AvailabilitySettings key={`a-${shown.id}`} match={shown} />
           {/* Sans la migration 040, la colonne mvp_vote n'existe pas encore */}
-          {'mvp_vote' in match && <MvpMatchSetting key={`v-${match.id}-${String(match.mvp_vote)}`} match={match} />}
+          {'mvp_vote' in shown && <MvpMatchSetting key={`v-${shown.id}-${String(shown.mvp_vote)}`} match={shown} />}
         </>
       )}
       {canAdd && (
