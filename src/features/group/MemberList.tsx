@@ -54,7 +54,7 @@ export function MemberList() {
             : 'Aucun match joué'
           return (
             <li key={p.id} className="flex items-center gap-3 py-3">
-              <Avatar name={displayName(p)} src={roster.avatarOf(p.id)} />
+              <Avatar name={displayName(p)} src={roster.avatarOf(p.id)} president={p.is_president} />
               {/* Même gabarit pour tout le monde : nom (+ PRÉSIDENT, ADMIN) / surnom · poste / absence éventuelle / bilan */}
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-5">

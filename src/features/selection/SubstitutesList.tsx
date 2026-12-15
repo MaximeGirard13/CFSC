@@ -15,7 +15,7 @@ export function SubstitutesList({ draft, editable, apply }: SelectionProps) {
         {draft.substitutes.map((key, i) => (
           <li key={key} className="flex items-center gap-2 rounded-xl bg-slate-800 py-1 pr-1 pl-3 text-sm">
             <span className="text-xs font-bold text-amber-400">{i + 1}</span>
-            <Photo src={roster.photoOf(key)} />
+            <Photo src={roster.photoOf(key)} president={roster.isPresident(key)} />
             <span className="min-h-9 flex-1 content-center truncate font-semibold">{roster.nameOf(key)}</span>
             {editable && (
               <>

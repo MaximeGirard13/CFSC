@@ -102,7 +102,7 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
             </li>
             {keys.map((key) => (
               <li key={key} className="flex items-center gap-1.5">
-                <Photo src={roster.photoOf(key)} className="size-5" />
+                <Photo src={roster.photoOf(key)} president={roster.isPresident(key)} className="size-5" />
                 <span className="truncate">{roster.nameOf(key)}</span>
               </li>
             ))}

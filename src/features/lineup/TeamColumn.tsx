@@ -46,7 +46,7 @@ function PlayerChip({ id, className, picked, onPick }: {
         } ${drop.isOver && !drag.isDragging ? 'ring-2 ring-emerald-400' : ''} ${drag.isDragging ? 'opacity-80 shadow-2xl' : ''}`}
       >
         <span className="flex items-center justify-center gap-1.5">
-          <Photo src={roster.photoOf(id)} className="size-5" />
+          <Photo src={roster.photoOf(id)} president={roster.isPresident(id)} className="size-5" />
           <span className="truncate">{roster.nameOf(id)}</span>
         </span>
         <span className="block text-[10px] font-medium opacity-70">{roster.byId.get(id)?.position ?? 'Invité'}</span>

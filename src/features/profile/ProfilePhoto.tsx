@@ -42,7 +42,7 @@ export function ProfilePhoto() {
   return (
     <Card title="Ma photo">
       <div className="flex items-center gap-4">
-        <Avatar size="lg" name={displayName(me)} src={roster.avatarOf(me.id)} />
+        <Avatar size="lg" name={displayName(me)} src={roster.avatarOf(me.id)} president={me.is_president} />
         <div className="flex flex-1 flex-col items-start gap-2">
           <input ref={input} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
           <Button small variant="secondary" disabled={busy} onClick={() => input.current?.click()}>

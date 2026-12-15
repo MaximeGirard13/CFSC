@@ -17,7 +17,7 @@ export function BirthdaysCard() {
         {birthdays.map(({ player, date, daysUntil, age }) => (
           <li key={player.id} className="flex items-center justify-between gap-2 text-sm">
             <span className="flex min-w-0 items-center gap-2">
-              <Photo src={roster.avatarOf(player.id)} />
+              <Photo src={roster.avatarOf(player.id)} president={player.is_president} />
               <span>
                 <span className="font-semibold">{displayName(player)}</span>
                 <span className="text-slate-400"> · {formatDay(date)} · {age} ans</span>

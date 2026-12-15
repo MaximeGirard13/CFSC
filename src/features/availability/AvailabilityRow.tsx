@@ -24,7 +24,7 @@ export function AvailabilityRow({ player, status, past, isMe, editable, busy, on
     <li className={`rounded-2xl border p-3 ${isMe ? 'border-emerald-700 bg-slate-900' : 'border-slate-800 bg-slate-900/60'}`}>
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-sm font-semibold">
-          <Avatar name={displayName(player)} src={roster.avatarOf(player.id)} />
+          <Avatar name={displayName(player)} src={roster.avatarOf(player.id)} president={player.is_president} />
           <span>
             {displayName(player)}
             {isMe && <span className="text-emerald-400"> (moi)</span>}
