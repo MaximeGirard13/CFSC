@@ -113,39 +113,42 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
         <p className="mt-2 text-xs text-slate-400">Votants : {c.voterIds.map(roster.nameOf).join(', ')}</p>
       )}
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        {!locked && !hasFinal && (
-          <Button small variant={voted ? 'primary' : 'secondary'} disabled={busy} aria-pressed={voted}
-            onClick={() => void run(() => virtual
-              ? api.propose({ turquoise: c.team_turquoise, noire: c.team_noire }, c.title)
-              : api.toggleVote(c))}>
-            <ThumbsUp className="size-4" /> {voted ? 'Voté' : 'Voter'}
-          </Button>
-        )}
-        {!played && <WhatsAppShare image={image} logoUrl={group.logo_url} message={message} />}
-        {!virtual && me.is_admin && !locked && !hasFinal && !changed && (
-          <Button small variant="secondary" disabled={busy}
-            onClick={() => void run(() => api.setFinal(c.id), 'Compo définitive enregistrée : les votes sont fermés')}>
-            <Star className="size-4" /> Compo définitive
-          </Button>
-        )}
-        {!virtual && me.is_admin && !locked && c.is_final && (
-          <Button small variant="secondary" disabled={busy}
-            onClick={() => void run(() => api.invertFinal(c.id), 'Couleurs inversées')}>
-            <ArrowLeftRight className="size-4" /> Inverser les couleurs
-          </Button>
-        )}
-        {me.is_admin && !locked && c.is_final && (
-          <Button small variant="secondary" disabled={busy}
-            onClick={() => void run(() => api.unsetFinal(c.id), 'Compo définitive annulée : les votes sont rouverts')}>
-            <Undo2 className="size-4" /> Annuler la compo définitive
-          </Button>
-        )}
-        {!virtual && me.is_admin && played && (
-          <Button small variant="secondary" onClick={() => setArchiving(true)}>Archiver dans l’Historique</Button>
-        )}
+      {/* Actions en grille de 2 colonnes, mêmes largeurs ; la corbeille reste à droite */}
+      <div className="mt-3 flex items-start gap-2">
+        <div className="grid flex-1 grid-cols-2 gap-2 [&>*]:w-full [&>*]:text-center [&>*]:leading-tight">
+          {!locked && !hasFinal && (
+            <Button small variant={voted ? 'primary' : 'secondary'} disabled={busy} aria-pressed={voted}
+              onClick={() => void run(() => virtual
+                ? api.propose({ turquoise: c.team_turquoise, noire: c.team_noire }, c.title)
+                : api.toggleVote(c))}>
+              <ThumbsUp className="size-4" /> {voted ? 'Voté' : 'Voter'}
+            </Button>
+          )}
+          {!played && <WhatsAppShare image={image} logoUrl={group.logo_url} message={message} />}
+          {!virtual && me.is_admin && !locked && !hasFinal && !changed && (
+            <Button small variant="secondary" disabled={busy}
+              onClick={() => void run(() => api.setFinal(c.id), 'Compo définitive enregistrée : les votes sont fermés')}>
+              <Star className="size-4" /> Compo définitive
+            </Button>
+          )}
+          {!virtual && me.is_admin && !locked && c.is_final && (
+            <Button small variant="secondary" disabled={busy}
+              onClick={() => void run(() => api.invertFinal(c.id), 'Couleurs inversées')}>
+              <ArrowLeftRight className="size-4" /> Inverser les couleurs
+            </Button>
+          )}
+          {me.is_admin && !locked && c.is_final && (
+            <Button small variant="secondary" disabled={busy}
+              onClick={() => void run(() => api.unsetFinal(c.id), 'Compo définitive annulée : les votes sont rouverts')}>
+              <Undo2 className="size-4" /> Annuler la compo définitive
+            </Button>
+          )}
+          {!virtual && me.is_admin && played && (
+            <Button small variant="secondary" onClick={() => setArchiving(true)}>Archiver dans l’Historique</Button>
+          )}
+        </div>
         {!virtual && !locked && (me.is_admin || c.author_player_id === me.id) && (
-          <Button small variant="ghost" disabled={busy} aria-label="Supprimer la compo"
+          <Button small variant="ghost" className="shrink-0" disabled={busy} aria-label="Supprimer la compo"
             onClick={() => void remove()}>
             <Trash2 className="size-4" />
           </Button>
