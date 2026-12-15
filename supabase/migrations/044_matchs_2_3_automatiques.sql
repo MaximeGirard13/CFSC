@@ -1,4 +1,4 @@
--- 043 : les matchs 2 et 3 réglés dans Administration › Réglages sont créés automatiquement chaque semaine,
+-- 044 : les matchs 2 et 3 réglés dans Administration › Réglages sont créés automatiquement chaque semaine,
 -- comme le match 1, dans la limite de « Nombre de matchs max / semaine » (seulement s'ils sont réglés).
 --
 -- - Un match 2 ou 3 n'est créé que si l'ouverture de ses dispos est encore à venir : jamais d'annonce
