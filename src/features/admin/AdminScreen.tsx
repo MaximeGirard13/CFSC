@@ -9,8 +9,8 @@ import { MatchAdmin } from './MatchAdmin'
 
 const tabs = [
   { id: 'match', label: 'Match & dispos' },
-  { id: 'members', label: 'Membres' },
   { id: 'settings', label: 'Réglages' },
+  { id: 'members', label: 'Membres' },
   { id: 'gdpr', label: 'RGPD' },
 ] as const
 

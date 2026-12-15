@@ -75,11 +75,6 @@ export function GroupSettings() {
     }, 'Réglages enregistrés')
   }
 
-  const numberInput = (key: 'max_matches_per_week', min: number, max: number) => (
-    <Input type="number" inputMode="numeric" required min={min} max={max} value={form[key]}
-      onChange={(e) => set({ [key]: Number(e.target.value) })} />
-  )
-
   return (
     <form onSubmit={save} className="space-y-4">
       <GroupLogo />
@@ -104,9 +99,14 @@ export function GroupSettings() {
         </div>
       </Card>
       <Card title="Matchs (valeurs par défaut)">
-        <Field label="Nombre de matchs max / semaine"
-          hint={`De 1 à ${MAX_MATCHES_PER_WEEK}. Seul le match 1 est créé automatiquement chaque semaine ; les autres s’ajoutent dans Match & dispos.`}>
-          {numberInput('max_matches_per_week', 1, MAX_MATCHES_PER_WEEK)}
+        <Field label="Matchs par semaine"
+          hint="Chaque match réglé ci-dessous est créé automatiquement toutes les semaines.">
+          <Select value={form.max_matches_per_week}
+            onChange={(e) => set({ max_matches_per_week: Number(e.target.value) })}>
+            {Array.from({ length: MAX_MATCHES_PER_WEEK }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>{n === 1 ? '1 match' : `${n} matchs`}</option>
+            ))}
+          </Select>
         </Field>
         {slots.slice(0, form.max_matches_per_week).map((slot, i) => (
           <SlotFields key={i} title={`Match ${i + 1}`} slot={slot} onChange={(patch) => setSlotAt(i, patch)} />
