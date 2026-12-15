@@ -8,6 +8,11 @@ export const pushSupported = () =>
   typeof window !== 'undefined' && window.isSecureContext &&
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 
+export const isIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
+export const isInstalled = () =>
+  window.matchMedia?.('(display-mode: standalone)').matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true
+
 /** Vrai si cet appareil a activé le push : l'appli n'affiche alors pas la notification en double */
 export const pushEnabledHere = () => localStorage.getItem(FLAG) === '1'
 

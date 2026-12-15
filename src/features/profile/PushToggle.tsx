@@ -2,12 +2,7 @@ import { useEffect, useState } from 'react'
 import { Toggle } from '@/components/ui/forms'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
-import { currentSubscription, disablePush, enablePush, pushSupported } from '@/services/push'
-
-const isIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
-const isInstalled = () =>
-  window.matchMedia('(display-mode: standalone)').matches ||
-  (navigator as Navigator & { standalone?: boolean }).standalone === true
+import { currentSubscription, disablePush, enablePush, isInstalled, isIphone, pushSupported } from '@/services/push'
 
 /** Interrupteur : recevoir les notifications sur ce téléphone, même appli fermée */
 export function PushToggle() {
