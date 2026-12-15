@@ -15,6 +15,8 @@ export type MatchSlot = {
   weekday: number; kickoff: string; duration_min: number
   /** Ouverture automatique des dispos de ce match (migration 039) */
   open_days_before: number; open_time: string
+  /** Vote « Homme du match » par défaut pour ce match (migration 040) */
+  mvp_vote?: boolean
 }
 
 export type GroupRow = {
@@ -63,6 +65,8 @@ export type MatchRow = {
   availability_reminded_at: string | null; created_at: string
   /** Rang du match dans la semaine : 1, 2 ou 3 (migration 039) */
   slot?: number
+  /** Vote « Homme du match » : null = valeur par défaut du rang (migration 040) */
+  mvp_vote?: boolean | null
 }
 
 export type EarlyAccessRow = { match_id: string; player_id: string }
