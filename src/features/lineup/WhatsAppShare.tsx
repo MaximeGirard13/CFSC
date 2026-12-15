@@ -19,7 +19,11 @@ const deviceSharesFiles = () => typeof navigator.share === 'function' && typeof 
  * - sinon : lien WhatsApp avec le message texte, plus un lien pour télécharger l'image ;
  * - en cas d'échec, message clair et repli sur le message texte, jamais bloqué.
  */
-export function WhatsAppShare({ image, logoUrl, message }: { image: CompositionImageData; logoUrl: string | null; message: string }) {
+export function WhatsAppShare({ image, logoUrl, message, caption }: {
+  image: CompositionImageData; logoUrl: string | null; message: string
+  /** Texte envoyé avec l'image (compo définitive) */
+  caption?: string
+}) {
   const toast = useToast()
   const [state, setState] = useState<ImageState>({ status: 'pending' })
   const imageKey = JSON.stringify(image)
@@ -45,7 +49,7 @@ export function WhatsAppShare({ image, logoUrl, message }: { image: CompositionI
   }, [imageKey, logoUrl])
 
   const share = async (file: File) => {
-    const outcome = await shareCompositionImage(file, message)
+    const outcome = await shareCompositionImage(file, message, { caption })
     if (outcome === 'error') toast('Le partage de l’image a échoué : WhatsApp s’ouvre avec le message texte.', 'error')
   }
 

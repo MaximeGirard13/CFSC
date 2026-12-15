@@ -1,5 +1,5 @@
 import { MAX_STARTERS } from './selection'
-import { formatLongDate, formatTime } from './weeks'
+import { formatDayMonth, formatLongDate, formatTime } from './weeks'
 
 type Context = { kickoff: string; timezone: string; venue: string; address: string }
 
@@ -34,6 +34,10 @@ export function compositionMessage(context: Context, title: string, turquoise: s
     ...numbered(noire),
   ].join('\n')
 }
+
+/** Légende de l'image de la compo définitive : « Voici la compo définitive pour le mercredi 9 décembre » */
+export const finalCompositionCaption = (kickoff: string, timezone: string) =>
+  `Voici la compo définitive pour le ${formatDayMonth(kickoff, timezone)}`
 
 export const availabilityOpenMessage = (context: Context, link: string) =>
   [

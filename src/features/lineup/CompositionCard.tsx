@@ -7,7 +7,7 @@ import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { playersChanged, type PastLineup } from '@/domain/lineup'
 import type { SlotKey } from '@/domain/selection'
-import { compositionMessage } from '@/domain/whatsapp'
+import { compositionMessage, finalCompositionCaption } from '@/domain/whatsapp'
 import { formatLongDate, formatShortDateWithYear, formatTime } from '@/domain/weeks'
 import type { Composition, useCompositions } from '@/hooks/useCompositions'
 import type { MatchRow } from '@/types/database.types'
@@ -40,10 +40,15 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
   const hasFinal = api.compositions.some((x) => x.is_final)
   const voted = c.voterIds.includes(me.id)
   const changed = playersChanged({ turquoise: c.team_turquoise, noire: c.team_noire }, starters)
-  const message = compositionMessage(
-    { kickoff: match.scheduled_at, timezone, venue: group.venue_name, address: group.venue_address },
-    c.title, turquoise, noire,
-  )
+  // Compo définitive : l'image part avec « Voici la compo définitive pour le mercredi 9 décembre »
+  const caption = c.is_final ? finalCompositionCaption(match.scheduled_at, timezone) : undefined
+  const message = [
+    ...(caption ? [caption, ''] : []),
+    compositionMessage(
+      { kickoff: match.scheduled_at, timezone, venue: group.venue_name, address: group.venue_address },
+      c.title, turquoise, noire,
+    ),
+  ].join('\n')
   const date = formatLongDate(match.scheduled_at, timezone)
   const image: CompositionImageData = {
     groupName: group.name,
@@ -124,7 +129,7 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
               <ThumbsUp className="size-4" /> {voted ? 'Voté' : 'Voter'}
             </Button>
           )}
-          {!played && <WhatsAppShare image={image} logoUrl={group.logo_url} message={message} />}
+          {!played && <WhatsAppShare image={image} logoUrl={group.logo_url} message={message} caption={caption} />}
           {!virtual && me.is_admin && !locked && !hasFinal && !changed && (
             <Button small variant="secondary" disabled={busy}
               onClick={() => void run(() => api.setFinal(c.id), 'Compo définitive enregistrée : les votes sont fermés')}>

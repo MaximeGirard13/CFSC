@@ -200,15 +200,16 @@ function openWhatsApp(text: string) {
 }
 
 /**
- * Partage l'image via le menu du téléphone ; si ce n'est pas possible, ouvre WhatsApp avec le message texte.
+ * Partage l'image via le menu du téléphone (avec `caption` comme texte, s'il y en a une) ; si ce n'est pas
+ * possible, ouvre WhatsApp avec le message texte.
  * Une annulation dans le menu de partage ne déclenche rien d'autre ; un refus renvoie 'error' (après le repli).
  */
 export async function shareCompositionImage(file: File | null, fallbackText: string, {
-  nav = navigator as Partial<ShareNavigator>, fallback = openWhatsApp,
-}: { nav?: Partial<ShareNavigator>; fallback?: (text: string) => void } = {}) {
+  nav = navigator as Partial<ShareNavigator>, fallback = openWhatsApp, caption,
+}: { nav?: Partial<ShareNavigator>; fallback?: (text: string) => void; caption?: string } = {}) {
   if (file && canShareFile(file, nav)) {
     try {
-      await nav.share!({ files: [file] })
+      await nav.share!(caption ? { files: [file], text: caption } : { files: [file] })
       return 'shared' as const
     } catch (e) {
       if ((e as { name?: string } | null)?.name === 'AbortError') return 'cancelled' as const
