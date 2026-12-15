@@ -708,4 +708,31 @@ export async function scenarios(t) {
   t.check('match 2 : ouverture recalculée quand ses réglages changent', new Date(m2b.availability_opens_at).getTime() === new Date(expected2).getTime())
   await t.admin('delete from matches where group_id = $1 and slot = 2', [GROUP])
   await t.admin(`update groups set max_matches_per_week = 1, extra_matches = '[]' where id = $1`, [GROUP])
+
+  // 041 : titre de président, une seule personne par groupe
+  await t.admin(`insert into players (group_id, first_name, email) values ($1, 'Paul', 'paul@example.com')`, [GROUP])
+  const paul = await signUp('paul@example.com')
+  const paulId = await playerOf(paul)
+  const [{ id: aliceId }] = await t.admin(`select id from players where first_name = 'Alex' and deleted_at is null`)
+  await t.rejects('membre : ne peut pas se proclamer président (direct)', paul,
+    'update players set is_president = true where id = $1', [paulId])
+  await t.rejects('membre : ne peut pas se proclamer président (RPC)', paul, 'select set_president($1, $2)', [GROUP, paulId])
+  await t.rejects('admin : pas de président en direct non plus', boss,
+    'update players set is_president = true where id = $1', [paulId])
+  await t.as(boss, 'select set_president($1, $2)', [GROUP, paulId])
+  const presidents = async () => (await t.admin('select id from players where group_id = $1 and is_president', [GROUP])).map((r) => r.id)
+  t.check('admin : désigne le président', (await presidents()).join() === paulId)
+  t.check('annuaire : titre visible',
+    (await t.as(paul, 'select is_president from players_directory where id = $1', [paulId]))[0]?.is_president === true)
+  t.check('un seul président par groupe (garanti par la base)', await t.admin(
+    'update players set is_president = true where id = $1', [aliceId]).then(() => false, () => true))
+  await t.as(paul, 'select set_president($1, $2)', [GROUP, aliceId])
+  t.check('président : transmet son titre', (await presidents()).join() === aliceId)
+  await t.rejects('ancien président : ne peut plus le reprendre', paul, 'select set_president($1, $2)', [GROUP, paulId])
+  await t.rejects('pas de président hors du groupe', boss, 'select set_president($1, gen_random_uuid())', [GROUP])
+  await t.as(boss, `select remove_player($1, 'départ')`, [aliceId])
+  t.check('membre retiré : perd le titre', (await presidents()).length === 0)
+  await t.as(boss, 'select set_president($1, $2)', [GROUP, paulId])
+  await t.as(boss, 'select set_president($1, null)', [GROUP])
+  t.check('admin : retire le titre', (await presidents()).length === 0)
 }

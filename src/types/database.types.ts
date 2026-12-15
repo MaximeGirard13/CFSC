@@ -28,6 +28,8 @@ export type GroupRow = {
   extra_matches?: MatchSlot[]
   default_open_weekday: number; default_open_time: string; open_days_before: number; video_share_url: string | null
   contact_email: string | null
+  /** Abréviation du club, pour le titre « Président CFSC » (migration 041) */
+  short_name?: string | null
   invite_code: string; timezone: string; is_default: boolean; roster_version: number; created_at: string
 }
 
@@ -39,6 +41,8 @@ export type DirectoryRow = {
   is_long_absent: boolean; long_absent_since: string | null; long_absent_until: string | null
   is_injured: boolean; injured_since: string | null; injured_until: string | null
   email: string | null; has_account: boolean
+  /** Président du club : une seule personne par groupe (migration 041) */
+  is_president?: boolean
 }
 
 export type PlayerRow = Omit<DirectoryRow, 'has_account'> & {
@@ -168,6 +172,7 @@ export type Database = {
       }, null>
       approve_account_request: Fn<{ p_request_id: string; p_merge_player_id: string | null }, string>
       reject_account_request: Fn<{ p_request_id: string }, null>
+      set_president: Fn<{ p_group_id: string; p_player_id: string | null }, null>
       remove_player: Fn<{ p_player_id: string; p_reason: string }, null>
       bulk_create_players: Fn<{ p_group_id: string; p_names: string[] }, number>
       regenerate_invite_code: Fn<{ p_group_id: string }, string>

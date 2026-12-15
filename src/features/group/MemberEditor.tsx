@@ -5,6 +5,7 @@ import { Field, Input, PositionSelect, Toggle } from '@/components/ui/forms'
 import { Modal } from '@/components/ui/Modal'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
+import { findPresident, presidentTitle } from '@/domain/president'
 import { removeAvatarFile } from '@/lib/avatars'
 import { supabase, unwrap } from '@/lib/supabase'
 import type { DirectoryRow, PlayerPosition } from '@/types/database.types'
@@ -23,12 +24,17 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
     is_admin: player?.is_admin ?? false,
     is_long_absent: player?.is_long_absent ?? false,
     long_absent_until: player?.long_absent_until ?? '',
+    is_president: player?.is_president ?? false,
   })
   const [reason, setReason] = useState('')
   const { busy, run } = useAction()
   const [confirm, confirmDialog] = useConfirm()
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
   const locked = player?.is_protected_default ?? false
+  const title = presidentTitle(group)
+  const president = findPresident(roster.players)
+  // Colonne absente tant que la migration 041 n'est pas lancée : on n'affiche pas l'option
+  const presidentReady = roster.players.some((p) => 'is_president' in p)
 
   const done = async (ok: boolean) => {
     if (!ok) return
@@ -38,22 +44,26 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
+    const { is_president, ...fields } = form
     const values = {
-      ...form,
+      ...fields,
       last_name: form.last_name.trim() || null,
       nickname: form.nickname.trim() || null,
       email: form.email.trim() || null,
       birth_date: form.birth_date || null,
       long_absent_until: form.long_absent_until || null,
     }
-    await done(await run(
-      () => unwrap(
+    await done(await run(async () => {
+      await unwrap(
         player
           ? supabase.from('players').update(values).eq('id', player.id)
           : supabase.from('players').insert({ ...values, group_id: group.id }),
-      ),
-      'Fiche enregistrée',
-    ))
+      )
+      // Le titre ne passe que par la fonction dédiée (une seule personne, contrôlée par la base)
+      if (player && is_president !== Boolean(player.is_president)) {
+        await unwrap(supabase.rpc('set_president', { p_group_id: group.id, p_player_id: is_president ? player.id : null }))
+      }
+    }, 'Fiche enregistrée'))
   }
 
   const remove = async () => {
@@ -91,6 +101,13 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
           <Input type="date" value={form.birth_date} onChange={(e) => set({ birth_date: e.target.value })} />
         </Field>
         <Toggle label="Administrateur" checked={form.is_admin} disabled={locked} onChange={(v) => set({ is_admin: v })} />
+        {player && presidentReady && (
+          <Toggle label={title}
+            description={form.is_president && president && president.id !== player.id
+              ? `Une seule personne : ${president.first_name} perdra le titre.`
+              : 'Une seule personne dans le groupe. Elle pourra le transmettre elle-même depuis Mon compte.'}
+            checked={form.is_president} onChange={(v) => set({ is_president: v })} />
+        )}
         {player?.is_injured && (
           <p className="text-xs text-amber-300">Blessure déclarée par le joueur : lui seul peut la modifier.</p>
         )}

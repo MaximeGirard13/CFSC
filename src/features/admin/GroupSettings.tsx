@@ -31,6 +31,7 @@ export function GroupSettings() {
     mvp_vote_enabled: group.mvp_vote_enabled,
     video_share_url: group.video_share_url ?? '',
     contact_email: group.contact_email ?? '',
+    short_name: group.short_name ?? '',
   })
   // Matchs 2 et 3 : gardés même si le maximum baisse, pour les retrouver s'il remonte
   const [extra, setExtra] = useState<MatchSlot[]>(() => matchSlots(group).slice(1))
@@ -63,10 +64,13 @@ export function GroupSettings() {
     void run(async () => {
       const video_share_url = form.video_share_url.trim() || null
       const contact_email = form.contact_email.trim() || null
+      const { short_name, ...rest } = form
+      // Sans la migration 041, la colonne short_name n'existe pas encore : on ne l'envoie pas
+      const abbr = 'short_name' in group ? { short_name: short_name.trim() || null } : {}
       if (contact_email && !isContactEmail(contact_email)) throw new Error('Adresse email de contact invalide')
       // Sans la migration 038, la colonne extra_matches n'existe pas encore : on ne l'envoie pas
       const slots = 'extra_matches' in group ? { extra_matches: extra } : {}
-      await unwrap(supabase.from('groups').update({ ...form, ...slots, video_share_url, contact_email }).eq('id', group.id))
+      await unwrap(supabase.from('groups').update({ ...rest, ...slots, ...abbr, video_share_url, contact_email }).eq('id', group.id))
       await Promise.all([refreshSession(), refreshEditorContact()])
     }, 'Réglages enregistrés')
   }
@@ -84,6 +88,11 @@ export function GroupSettings() {
           <Field label="Nom du groupe">
             <Input required value={form.name} onChange={(e) => set({ name: e.target.value })} />
           </Field>
+          {'short_name' in group && (
+            <Field label="Abréviation du club" hint="Sert au titre « Président … » (ex. CFSC).">
+              <Input maxLength={12} value={form.short_name} onChange={(e) => set({ short_name: e.target.value })} />
+            </Field>
+          )}
           <Field label="Nom du complexe">
             <Input value={form.venue_name} onChange={(e) => set({ venue_name: e.target.value })} />
           </Field>
