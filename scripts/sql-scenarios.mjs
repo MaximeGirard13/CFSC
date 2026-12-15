@@ -697,7 +697,7 @@ export async function scenarios(t) {
     [GROUP, JSON.stringify([{ weekday: 5, kickoff: '20:00', duration_min: 60, open_days_before: 1, open_time: '12:00' }])])
   const [{ wk }] = await t.admin(`select (date_trunc('week', now())::date + 72) as wk`)
   const [{ at }] = await t.admin(`select ((($1::date + 2) + time '20:00') at time zone 'Europe/Paris') as at`, [wk])
-  // 043 a pu créer ce match 2 tout seul : on le refait à la main pour vérifier l'ouverture
+  // 044 a pu créer ce match 2 tout seul : on le refait à la main pour vérifier l'ouverture
   await t.admin('delete from matches where group_id = $1 and week_key = $2 and slot > 1', [GROUP, wk])
   const [m2] = await t.as(boss, `insert into matches (group_id, week_key, scheduled_at, slot) values ($1, $2, $3, 2)
     returning id, availability_opens_at`, [GROUP, wk, at])
@@ -751,7 +751,7 @@ export async function scenarios(t) {
     g42.short_name === 'CFSC' && g42.max_matches_per_week === 2 && g42.extra_matches.length === 1)
   await t.admin(`update groups set max_matches_per_week = 1, extra_matches = '[]' where id = $1`, [GROUP])
 
-  // 043 : matchs 2 et 3 créés automatiquement chaque semaine s'ils sont réglés
+  // 044 : matchs 2 et 3 créés automatiquement chaque semaine s'ils sont réglés
   const [{ w5 }] = await t.admin(`select (date_trunc('week', now())::date + 2 + 35) as w5`)
   await t.as(boss, 'select ensure_week_matches($1, $2)', [GROUP, w5])
   const slotsOf = async (wk) => (await t.admin(
