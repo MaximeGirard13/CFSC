@@ -89,7 +89,7 @@ export function GroupSettings() {
             <Input required value={form.name} onChange={(e) => set({ name: e.target.value })} />
           </Field>
           {'short_name' in group && (
-            <Field label="Abréviation du club" hint="Sert au titre « Président … » (ex. CFSC).">
+            <Field label="Abréviation du club" hint="Sert au titre « Président … » (ex. CSC).">
               <Input maxLength={12} value={form.short_name} onChange={(e) => set({ short_name: e.target.value })} />
             </Field>
           )}
