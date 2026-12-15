@@ -100,7 +100,7 @@ describe('Compos : avant la compo définitive', () => {
     expect(api.propose).toHaveBeenCalledOnce()
     const [teams] = api.propose.mock.calls[0] as unknown as [{ turquoise: string[]; noire: string[] }]
     expect([...teams.turquoise, ...teams.noire].sort()).toEqual([...ten].sort())
-    expect(await screen.findByText('Compo proposée')).toBeTruthy()
+    expect(await screen.findByText(/^Compo proposée, sans vote/)).toBeTruthy()
   })
 
   it('prévient quand la répartition existe déjà : proposer = voter pour elle', async () => {
@@ -111,7 +111,7 @@ describe('Compos : avant la compo définitive', () => {
     const api = mockHooks([compo('a', { title: 'Compo de Chris 1', team_turquoise: odd, team_noire: even, voterIds: ['p1'] })])
     api.propose.mockResolvedValue({ duplicate: true })
     renderTab()
-    expect(screen.getByText(/ajoute ton vote à cette compo au lieu d’en créer une nouvelle/)).toBeTruthy()
+    expect(screen.getByText(/tu votes pour elle au lieu d’en créer une nouvelle/)).toBeTruthy()
     expect(screen.getByText(/existe déjà : « Compo de Chris 1 » \(1 vote\)/)).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: 'Titre de la compo' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Voter pour cette compo' }))

@@ -62,7 +62,7 @@ export function LineupEditor({ starters, remaining = null, onPropose, existing =
       const { duplicate } = await onPropose(teams, title)
       toast(duplicate
         ? `Cette répartition existait déjà${same ? ` (« ${same.title} »)` : ''} : ton vote y a été ajouté, pas de nouvelle compo`
-        : 'Compo proposée')
+        : 'Compo proposée, sans vote : vote pour elle si tu la soutiens')
       setTitle('')
     })
 
@@ -74,8 +74,8 @@ export function LineupEditor({ starters, remaining = null, onPropose, existing =
         </Button>
       }>
       <p className="mb-2 text-xs text-slate-400">
-        Glisse un joueur sur un autre, ou touche-les l’un après l’autre. Si ta répartition a déjà été proposée,
-        « Proposer » ajoute ton vote à cette compo au lieu d’en créer une nouvelle.
+        Glisse un joueur sur un autre, ou touche-les l’un après l’autre. Une nouvelle compo démarre à 0 vote,
+        y compris le tien. Si ta répartition a déjà été proposée, tu votes pour elle au lieu d’en créer une nouvelle.
       </p>
       <DndContext sensors={sensors} onDragEnd={drop}>
         <div className="grid grid-cols-2 gap-2">
