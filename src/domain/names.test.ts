@@ -27,3 +27,13 @@ describe('recherche de membres', () => {
     expect(matchesSearch({ first_name: 'Seb', last_name: null, nickname: null }, 'alex')).toBe(false)
   })
 })
+
+describe('ordre alphabétique', () => {
+  it('ignore accents et casse, et prend le surnom en priorité', async () => {
+    const { compareByName } = await import('./names')
+    const list = [
+      { first_name: 'Zoé' }, { first_name: 'émile' }, { first_name: 'Eric', nickname: 'Rico' }, { first_name: 'Alex' },
+    ]
+    expect([...list].sort(compareByName).map((p) => p.nickname || p.first_name)).toEqual(['Alex', 'émile', 'Rico', 'Zoé'])
+  })
+})

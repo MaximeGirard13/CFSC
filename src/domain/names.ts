@@ -30,3 +30,13 @@ export function matchesSearch(
   const haystack = foldText([p.first_name, p.last_name, p.nickname].filter(Boolean).join(' '))
   return words.every((w) => haystack.includes(w))
 }
+
+/** Ordre alphabétique sur le nom affiché (surnom sinon prénom), sans tenir compte des accents ni de la casse */
+export function compareByName(
+  a: { first_name: string; nickname?: string | null },
+  b: { first_name: string; nickname?: string | null },
+) {
+  const name = (p: { first_name: string; nickname?: string | null }) => p.nickname || p.first_name
+  return name(a).localeCompare(name(b), 'fr', { sensitivity: 'base', numeric: true })
+    || a.first_name.localeCompare(b.first_name, 'fr', { sensitivity: 'base' })
+}

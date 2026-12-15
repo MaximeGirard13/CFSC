@@ -1,6 +1,7 @@
-import { Pencil, Search, UserPlus, X } from 'lucide-react'
+import { Pencil, UserPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Avatar, Badge, Button, Card } from '@/components/ui/basics'
+import { SearchField } from '@/components/ui/SearchField'
 import { useApp } from '@/context/AppContext'
 import { absenceOn } from '@/domain/availability'
 import { matchesSearch } from '@/domain/names'
@@ -33,22 +34,7 @@ export function MemberList() {
         </Button>
       )}
     >
-      <div role="search" className="relative mb-1">
-        <label htmlFor="member-search" className="sr-only">Rechercher un membre</label>
-        <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
-        <input
-          id="member-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Escape') setQuery('') }}
-          placeholder="Rechercher un membre" autoComplete="off" enterKeyHint="search"
-          className="min-h-10 w-full rounded-xl border border-slate-700 bg-slate-950 pl-9 pr-10 text-sm text-slate-100 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
-        />
-        {searching && (
-          <button type="button" aria-label="Effacer la recherche" onClick={() => setQuery('')}
-            className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full p-2 text-slate-400 hover:bg-slate-800">
-            <X className="size-4" />
-          </button>
-        )}
-      </div>
+      <SearchField id="member-search" label="Rechercher un membre" value={query} onChange={setQuery} />
       {searching && (
         <p aria-live="polite" className="py-2 text-xs text-slate-400">
           {shown.length === 0
