@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compositionMessage, selectionMessage } from './whatsapp'
+import { compositionMessage, finalCompositionCaption, selectionMessage } from './whatsapp'
 
 const context = { kickoff: '2026-12-16T18:30:00Z', timezone: 'Europe/Paris', venue: 'Five Club', address: '1 rue du Stade' }
 const names = (n: number) => Array.from({ length: n }, (_, i) => `J${i + 1}`)
@@ -26,5 +26,13 @@ describe('message WhatsApp des compos', () => {
     expect(text).toContain('🟩👕 *Turquoises*\n1. Alice')
     expect(text).toContain('⬛👕 *Noirs*\n1. Bob')
     expect(text).not.toContain('Noires')
+  })
+})
+
+describe('légende de la compo définitive', () => {
+  it('donne le jour et la date du match, heure de Paris, sans l’année', () => {
+    expect(finalCompositionCaption('2026-12-09T18:30:00Z', 'Europe/Paris')).toBe('Voici la compo définitive pour le mercredi 9 décembre')
+    // Match 2/3 un autre jour ; 23h30 UTC = jeudi 00h30 à Paris
+    expect(finalCompositionCaption('2026-12-16T23:30:00Z', 'Europe/Paris')).toBe('Voici la compo définitive pour le jeudi 17 décembre')
   })
 })

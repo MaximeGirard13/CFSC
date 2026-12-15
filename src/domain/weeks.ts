@@ -69,6 +69,10 @@ const format = (instant: string, timezone: string, options: Intl.DateTimeFormatO
 export const formatLongDate = (instant: string, timezone: string) =>
   format(instant, timezone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
+/** Jour de la semaine, jour et mois, sans l'année (« mercredi 9 décembre ») */
+export const formatDayMonth = (instant: string, timezone: string) =>
+  format(instant, timezone, { weekday: 'long', day: 'numeric', month: 'long' })
+
 export const formatShortDate = (instant: string, timezone: string) =>
   format(instant, timezone, { weekday: 'short', day: 'numeric', month: 'short' })
 

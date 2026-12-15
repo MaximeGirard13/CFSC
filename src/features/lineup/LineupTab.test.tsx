@@ -322,6 +322,22 @@ describe('Compos : après le coup d’envoi', () => {
     }
   })
 
+  it('partage la compo définitive avec le message « Voici la compo définitive pour le … »', async () => {
+    const file = new File(['png'], 'compo.png', { type: 'image/png' })
+    image.build.mockResolvedValue(file)
+    const share = vi.fn(async () => {})
+    Object.assign(navigator, { canShare: () => true, share })
+    try {
+      mockHooks([compo('a', { is_final: true })])
+      renderTab()
+      await user.click(await within(card('Compo a')).findByRole('button', { name: 'WhatsApp' }))
+      expect(share).toHaveBeenCalledWith({ files: [file], text: 'Voici la compo définitive pour le mercredi 16 décembre' })
+    } finally {
+      delete (navigator as Partial<Navigator>).canShare
+      delete (navigator as Partial<Navigator>).share
+    }
+  })
+
   it('sans partage de fichier, garde le message texte et propose de télécharger l’image', async () => {
     image.build.mockResolvedValue(new File(['png'], 'compo.png', { type: 'image/png' }))
     mockHooks([compo('a')])
