@@ -124,6 +124,9 @@ export async function scenarios(t) {
   const [first] = await t.as(member, propose, [match.id, ...teams])
   const [second] = await t.as(boss, propose, [match.id, ...teams])
   t.check('anti-doublon : même compo = vote', second.r.duplicate && second.r.id === first.r.id)
+  t.check('proposer ne vote pas, proposer un doublon vote',
+    (await t.admin('select player_id from composition_votes')).map((v) => v.player_id).join() === bossId)
+  await t.as(member, 'insert into composition_votes (composition_id, player_id) values ($1, $2)', [first.r.id, memberId])
   t.check('2 votes', (await t.admin('select * from composition_votes')).length === 2)
 
   // Limite : 3 compos par membre et par match, l'admin reste libre
@@ -256,7 +259,8 @@ export async function scenarios(t) {
   const publishAgain = (keys) => t.as(boss, 'select publish_selection($1, $2)', [again.id, JSON.stringify(keys.map(asEntry))])
   const compos = () => t.admin('select id, is_system, is_final from compositions where match_id = $1', [again.id])
   const swappedTeams = [[pastTeams[1][0], ...pastTeams[0].slice(1)], [pastTeams[0][0], ...pastTeams[1].slice(1)]]
-  await t.as(member, propose, [again.id, ...swappedTeams.map((x) => JSON.stringify(x))])
+  const [mineAgain] = await t.as(member, propose, [again.id, ...swappedTeams.map((x) => JSON.stringify(x))])
+  await t.as(member, 'insert into composition_votes (composition_id, player_id) values ($1, $2)', [mineAgain.r.id, memberId])
   await publishAgain([...pastTeams[1], ...pastTeams[0]].reverse())
   t.check('republier les mêmes 10 : compos et votes gardés', (await compos()).length === 2 &&
     (await t.admin('select 1 from composition_votes v join compositions c on c.id = v.composition_id where c.match_id = $1', [again.id])).length === 1)
