@@ -29,9 +29,9 @@ const now = new Date('2026-12-14T10:00:00Z')
 const cancelled = match({ cancelled_at: '2026-12-13T10:00:00Z' })
 const app = setApp()
 
-const show = (matches: ReturnType<typeof match>[], weekMatches: ReturnType<typeof match>[] = []) => {
+const show = (matches: ReturnType<typeof match>[], weekMatches: ReturnType<typeof match>[] = [], isAdmin = true) => {
   setApp({
-    me: me({ is_admin: true }),
+    me: me({ is_admin: isAdmin }),
     group: { ...app.group, max_matches_per_week: 1 },
     week: { matches, weekMatches, weekKey: '2026-12-16', now, refresh, selectMatch } as never,
   })
@@ -45,7 +45,13 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe('Admin : rétablir un match annulé', () => {
+describe('Dispos : rétablir un match annulé', () => {
+  it('un membre voit l’annulation mais pas le bouton', () => {
+    show([cancelled], [], false)
+    expect(screen.getByText('Match annulé')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Rétablir le match/ })).toBeNull()
+  })
+
   it('ne montre rien sans match annulé à venir', () => {
     const { container } = show([match(), match({ id: 'old', cancelled_at: '2026-12-01T00:00:00Z', scheduled_at: '2026-12-09T18:30:00Z', week_key: '2026-12-16' })])
     expect(container.innerHTML).toBe('')
@@ -73,6 +79,6 @@ describe('Admin : rétablir un match annulé', () => {
   it('bloque si la semaine a déjà son maximum de matchs', () => {
     show([cancelled, match({ id: 'm2' })], [match({ id: 'm2' })])
     expect((screen.getByRole('button', { name: /Rétablir le match/ }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText(/annule ou décale l’autre match d’abord/)).toBeTruthy()
+    expect(screen.getByText(/annule l’autre match d’abord/)).toBeTruthy()
   })
 })
