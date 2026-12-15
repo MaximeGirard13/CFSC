@@ -1,6 +1,7 @@
 import { EmptyState, Spinner } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
-import { MAX_COMPOSITIONS_PER_MEMBER, pastLineupsFor } from '@/domain/lineup'
+import { useEffect, useRef, useState } from 'react'
+import { MAX_COMPOSITIONS_PER_MEMBER, pastLineupsFor, teamsSignature } from '@/domain/lineup'
 import { MAX_STARTERS } from '@/domain/selection'
 import { isLocked, isPlayed } from '@/domain/weeks'
 import { useCompositions } from '@/hooks/useCompositions'
@@ -22,13 +23,31 @@ function MatchLineups({ match }: { match: MatchRow }) {
   const compositions = useCompositions(match.id, me.id)
   const archived = usePastLineups(group.id)
   const locked = isLocked(match, week.now)
-
-  if (selection.loading || compositions.loading) return <Spinner />
   const starters = selection.published.starters
   const hasFinal = compositions.compositions.some((c) => c.is_final)
-  const mine = compositions.compositions.filter((c) => c.author_player_id === me.id).length
-  const replays = locked || hasFinal ? [] : pastLineupsFor(archived, starters,
+  const ready = !selection.loading && !compositions.loading
+
+  // Compos déjà jouées avec les mêmes 10 (une par répartition, maillots inversés compris)
+  const played = pastLineupsFor(archived, starters, [], match.id)
+  const playedBefore = new Map(played.map((p) => [teamsSignature(p.teams), p]))
+  const missing = locked || hasFinal ? [] : pastLineupsFor(archived, starters,
     compositions.compositions.map((c) => ({ turquoise: c.team_turquoise, noire: c.team_noire })), match.id)
+
+  // Le serveur les ajoute au nom du système, une fois par liste des 10. Si la mise à jour de la base
+  // (migration 031) n'est pas encore passée, on les montre quand même : voter les propose.
+  const [failed, setFailed] = useState(false)
+  const asked = useRef(new Set<string>())
+  const startersKey = [...starters].sort().join()
+  const suggest = compositions.suggestPast
+  useEffect(() => {
+    if (!ready || !missing.length || asked.current.has(startersKey)) return
+    asked.current.add(startersKey)
+    suggest().catch(() => setFailed(true))
+  }, [ready, missing.length, startersKey, suggest])
+
+  if (!ready) return <Spinner />
+  const mine = compositions.compositions.filter((c) => c.author_player_id === me.id).length
+  const replays = failed ? missing : []
   const remaining = me.is_admin ? null : Math.max(0, MAX_COMPOSITIONS_PER_MEMBER - mine)
 
   return (
@@ -48,7 +67,7 @@ function MatchLineups({ match }: { match: MatchRow }) {
           Il faut que les 10 soient publiés pour composer les équipes ({starters.length}/10 pour l’instant).
         </EmptyState>
       )}
-      <CompositionList match={match} starters={starters} api={compositions} replays={replays}
+      <CompositionList match={match} starters={starters} api={compositions} replays={replays} playedBefore={playedBefore}
         locked={locked} played={isPlayed(match, week.now)} />
     </>
   )

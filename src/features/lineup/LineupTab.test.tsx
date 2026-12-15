@@ -39,6 +39,7 @@ function mockHooks(compositions: Composition[], starters = ten) {
     loading: false,
     compositions,
     propose: vi.fn(async () => ({ duplicate: false })),
+    suggestPast: vi.fn(async () => 0),
     toggleVote: vi.fn(async () => {}),
     setFinal: vi.fn(async () => {}),
     unsetFinal: vi.fn(async () => {}),
@@ -285,30 +286,47 @@ describe('Compos : compo déjà jouée avec les mêmes 10', () => {
     score_turquoise: 4, score_noire: 2, ...over,
   })
 
-  it('l’affiche comme une proposition à 0 vote, et voter la propose pour ce match', async () => {
+  it('demande au serveur de l’ajouter au nom du système, une seule fois', async () => {
+    hooks.archived = [archive()]
+    const api = mockHooks([])
+    const { rerender } = renderTab()
+    rerender(<ToastProvider><LineupTab /></ToastProvider>)
+    await vi.waitFor(() => expect(api.suggestPast).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText(/Déjà jouée/)).toBeNull()
+  })
+
+  it('montre la compo du système avec la date et le score, maillots inversés compris', () => {
+    hooks.archived = [archive()]
+    const api = mockHooks([compo('s', { title: 'Compo du 02/12/2026', author_player_id: null, is_system: true })])
+    renderTab()
+    const system = card('Compo du 02/12/2026')
+    expect(within(system).getByText('Proposée par le système')).toBeTruthy()
+    // Turquoises de cette compo = Noirs du 2 décembre : score vu de ce côté
+    expect(within(system).getByText(/Déjà jouée le mer\. 2 déc\. · 2-4/)).toBeTruthy()
+    expect(within(system).getByText('0 vote')).toBeTruthy()
+    expect(api.suggestPast).not.toHaveBeenCalled()
+  })
+
+  it('si la base n’est pas à jour, l’affiche quand même et voter la propose', async () => {
     hooks.archived = [archive()]
     asMember()
     const api = mockHooks([])
+    api.suggestPast.mockRejectedValue(new Error('fonction inconnue'))
     renderTab()
-    expect(screen.getByRole('heading', { name: 'Compos proposées (1)' })).toBeTruthy()
-    const replay = card('Compo du mer. 2 déc.')
+    const replay = (await screen.findByRole('heading', { name: 'Compo du 02/12/2026' })).closest('section')!
+    expect(within(replay).getByText('Proposée par le système')).toBeTruthy()
     expect(within(replay).getByText(/Déjà jouée le mer\. 2 déc\. · 4-2/)).toBeTruthy()
-    expect(within(replay).getByText('0 vote')).toBeTruthy()
     expect(within(replay).queryByRole('button', { name: 'Supprimer la compo' })).toBeNull()
     await user.click(within(replay).getByRole('button', { name: 'Voter' }))
     expect(api.propose).toHaveBeenCalledWith(
-      { turquoise: ten.slice(5), noire: ten.slice(0, 5) }, 'Compo du mer. 2 déc.')
-    expect(api.toggleVote).not.toHaveBeenCalled()
+      { turquoise: ten.slice(5), noire: ten.slice(0, 5) }, 'Compo du 02/12/2026')
   })
 
-  it('ne la montre plus une fois proposée, ni après la compo définitive', () => {
+  it('rien à ajouter après la compo définitive', async () => {
     hooks.archived = [archive()]
-    mockHooks([compo('a', { team_turquoise: ten.slice(5), team_noire: ten.slice(0, 5) })])
+    const api = mockHooks([compo('b', { is_final: true })])
     renderTab()
-    expect(screen.queryByText(/Déjà jouée/)).toBeNull()
-    cleanup()
-    mockHooks([compo('b', { is_final: true })])
-    renderTab()
-    expect(screen.queryByText(/Déjà jouée/)).toBeNull()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(api.suggestPast).not.toHaveBeenCalled()
   })
 })

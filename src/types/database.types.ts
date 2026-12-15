@@ -72,6 +72,8 @@ export type CompositionRow = {
   id: string; match_id: string; title: string; author_player_id: string | null
   team_turquoise: string[]; team_noire: string[]
   signature: string; selection_signature: string; is_final: boolean; created_at: string
+  /** Proposée par le système (compo déjà jouée avec les mêmes 10), migration 031 */
+  is_system?: boolean
 }
 export type VoteRow = { composition_id: string; player_id: string; created_at: string }
 export type HistoryRow = {
@@ -162,6 +164,7 @@ export type Database = {
       }, null>
       save_selection_draft: Fn<{ p_match_id: string; p_entries: DraftEntry[] }, null>
       discard_selection_draft: Fn<{ p_match_id: string }, null>
+      suggest_past_compositions: Fn<{ p_match_id: string }, number>
       propose_composition: Fn<
         { p_match_id: string; p_turquoise: string[]; p_noire: string[]; p_title: string | null },
         { id: string; duplicate: boolean }
