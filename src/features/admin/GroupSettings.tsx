@@ -4,6 +4,7 @@ import { Field, Input, Select, Toggle } from '@/components/ui/forms'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { isContactEmail } from '@/domain/contact'
+import { MAX_DAYS_BEFORE } from '@/domain/opening'
 import { refreshEditorContact } from '@/hooks/useEditorContact'
 import { AddressAutocomplete } from '@/features/route-weather/AddressAutocomplete'
 import { supabase, unwrap } from '@/lib/supabase'
@@ -23,6 +24,8 @@ export function GroupSettings() {
     default_kickoff: group.default_kickoff.slice(0, 5),
     match_duration_min: group.match_duration_min,
     max_matches_per_week: group.max_matches_per_week,
+    open_days_before: group.open_days_before,
+    default_open_time: group.default_open_time.slice(0, 5),
     mvp_vote_enabled: group.mvp_vote_enabled,
     video_share_url: group.video_share_url ?? '',
     contact_email: group.contact_email ?? '',
@@ -46,7 +49,7 @@ export function GroupSettings() {
       {WEEKDAYS.map((label, i) => <option key={label} value={i + 1}>{label}</option>)}
     </Select>
   )
-  const numberInput = (key: 'match_duration_min' | 'max_matches_per_week', min: number, max: number) => (
+  const numberInput = (key: 'match_duration_min' | 'max_matches_per_week' | 'open_days_before', min: number, max: number) => (
     <Input type="number" inputMode="numeric" required min={min} max={max} value={form[key]}
       onChange={(e) => set({ [key]: Number(e.target.value) })} />
   )
@@ -79,7 +82,20 @@ export function GroupSettings() {
           <Field label="Durée (min)">{numberInput('match_duration_min', 30, 240)}</Field>
           <Field label="Matchs max / semaine">{numberInput('max_matches_per_week', 1, 7)}</Field>
         </div>
-        <p className="mt-2 text-xs text-slate-500">Ces valeurs s’appliquent aux matchs créés à partir de maintenant. L’ouverture des dispos se règle dans Match &amp; dispos.</p>
+        <h3 className="mt-4 text-sm font-semibold">Ouverture automatique des dispos</h3>
+        <div className="mt-2 grid grid-cols-2 gap-3">
+          <Field label="Jours avant le match">{numberInput('open_days_before', 0, MAX_DAYS_BEFORE)}</Field>
+          <Field label="À">
+            <Input type="time" required value={form.default_open_time}
+              onChange={(e) => set({ default_open_time: e.target.value })} />
+          </Field>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">
+          Ces valeurs s’appliquent aux matchs créés à partir de maintenant. L’ouverture automatique est aussi
+          recalculée pour les matchs à venir dont les dispos ne sont pas encore ouvertes (sauf ceux réglés à part),
+          et jamais avant la fin du match précédent. Le mode de chaque match (Automatique, Ouvrir maintenant,
+          Sélection) se choisit dans Match &amp; dispos.
+        </p>
       </Card>
       <Card title="Vidéos des matchs">
         <Field label="Lien du dossier de partage" hint="Lien https du serveur vidéo (Synology…), visible des seuls membres dans l’Historique.">

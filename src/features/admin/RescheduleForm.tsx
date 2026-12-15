@@ -39,7 +39,7 @@ export function RescheduleForm({ match }: { match: MatchRow }) {
   }
 
   return (
-    <Card title="Date et heure">
+    <Card title="Date et heure du match">
       <form onSubmit={submit} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <Field label="Date">

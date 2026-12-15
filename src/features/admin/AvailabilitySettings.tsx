@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { Button, Card } from '@/components/ui/basics'
 import { Field, Input } from '@/components/ui/forms'
-import { Tabs } from '@/components/ui/Tabs'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
-import { effectiveOpening, MAX_DAYS_BEFORE } from '@/domain/opening'
+import { effectiveOpening } from '@/domain/opening'
 import { formatShortDate, formatTime, localParts, toInstant } from '@/domain/weeks'
 import { displayName } from '@/hooks/usePlayers'
 import { supabase, unwrap } from '@/lib/supabase'
@@ -16,27 +15,26 @@ const modes = [
   { id: 'players', label: 'Sélection' },
 ] as const
 
-/** Qui reçoit la notification « dispos ouvertes » */
-const notified: Record<AvailabilityMode, string> = {
-  default: 'Tout le groupe est prévenu à l’heure d’ouverture (sauf ceux déjà prévenus par la Sélection).',
-  all: 'Tout le groupe est prévenu dès l’enregistrement (sauf ceux déjà prévenus par la Sélection).',
-  players: 'Seuls les joueurs cochés sont prévenus, dès l’enregistrement.',
+/** Ce que fait chaque mode, et qui reçoit la notification « dispos ouvertes » */
+const descriptions: Record<AvailabilityMode, string> = {
+  default: 'Ouverture à la date prévue par le réglage par défaut (Administration › Réglages). Tout le groupe est prévenu à ce moment-là (sauf ceux déjà prévenus par la Sélection).',
+  all: 'Ouverture dès l’enregistrement. Tout le groupe est prévenu (sauf ceux déjà prévenus par la Sélection).',
+  players: 'Ouverture dès l’enregistrement, seulement pour les joueurs cochés. Eux seuls sont prévenus.',
 }
 
-/** custom : ce match est réglé à part (date propre), sinon il suit la règle commune */
-type Draft = { mode: AvailabilityMode; days: number; time: string; custom: boolean; opening: string; early: string[] }
+/** custom : ce match est réglé à part (date propre), sinon il suit la règle par défaut du groupe */
+type Draft = { mode: AvailabilityMode; custom: boolean; opening: string; early: string[] }
 
-const sameRule = (a: Draft, b: Draft) => a.days === b.days && a.time === b.time
 const sameException = (a: Draft, b: Draft) => a.custom === b.custom && (!a.custom || a.opening === b.opening)
 const sameDraft = (a: Draft, b: Draft) =>
-  a.mode === b.mode && sameRule(a, b) && sameException(a, b) && a.early.join() === b.early.join()
+  a.mode === b.mode && sameException(a, b) && a.early.join() === b.early.join()
 
 /**
- * Réglages d'ouverture des dispos d'un match. En Automatique, la règle « X jours avant, à telle heure »
- * est commune à tous les matchs du groupe. Tout reste un brouillon local jusqu'au clic sur « Enregistrer ».
+ * Ouverture des dispos d'un match : Automatique (règle par défaut des Réglages, ou date propre à ce match),
+ * Ouvrir maintenant ou Sélection. Tout reste un brouillon local jusqu'au clic sur « Enregistrer ».
  */
 export function AvailabilitySettings({ match }: { match: MatchRow }) {
-  const { roster, week, group, timezone, refreshSession } = useApp()
+  const { roster, week, group, timezone } = useApp()
   const { busy, run } = useAction()
   const matches = week.matches ?? [match]
 
@@ -44,8 +42,6 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
   const kickoff = localParts(match.scheduled_at, timezone)
   const saved: Draft = {
     mode: match.availability_mode,
-    days: group.open_days_before,
-    time: group.default_open_time.slice(0, 5),
     custom: Boolean(match.availability_opens_custom),
     opening: `${opens.day}T${opens.time}`,
     early: [...week.earlyIds(match.id)].sort(),
@@ -59,23 +55,20 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
   }
 
   const changed = !sameDraft(draft, saved)
-  const ruleChanged = !sameRule(draft, saved)
-  const ruleValid = Number.isInteger(draft.days) && draft.days >= 0 && draft.days <= MAX_DAYS_BEFORE && /^\d\d:\d\d$/.test(draft.time)
-  const opening = ruleValid ? effectiveOpening(matches, match, timezone, { daysBefore: draft.days, time: draft.time }) : null
+  const rule = { daysBefore: group.open_days_before, time: group.default_open_time.slice(0, 5) }
+  // La base ne fait jamais ouvrir avant la fin du match précédent (Automatique, hors exception)
+  const opening = effectiveOpening(matches, match, timezone, rule)
   const at = (ms: number) => {
     const iso = new Date(ms).toISOString()
     return `${formatShortDate(iso, timezone)} à ${formatTime(iso, timezone)}`
   }
+  const ruleLabel = `${rule.daysBefore === 0 ? 'le jour du match' : `${rule.daysBefore} jour${rule.daysBefore > 1 ? 's' : ''} avant`} à ${rule.time}`
   // Exception : date propre à ce match, jamais après le coup d'envoi (la fin du match précédent ne compte pas)
   const exceptionChanged = !sameException(draft, saved)
   const [openDay, openTime] = draft.opening.split('T')
   const customAt = openDay && openTime ? new Date(toInstant(openDay, openTime, timezone)).getTime() : NaN
   const customInvalid = Number.isNaN(customAt) || customAt > new Date(match.scheduled_at).getTime()
-  // Automatique : jamais d'ouverture avant la fin du match précédent. Ouvrir maintenant et Sélection
-  // ouvrent tout de suite, sans tenir compte de l'automatique.
-  const blocked = draft.mode === 'default' && (
-    (ruleChanged && (!ruleValid || Boolean(opening?.tooEarly)))
-    || (draft.custom && exceptionChanged && customInvalid))
+  const blocked = draft.mode === 'default' && draft.custom && exceptionChanged && customInvalid
   const canSave = changed && !blocked
 
   const edit = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
@@ -98,12 +91,6 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
       for (const player_id of removed) {
         await unwrap(supabase.from('match_early_access').delete().match({ match_id: match.id, player_id }))
       }
-
-      // Règle commune : la base recalcule l'ouverture de tous les matchs à venir pas encore ouverts
-      if (draft.mode === 'default' && ruleChanged) {
-        await unwrap(supabase.from('groups')
-          .update({ open_days_before: draft.days, default_open_time: draft.time }).eq('id', group.id))
-      }
       const patch: Partial<MatchRow> = {}
       if (draft.mode !== saved.mode) patch.availability_mode = draft.mode
       if (draft.mode === 'default' && exceptionChanged) {
@@ -113,39 +100,31 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
       if (Object.keys(patch).length) {
         await unwrap(supabase.from('matches').update(patch).eq('id', match.id))
       }
-      await Promise.all([week.refresh(), ruleChanged ? refreshSession() : undefined])
+      await week.refresh()
     }, 'Enregistré')
 
   return (
     <Card title="Ouverture des disponibilités">
-      <Tabs<AvailabilityMode> tabs={modes} value={draft.mode} onChange={(mode) => edit({ mode })} />
-      <p className="mt-2 text-xs text-slate-400">{notified[draft.mode]}</p>
+      <fieldset className="space-y-2">
+        <legend className="sr-only">Mode d’ouverture</legend>
+        {modes.map((m) => (
+          <label key={m.id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${
+            draft.mode === m.id ? 'border-emerald-500 bg-emerald-500/10' : 'border-slate-800'}`}>
+            <input type="radio" name={`mode-${match.id}`} className="mt-0.5 size-5 shrink-0 accent-emerald-500"
+              disabled={busy} checked={draft.mode === m.id} onChange={() => edit({ mode: m.id })} />
+            <span>
+              <span className="block text-sm font-semibold">{m.label}</span>
+              <span className="block text-xs text-slate-400">{descriptions[m.id]}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
       {draft.mode === 'default' && (
         <div className="mt-3">
-          <div className={`grid grid-cols-2 gap-3 ${draft.custom ? 'opacity-50' : ''}`} aria-disabled={draft.custom}>
-            <Field label="Jours avant le match">
-              <Input type="number" inputMode="numeric" min={0} max={MAX_DAYS_BEFORE} required disabled={busy || draft.custom}
-                value={Number.isNaN(draft.days) ? '' : draft.days}
-                onChange={(e) => edit({ days: e.target.value === '' ? NaN : Number(e.target.value) })} />
-            </Field>
-            <Field label="À">
-              <Input type="time" required disabled={busy || draft.custom} value={draft.time}
-                onChange={(e) => edit({ time: e.target.value })} />
-            </Field>
-          </div>
-          <p className={`mt-2 text-xs text-slate-400 ${draft.custom ? 'opacity-50' : ''}`}>
-            Règle commune à tous les matchs du groupe.
-            {opening && !opening.tooEarly && !draft.custom && <> Pour ce match : ouverture {at(opening.at)}.</>}
+          <p className={`text-xs text-slate-400 ${draft.custom ? 'opacity-50' : ''}`}>
+            Réglage par défaut : {ruleLabel}.
+            {!draft.custom && <> Pour ce match : ouverture {at(opening.at)}{opening.tooEarly ? ' (fin du match précédent)' : ''}.</>}
           </p>
-          {!ruleValid && (
-            <p role="alert" className="mt-2 text-xs text-amber-300">Entre 0 et {MAX_DAYS_BEFORE} jours, avec une heure.</p>
-          )}
-          {opening?.tooEarly && opening.floor !== null && (
-            <p role="alert" className="mt-2 text-xs text-amber-300">
-              Avec cette règle, l’ouverture tomberait avant la fin du match précédent ({at(opening.floor)}).
-              Choisis moins de jours ou une heure plus tardive.
-            </p>
-          )}
           <label className="mt-3 flex min-h-10 items-center gap-2 text-sm">
             <input type="checkbox" className="size-5 accent-emerald-500" disabled={busy} checked={draft.custom}
               onChange={(e) => edit({ custom: e.target.checked })} />
@@ -153,7 +132,7 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
           </label>
           {draft.custom && (
             <div className="mt-2">
-              <Field label="Ouverture de ce match" hint="Exception : la règle commune ne s’applique pas à ce match. Décoche pour y revenir.">
+              <Field label="Ouverture de ce match" hint="Exception : le réglage par défaut ne s’applique pas à ce match. Décoche pour y revenir.">
                 <Input type="datetime-local" disabled={busy} value={draft.opening}
                   max={`${kickoff.day}T${kickoff.time}`} onChange={(e) => edit({ opening: e.target.value })} />
               </Field>
