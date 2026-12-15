@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from 'react'
+import { Undo2 } from 'lucide-react'
 import { Button, Card } from '@/components/ui/basics'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { Field, Input } from '@/components/ui/forms'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
-import { localParts, toInstant, weekBounds } from '@/domain/weeks'
+import { formatLongDate, formatTime, localParts, toInstant, weekBounds } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import type { MatchRow } from '@/types/database.types'
 
-/** Décalage exceptionnel, limité à la même semaine */
+/** Date et heure du match choisi : décalage (même semaine), annulation, puis rétablissement au même endroit */
 export function RescheduleForm({ match }: { match: MatchRow }) {
-  const { week, timezone } = useApp()
+  const { group, week, timezone } = useApp()
   const [value, setValue] = useState(() => localParts(match.scheduled_at, timezone))
   const { busy, run } = useAction()
   const [confirm, confirmDialog] = useConfirm()
@@ -34,27 +35,50 @@ export function RescheduleForm({ match }: { match: MatchRow }) {
       confirmLabel: 'Annuler le match',
       cancelLabel: 'Garder le match',
     })) {
+      // Le match annulé reste affiché ici, avec « Rétablir le match » à la place
+      week.selectMatch(match.id)
       void update({ cancelled_at: new Date().toISOString() }, 'Match annulé')
     }
   }
 
+  const cancelled = Boolean(match.cancelled_at)
+  // Rétablir est impossible si la semaine a déjà son maximum de matchs actifs (vérifié aussi en base)
+  const full = week.weekMatches.length >= group.max_matches_per_week
+  const restore = async () => {
+    const when = `${formatLongDate(match.scheduled_at, timezone)} à ${formatTime(match.scheduled_at, timezone)}`
+    if (await confirm({
+      title: 'Rétablir ce match ?',
+      message: `Le match du ${when} redevient actif et le groupe est prévenu. Les dispos déjà données sont conservées.`,
+      confirmLabel: 'Rétablir le match',
+      cancelLabel: 'Laisser annulé',
+    })) {
+      void update({ cancelled_at: null }, 'Match rétabli')
+    }
+  }
+
   return (
-    <Card title="Date et heure du match">
+    <Card title="Date et heure du match" subtitle={cancelled ? 'Match annulé' : undefined}>
       <form onSubmit={submit} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <Field label="Date">
-            <Input type="date" required min={monday} max={sunday} value={value.day}
+            <Input type="date" required min={monday} max={sunday} value={value.day} disabled={cancelled}
               onChange={(e) => setValue({ ...value, day: e.target.value })} />
           </Field>
           <Field label="Coup d’envoi">
-            <Input type="time" required value={value.time}
+            <Input type="time" required value={value.time} disabled={cancelled}
               onChange={(e) => setValue({ ...value, time: e.target.value })} />
           </Field>
         </div>
-        <div className="flex gap-2">
-          <Button type="submit" disabled={busy} className="flex-1">Enregistrer</Button>
-          <Button variant="danger" disabled={busy} onClick={cancel}>Annuler le match</Button>
-        </div>
+        {cancelled ? (
+          <Button variant="secondary" className="w-full" disabled={busy || full} onClick={() => void restore()}>
+            <Undo2 className="size-4" /> Rétablir le match
+          </Button>
+        ) : (
+          <div className="flex gap-2">
+            <Button type="submit" disabled={busy} className="flex-1">Enregistrer</Button>
+            <Button variant="danger" disabled={busy} onClick={cancel}>Annuler le match</Button>
+          </div>
+        )}
       </form>
       {confirmDialog}
     </Card>

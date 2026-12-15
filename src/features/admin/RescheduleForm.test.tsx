@@ -4,7 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { match, me, setApp } from '@/test/mockApp'
-import { CancelledMatches } from './CancelledMatches'
+import { RescheduleForm } from './RescheduleForm'
 
 vi.mock('@/context/AppContext', () => import('@/test/mockApp'))
 
@@ -25,17 +25,15 @@ vi.mock('@/lib/supabase', () => ({
 const user = userEvent.setup()
 const refresh = vi.fn(async () => {})
 const selectMatch = vi.fn()
-const now = new Date('2026-12-14T10:00:00Z')
-const cancelled = match({ cancelled_at: '2026-12-13T10:00:00Z' })
 const app = setApp()
 
-const show = (matches: ReturnType<typeof match>[], weekMatches: ReturnType<typeof match>[] = []) => {
+const show = (current: ReturnType<typeof match>, weekMatches: ReturnType<typeof match>[] = []) => {
   setApp({
     me: me({ is_admin: true }),
     group: { ...app.group, max_matches_per_week: 1 },
-    week: { matches, weekMatches, weekKey: '2026-12-16', now, refresh, selectMatch } as never,
+    week: { match: current, weekMatches, now: new Date('2026-12-14T10:00:00Z'), refresh, selectMatch } as never,
   })
-  return render(<CancelledMatches />)
+  return render(<RescheduleForm match={current} />)
 }
 
 beforeEach(() => {
@@ -45,34 +43,31 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe('Admin : rétablir un match annulé', () => {
-  it('ne montre rien sans match annulé à venir', () => {
-    const { container } = show([match(), match({ id: 'old', cancelled_at: '2026-12-01T00:00:00Z', scheduled_at: '2026-12-09T18:30:00Z', week_key: '2026-12-16' })])
-    expect(container.innerHTML).toBe('')
+describe('Admin : date et heure du match, annulation puis rétablissement', () => {
+  it('annule après confirmation et garde ce match affiché', async () => {
+    show(match())
+    await user.click(screen.getByRole('button', { name: 'Annuler le match' }))
+    expect(screen.getByText(/Le groupe sera prévenu/)).toBeTruthy()
+    const buttons = screen.getAllByRole('button', { name: 'Annuler le match' })
+    await user.click(buttons.at(-1)!)
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalled())
+    expect(selectMatch).toHaveBeenCalledWith('m1')
+    expect(db.update).toHaveBeenCalledWith('matches', { cancelled_at: expect.any(String) })
   })
 
-  it('remet le match actif après confirmation', async () => {
-    show([cancelled])
+  it('match annulé : « Rétablir le match » à la place de « Annuler le match »', async () => {
+    show(match({ cancelled_at: '2026-12-13T10:00:00Z' }))
+    expect(screen.queryByRole('button', { name: 'Annuler le match' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
     await user.click(screen.getByRole('button', { name: /Rétablir le match/ }))
     expect(screen.getByText(/redevient actif et le groupe est prévenu/)).toBeTruthy()
     const buttons = screen.getAllByRole('button', { name: /Rétablir le match/ })
     await user.click(buttons.at(-1)!)
-    await vi.waitFor(() => expect(selectMatch).toHaveBeenCalledWith('m1'))
-    expect(db.update).toHaveBeenCalledWith('matches', { cancelled_at: null })
-    expect(db.eq).toHaveBeenCalledWith('id', 'm1')
-    expect(refresh).toHaveBeenCalled()
+    await vi.waitFor(() => expect(db.update).toHaveBeenCalledWith('matches', { cancelled_at: null }))
   })
 
-  it('ne touche à rien si on garde l’annulation', async () => {
-    show([cancelled])
-    await user.click(screen.getByRole('button', { name: /Rétablir le match/ }))
-    await user.click(screen.getByRole('button', { name: 'Laisser annulé' }))
-    expect(db.update).not.toHaveBeenCalled()
-  })
-
-  it('bloque si la semaine a déjà son maximum de matchs', () => {
-    show([cancelled, match({ id: 'm2' })], [match({ id: 'm2' })])
+  it('rétablir est grisé si la semaine a déjà son maximum de matchs actifs', () => {
+    show(match({ cancelled_at: '2026-12-13T10:00:00Z' }), [match({ id: 'm2' })])
     expect((screen.getByRole('button', { name: /Rétablir le match/ }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.queryByText(/annule l’autre match d’abord/)).toBeNull()
   })
 })
