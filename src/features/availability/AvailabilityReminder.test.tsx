@@ -31,7 +31,7 @@ function show(isAdmin: boolean, overrides: Partial<MatchRow> = {}, early: string
   const current = match({ availability_mode: 'all', ...overrides })
   setApp({
     me: me({ is_admin: isAdmin }), roster: roster(players),
-    week: { match: current, now, refresh, earlyIds: () => early } as never,
+    week: { match: current, matches: [current], weekMatches: [current], weekKey: current.week_key, now, refresh, earlyIds: () => early } as never,
   })
   render(<AvailabilityTab />)
 }
