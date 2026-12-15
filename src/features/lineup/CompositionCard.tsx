@@ -1,4 +1,4 @@
-import { Bot, History, Star, ThumbsUp, Trash2, Undo2 } from 'lucide-react'
+import { ArrowLeftRight, Bot, History, Star, ThumbsUp, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, Button, Card, Photo } from '@/components/ui/basics'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
@@ -127,6 +127,12 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
           <Button small variant="secondary" disabled={busy}
             onClick={() => void run(() => api.setFinal(c.id), 'Compo définitive enregistrée : les votes sont fermés')}>
             <Star className="size-4" /> Compo définitive
+          </Button>
+        )}
+        {!virtual && me.is_admin && !locked && c.is_final && (
+          <Button small variant="secondary" disabled={busy}
+            onClick={() => void run(() => api.invertFinal(c.id), 'Couleurs inversées')}>
+            <ArrowLeftRight className="size-4" /> Inverser les couleurs
           </Button>
         )}
         {me.is_admin && !locked && c.is_final && (

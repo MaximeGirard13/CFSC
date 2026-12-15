@@ -66,8 +66,9 @@ function MatchLineups({ match }: { match: MatchRow }) {
       {!locked && !hasFinal && starters.length === MAX_STARTERS && (
         <LineupEditor key={starters.join()} starters={starters} remaining={remaining}
           onPropose={compositions.propose}
+          onVote={(id) => compositions.toggleVote(compositions.compositions.find((c) => c.id === id)!)}
           existing={compositions.compositions.map((c) => ({
-            title: c.title, teams: { turquoise: c.team_turquoise, noire: c.team_noire }, voterIds: c.voterIds,
+            id: c.id, title: c.title, teams: { turquoise: c.team_turquoise, noire: c.team_noire }, voterIds: c.voterIds,
           }))} />
       )}
       {!locked && starters.length < MAX_STARTERS && (

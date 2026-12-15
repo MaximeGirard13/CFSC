@@ -262,6 +262,16 @@ export async function scenarios(t) {
     (await t.admin('select 1 from composition_votes v join compositions c on c.id = v.composition_id where c.match_id = $1', [again.id])).length === 1)
   const [systemNow] = (await compos()).filter((c) => c.is_system)
   await t.as(boss, 'select set_final_composition($1)', [systemNow.id])
+  const invert = 'select invert_final_composition($1)'
+  await t.rejects('inverser les couleurs : réservé aux admins', member, invert, [systemNow.id])
+  const [beforeInvert] = await t.admin('select team_turquoise, team_noire from compositions where id = $1', [systemNow.id])
+  await t.as(boss, invert, [systemNow.id])
+  const [inverted] = await t.admin('select team_turquoise, team_noire, signature, is_final from compositions where id = $1', [systemNow.id])
+  t.check('compo définitive : couleurs inversées', inverted.is_final &&
+    inverted.team_turquoise.join() === beforeInvert.team_noire.join() &&
+    inverted.signature.startsWith([...beforeInvert.team_noire].sort().join(',')))
+  await t.rejects('inverser une compo non définitive refusé', boss, invert,
+    [(await compos()).find((c) => !c.is_final).id])
   const newcomer = ids.find((id) => ![...pastTeams[0], ...pastTeams[1]].includes(id))
   await publishAgain([...pastTeams[0], ...pastTeams[1].slice(0, 4), newcomer])
   t.check('10 changés : compos effacées, définitive comprise, avec leurs votes', (await compos()).length === 0 &&
