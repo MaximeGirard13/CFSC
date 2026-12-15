@@ -72,6 +72,14 @@ export const formatLongDate = (instant: string, timezone: string) =>
 export const formatShortDate = (instant: string, timezone: string) =>
   format(instant, timezone, { weekday: 'short', day: 'numeric', month: 'short' })
 
+/** Date courte, avec l'année seulement si ce n'est pas celle de `now` (« mer. 9 déc. », « mer. 9 déc. 2026 ») */
+export const formatShortDateWithYear = (instant: string, timezone: string, now: Date) => {
+  const year = (d: Date) => format(d.toISOString(), timezone, { year: 'numeric' })
+  return year(new Date(instant)) === year(now)
+    ? formatShortDate(instant, timezone)
+    : format(instant, timezone, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+}
+
 export const formatTime = (instant: string, timezone: string) =>
   format(instant, timezone, { hour: '2-digit', minute: '2-digit' })
 

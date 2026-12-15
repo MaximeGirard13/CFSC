@@ -48,6 +48,8 @@ export function useCompositions(matchId: string | undefined, playerId: string) {
           : supabase.from('composition_votes').insert({ composition_id: c.id, player_id: playerId }),
       )),
     setFinal: (id: string) => then(unwrap(supabase.rpc('set_final_composition', { p_composition_id: id }))),
+    /** Admin : Turquoises et Noirs échangent leurs maillots sur la compo définitive (migration 034) */
+    invertFinal: (id: string) => then(unwrap(supabase.rpc('invert_final_composition', { p_composition_id: id }))),
     unsetFinal: (id: string) => then(unwrap(supabase.rpc('unset_final_composition', { p_composition_id: id }))),
     archive: (id: string, turquoise: number | null, noire: number | null) =>
       then(unwrap(supabase.rpc('archive_composition', {

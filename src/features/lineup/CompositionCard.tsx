@@ -1,4 +1,4 @@
-import { Bot, History, Star, ThumbsUp, Trash2, Undo2 } from 'lucide-react'
+import { ArrowLeftRight, Bot, History, Star, ThumbsUp, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, Button, Card, Photo } from '@/components/ui/basics'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
@@ -8,7 +8,7 @@ import { useApp } from '@/context/AppContext'
 import { playersChanged, type PastLineup } from '@/domain/lineup'
 import type { SlotKey } from '@/domain/selection'
 import { compositionMessage } from '@/domain/whatsapp'
-import { formatLongDate, formatShortDate, formatTime } from '@/domain/weeks'
+import { formatLongDate, formatShortDateWithYear, formatTime } from '@/domain/weeks'
 import type { Composition, useCompositions } from '@/hooks/useCompositions'
 import type { MatchRow } from '@/types/database.types'
 import { ArchiveForm } from './ArchiveForm'
@@ -31,7 +31,7 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
   /** Compo archivée pas encore enregistrée pour ce match : voter pour elle la propose */
   virtual?: boolean
 }) {
-  const { me, group, roster, timezone } = useApp()
+  const { me, group, roster, timezone, week } = useApp()
   const { busy, run } = useAction()
   const [archiving, setArchiving] = useState(false)
   const [confirm, confirmDialog] = useConfirm()
@@ -86,7 +86,7 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
         {(c.is_system || virtual) && <Badge tone="slate"><Bot className="size-3" /> Proposée par le système</Badge>}
         {playedBefore && (
           <Badge tone="sky">
-            <History className="size-3" /> Déjà jouée le {formatShortDate(playedBefore.playedAt, timezone)}
+            <History className="size-3" /> Déjà jouée le {formatShortDateWithYear(playedBefore.playedAt, timezone, week.now)}
             {pastScore(playedBefore, c.team_turquoise) && ` · ${pastScore(playedBefore, c.team_turquoise)}`}
           </Badge>
         )}
@@ -127,6 +127,12 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
           <Button small variant="secondary" disabled={busy}
             onClick={() => void run(() => api.setFinal(c.id), 'Compo définitive enregistrée : les votes sont fermés')}>
             <Star className="size-4" /> Compo définitive
+          </Button>
+        )}
+        {!virtual && me.is_admin && !locked && c.is_final && (
+          <Button small variant="secondary" disabled={busy}
+            onClick={() => void run(() => api.invertFinal(c.id), 'Couleurs inversées')}>
+            <ArrowLeftRight className="size-4" /> Inverser les couleurs
           </Button>
         )}
         {me.is_admin && !locked && c.is_final && (

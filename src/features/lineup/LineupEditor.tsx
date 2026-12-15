@@ -15,10 +15,12 @@ type Props = {
   remaining?: number | null
   onPropose: (teams: Teams, title: string) => Promise<{ duplicate: boolean }>
   /** Compos déjà proposées pour ce match : proposer la même répartition revient à voter pour elle */
-  existing?: { title: string; teams: Teams; voterIds: string[] }[]
+  existing?: { id: string; title: string; teams: Teams; voterIds: string[] }[]
+  /** Vote pour une compo existante (mêmes équipes, maillots inversés) */
+  onVote?: (id: string) => Promise<unknown>
 }
 
-export function LineupEditor({ starters, remaining = null, onPropose, existing = [] }: Props) {
+export function LineupEditor({ starters, remaining = null, onPropose, existing = [], onVote }: Props) {
   const { me, roster } = useApp()
   const [teams, setTeams] = useState(() =>
     initialTeams(starters, (key) => roster.byId.get(key)?.position ?? 'Polyvalent'),
@@ -44,12 +46,19 @@ export function LineupEditor({ starters, remaining = null, onPropose, existing =
     setPicked(null)
   }
 
-  const same = existing.find((c) => sameLineup(c.teams, teams))
-  const flipped = same ? undefined : existing.find((c) => sameLineup(c.teams, invertColors(teams)))
+  // Mêmes équipes, maillots identiques ou inversés : c'est la même compo, on vote pour elle
+  const exact = existing.find((c) => sameLineup(c.teams, teams))
+  const flipped = exact ? undefined : existing.find((c) => sameLineup(c.teams, invertColors(teams)))
+  const same = exact ?? (onVote ? flipped : undefined)
   const alreadyVoted = same?.voterIds.includes(me.id) ?? false
 
   const propose = () =>
     run(async () => {
+      if (!exact && same && onVote) {
+        await onVote(same.id)
+        toast(`Ton vote a été ajouté à « ${same.title} » (couleurs inversées), pas de nouvelle compo`)
+        return
+      }
       const { duplicate } = await onPropose(teams, title)
       toast(duplicate
         ? `Cette répartition existait déjà${same ? ` (« ${same.title} »)` : ''} : ton vote y a été ajouté, pas de nouvelle compo`
@@ -80,15 +89,7 @@ export function LineupEditor({ starters, remaining = null, onPropose, existing =
           <span>
             Cette répartition existe déjà : « {same.title} » ({same.voterIds.length} vote{same.voterIds.length > 1 ? 's' : ''}).{' '}
             {alreadyVoted ? 'Tu as déjà voté pour elle.' : 'Valider ajoutera ton vote à cette compo, sans en créer une nouvelle.'}
-          </span>
-        </p>
-      )}
-      {flipped && (
-        <p role="status" className="mt-3 flex gap-1.5 rounded-xl border border-slate-600 bg-slate-800/60 p-2 text-xs text-slate-300">
-          <Info className="mt-px size-4 shrink-0" />
-          <span>
-            Les mêmes équipes existent avec les maillots inversés : « {flipped.title} ». Tu peux voter pour elle,
-            ou proposer cette version-ci comme une nouvelle compo.
+            {!exact && <em className="mt-1 block text-sky-300/80">Les couleurs des maillots y sont inversées.</em>}
           </span>
         </p>
       )}

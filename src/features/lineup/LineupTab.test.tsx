@@ -41,6 +41,7 @@ function mockHooks(compositions: Composition[], starters = ten) {
     propose: vi.fn(async () => ({ duplicate: false })),
     suggestPast: vi.fn(async () => 0),
     restorePast: vi.fn(async () => 1),
+    invertFinal: vi.fn(async () => {}),
     toggleVote: vi.fn(async () => {}),
     setFinal: vi.fn(async () => {}),
     unsetFinal: vi.fn(async () => {}),
@@ -123,10 +124,29 @@ describe('Compos : avant la compo définitive', () => {
     expect(screen.getByRole('button', { name: 'Déjà voté' })).toHaveProperty('disabled', true)
     cleanup()
 
-    mockHooks([compo('a', { title: 'Compo de Chris 1', team_turquoise: even, team_noire: odd })])
+    // Maillots inversés : même compo, on vote pour elle
+    const flippedApi = mockHooks([compo('a', { title: 'Compo de Chris 1', team_turquoise: even, team_noire: odd })])
     renderTab()
-    expect(screen.getByText(/maillots inversés : « Compo de Chris 1 »/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Proposer' })).toBeTruthy()
+    expect(screen.getByText(/existe déjà : « Compo de Chris 1 » \(0 vote\)/)).toBeTruthy()
+    expect(screen.getByText('Les couleurs des maillots y sont inversées.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Voter pour cette compo' }))
+    expect(flippedApi.toggleVote).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }))
+    expect(flippedApi.propose).not.toHaveBeenCalled()
+    expect(await screen.findByText(/Ton vote a été ajouté à « Compo de Chris 1 » \(couleurs inversées\)/)).toBeTruthy()
+  })
+
+  it('compo définitive : l’admin peut inverser les couleurs, pas un membre', async () => {
+    const api = mockHooks([compo('a', { is_final: true })])
+    renderTab()
+    await user.click(within(card('Compo a')).getByRole('button', { name: 'Inverser les couleurs' }))
+    expect(api.invertFinal).toHaveBeenCalledWith('a')
+    expect(await screen.findByText('Couleurs inversées')).toBeTruthy()
+    cleanup()
+
+    asMember('p2')
+    mockHooks([compo('a', { is_final: true })])
+    renderTab()
+    expect(within(card('Compo a')).queryByRole('button', { name: 'Inverser les couleurs' })).toBeNull()
   })
 
   it('permet de voter, et l’admin peut choisir la compo définitive', async () => {
