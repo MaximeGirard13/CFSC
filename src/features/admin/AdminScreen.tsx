@@ -8,8 +8,8 @@ import { InvitePanel } from './InvitePanel'
 import { MatchAdmin } from './MatchAdmin'
 
 const tabs = [
-  { id: 'members', label: 'Membres' },
   { id: 'match', label: 'Match & dispos' },
+  { id: 'members', label: 'Membres' },
   { id: 'settings', label: 'Réglages' },
   { id: 'gdpr', label: 'RGPD' },
 ] as const
@@ -21,7 +21,7 @@ export const ADMIN_TAB_PARAM = 'onglet'
 
 export default function AdminScreen() {
   const [params, setParams] = useSearchParams()
-  const tab: Tab = tabs.find((t) => t.id === params.get(ADMIN_TAB_PARAM))?.id ?? 'members'
+  const tab: Tab = tabs.find((t) => t.id === params.get(ADMIN_TAB_PARAM))?.id ?? 'match'
   const setTab = (id: Tab) => setParams((p) => {
     p.set(ADMIN_TAB_PARAM, id)
     return p
