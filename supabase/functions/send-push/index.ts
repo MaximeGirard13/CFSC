@@ -35,6 +35,12 @@ const when = (iso: unknown, timeZone: string) => {
   return `${day} à ${time}`
 }
 
+/** Même texte que missingStarters dans l'appli */
+const missingStarters = (starters: unknown, capacity = 10) => {
+  const left = typeof starters === 'number' ? capacity - starters : 0
+  return left > 0 ? ` Il manque ${left} joueur${left > 1 ? 's' : ''} pour atteindre ${capacity}.` : ''
+}
+
 /** Mêmes textes que dans l'appli (describeNotification) */
 function describe(record: NotificationRecord, timeZone: string) {
   const { payload } = record
@@ -53,7 +59,7 @@ function describe(record: NotificationRecord, timeZone: string) {
       }
       return { title: 'Les dispos sont ouvertes', body: `Dis si tu viens au match du ${when(payload.scheduled_at, timeZone)}.` }
     case 'selection_published':
-      return { title: 'Les 10 sont publiés', body: 'Va voir si tu es dans la liste !' }
+      return { title: 'Les 10 sont publiés', body: `Va voir si tu es dans la liste !${missingStarters(payload.starters)}` }
     default:
       return { title: 'Compo définitive', body: `« ${String(payload.title ?? '')} » a été retenue.` }
   }

@@ -18,6 +18,12 @@ export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
 export const isRestored = (p: { old?: string; new?: string; cancelled?: boolean }) =>
   !p.cancelled && Boolean(p.old && p.new) && new Date(p.old!).getTime() === new Date(p.new!).getTime()
 
+/** « Il manque X joueur(s) » quand moins de 10 titulaires sont publiés ; vide sinon (ou payload ancien) */
+export function missingStarters(starters: unknown, capacity = 10) {
+  const left = typeof starters === 'number' ? capacity - starters : 0
+  return left > 0 ? ` Il manque ${left} joueur${left > 1 ? 's' : ''} pour atteindre ${capacity}.` : ''
+}
+
 export function describeNotification(n: NotificationRow, timezone: string) {
   const when = (iso?: string) => (iso ? `${formatLongDate(iso, timezone)} à ${formatTime(iso, timezone)}` : '')
   if (n.type === 'match_rescheduled') {
@@ -36,7 +42,7 @@ export function describeNotification(n: NotificationRow, timezone: string) {
     }
   }
   if (n.type === 'selection_published') {
-    return { title: 'Les 10 sont publiés', body: 'Va voir si tu es dans la liste !' }
+    return { title: 'Les 10 sont publiés', body: `Va voir si tu es dans la liste !${missingStarters(n.payload.starters)}` }
   }
   return { title: 'Compo définitive', body: `« ${n.payload.title ?? ''} » a été retenue.` }
 }

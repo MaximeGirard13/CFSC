@@ -45,6 +45,11 @@ afterEach(cleanup)
 describe('describeNotification', () => {
   it('décrit chaque type en français', () => {
     expect(describeNotification(selection, TZ)).toEqual({ title: 'Les 10 sont publiés', body: 'Va voir si tu es dans la liste !' })
+    expect(describeNotification({ ...selection, payload: { starters: 7 } }, TZ).body)
+      .toBe('Va voir si tu es dans la liste ! Il manque 3 joueurs pour atteindre 10.')
+    expect(describeNotification({ ...selection, payload: { starters: 9 } }, TZ).body)
+      .toBe('Va voir si tu es dans la liste ! Il manque 1 joueur pour atteindre 10.')
+    expect(describeNotification({ ...selection, payload: {} }, TZ).body).toBe('Va voir si tu es dans la liste !')
     expect(describeNotification(final, TZ)).toEqual({ title: 'Compo définitive', body: '« Les costauds » a été retenue.' })
     expect(describeNotification(old, TZ).body).toMatch(/^Dis si tu viens au match du .*2 décembre.* à 19:30\.$/)
     const moved = notif('n3', 'match_rescheduled', 'x', { old: '2026-12-16T18:30:00Z', new: '2026-12-17T19:00:00Z' })

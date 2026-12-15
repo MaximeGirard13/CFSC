@@ -146,17 +146,13 @@ describe('Sélection des 10 : admin', () => {
     expect(startersCard().compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('propose le partage avec les places restantes quand les 10 sont incomplets, même non publiés', async () => {
+  it('ne propose pas le partage tant que les 10 ne sont pas publiés, même incomplets', async () => {
     mockSelection()
     render(<SelectionTab />)
-    expect(screen.queryByRole('link', { name: 'Partager sur WhatsApp' })).toBeNull()
     for (const _ of ids.slice(0, 7)) {
       await user.click(screen.getAllByRole('button', { name: 'Ajouter aux 10' })[0]!)
     }
-    const share = screen.getByRole('link', { name: 'Partager sur WhatsApp' })
-    const text = new URL(share.getAttribute('href')!).searchParams.get('text')!
-    expect(text).toContain('7. P7')
-    expect(text).toContain('Il reste 3 places')
+    expect(screen.queryByRole('link', { name: 'Partager sur WhatsApp' })).toBeNull()
   })
 
   it('remplace un titulaire retiré par le premier remplaçant', async () => {
@@ -238,8 +234,8 @@ describe('Sélection des 10 : admin', () => {
     rerender(<SelectionTab />)
     expect(within(startersCard()).getByText('P2')).toBeTruthy()
     expect(screen.getByText(/Brouillon enregistré le .* à 11:15/)).toBeTruthy()
-    // 10 incomplets : partage proposé même en brouillon, avec les places restantes
-    expect(screen.getByRole('link', { name: 'Partager sur WhatsApp' }).getAttribute('href')).toContain(encodeURIComponent('Il reste 8 places'))
+    // Brouillon en cours : pas de partage WhatsApp
+    expect(screen.queryByRole('link', { name: 'Partager sur WhatsApp' })).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Abandonner le brouillon' }))
     await user.click(screen.getByRole('button', { name: 'Garder le brouillon' }))
