@@ -59,20 +59,63 @@ export function Badge({ tone = 'slate', children }: { tone?: Tone; children: Rea
 
 const avatarSizes = { sm: 'size-9 text-sm', lg: 'size-20 text-2xl' } as const
 
-export function Avatar({ name, src, size = 'sm' }: { name: string; src?: string; size?: keyof typeof avatarSizes }) {
-  const box = `${avatarSizes[size]} shrink-0 rounded-full`
-  if (src) return <img src={src} alt="" className={`${box} object-cover`} />
+/** Petite couronne dorée posée en haut à droite de la photo du président */
+function Crown({ className }: { className: string }) {
   return (
-    <span aria-hidden className={`${box} grid place-items-center bg-slate-800 font-bold text-cyan-300`}>
-      {name.slice(0, 2).toUpperCase()}
+    <svg viewBox="0 0 24 18" role="img" aria-label="Président"
+      className={`pointer-events-none absolute rotate-[20deg] drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)] ${className}`}>
+      <title>Président</title>
+      <path d="M2 6.5 6.5 11 12 2.5 17.5 11 22 6.5 20 15.5H4Z" fill="#fbbf24" stroke="#92400e" strokeWidth="1.2" strokeLinejoin="round" />
+      <rect x="4" y="15" width="16" height="2.5" rx="0.8" fill="#f59e0b" stroke="#92400e" strokeWidth="1" />
+      <circle cx="12" cy="2.5" r="1.6" fill="#fde68a" stroke="#92400e" strokeWidth="0.8" />
+      <circle cx="2" cy="6.5" r="1.4" fill="#fde68a" stroke="#92400e" strokeWidth="0.8" />
+      <circle cx="22" cy="6.5" r="1.4" fill="#fde68a" stroke="#92400e" strokeWidth="0.8" />
+    </svg>
+  )
+}
+
+/** Taille de la couronne selon le diamètre de la photo (classe size-N) */
+const crownFor = (size: string) =>
+  size.includes('size-20') ? 'size-9 -right-2 -top-4'
+    : size.includes('size-9') ? 'size-5 -right-1.5 -top-2.5'
+      : 'size-3.5 -right-1 -top-2'
+
+/** Habille une photo d'une couronne si c'est celle du président */
+function WithCrown({ president, size, children }: { president?: boolean; size: string; children: ReactNode }) {
+  if (!president) return <>{children}</>
+  return (
+    <span className="relative inline-flex shrink-0">
+      {children}
+      <Crown className={crownFor(size)} />
     </span>
   )
 }
 
+export function Avatar({ name, src, size = 'sm', president }: {
+  name: string; src?: string; size?: keyof typeof avatarSizes; president?: boolean
+}) {
+  const box = `${avatarSizes[size]} shrink-0 rounded-full`
+  return (
+    <WithCrown president={president} size={avatarSizes[size]}>
+      {src
+        ? <img src={src} alt="" className={`${box} object-cover`} />
+        : (
+          <span aria-hidden className={`${box} grid place-items-center bg-slate-800 font-bold text-cyan-300`}>
+            {name.slice(0, 2).toUpperCase()}
+          </span>
+        )}
+    </WithCrown>
+  )
+}
+
 /** Mini photo à côté d'un nom : n'affiche rien si le joueur n'en a pas ajouté */
-export function Photo({ src, className = 'size-6' }: { src?: string; className?: string }) {
+export function Photo({ src, className = 'size-6', president }: { src?: string; className?: string; president?: boolean }) {
   if (!src) return null
-  return <img src={src} alt="" className={`${className} shrink-0 rounded-full object-cover`} />
+  return (
+    <WithCrown president={president} size={className}>
+      <img src={src} alt="" className={`${className} shrink-0 rounded-full object-cover`} />
+    </WithCrown>
+  )
 }
 
 export const EmptyState =({ children }: { children: ReactNode }) => (

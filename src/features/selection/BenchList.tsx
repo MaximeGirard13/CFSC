@@ -26,7 +26,7 @@ export function BenchList({ draft, editable, apply, statusOf, past }: SelectionP
           <ul className="space-y-2">
             {section.players.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-2 text-sm">
-                <Photo src={roster.avatarOf(p.id)} />
+                <Photo src={roster.avatarOf(p.id)} president={p.is_president} />
                 <span className="min-w-0 flex-1 truncate font-medium">{displayName(p)}</span>
                 <StatusBadge status={statusOf(p.id)} past={past} />
                 {editable && section.canAdd && (

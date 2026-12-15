@@ -51,6 +51,7 @@ export function roster(players: DirectoryRow[]) {
   return {
     players, byId, avatarOf,
     photoOf: (key: SlotKey) => (isGuest(key) ? undefined : avatarOf(key)),
+    isPresident: (key: SlotKey) => !isGuest(key) && Boolean(byId.get(key)?.is_president),
     nameOf: (key: SlotKey) => {
       if (isGuest(key)) return `${guestName(key)} (invité)`
       const p = byId.get(key)
