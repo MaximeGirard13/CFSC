@@ -55,7 +55,7 @@ describe('titre de président', () => {
   it('obligatoire : pas de retrait du titre ni du groupe pour le président en place', async () => {
     setApp({ group, me: me({ is_admin: true, is_protected_default: true }), roster: roster([matthieu, alex]) })
     render(<MemberEditor playerId="p1" onClose={() => {}} />)
-    const toggle = await screen.findByRole('switch', { name: 'Président CFSC' }) as HTMLButtonElement
+    const toggle = await screen.findByRole('switch', { name: 'Président CSC' }) as HTMLButtonElement
     expect(toggle.disabled).toBe(true)
     expect(screen.getByText(/Titre obligatoire/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Retirer du groupe' })).toBeNull()
