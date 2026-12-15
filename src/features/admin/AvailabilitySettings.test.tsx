@@ -7,9 +7,10 @@ import { AvailabilitySettings } from './AvailabilitySettings'
 
 vi.mock('@/context/AppContext', () => import('@/test/mockApp'))
 
-const db = vi.hoisted(() => ({ update: vi.fn(), eq: vi.fn(), insert: vi.fn(), remove: vi.fn() }))
+const db = vi.hoisted(() => ({ update: vi.fn(), eq: vi.fn(), insert: vi.fn(), remove: vi.fn(), rpc: vi.fn() }))
 vi.mock('@/lib/supabase', () => ({
   supabase: {
+    rpc: async (name: string, args: unknown) => (db.rpc(name, args), { data: 'sent', error: null }),
     from: (table: string) => ({
       update: (patch: unknown) => {
         db.update(table, patch)
@@ -127,6 +128,8 @@ describe('Admin : ouverture des disponibilités', () => {
 
     await user.click(saveButton())
     expect(db.update).toHaveBeenCalledWith('matches', { availability_mode: 'all' })
+    // Chaque ouverture enregistrée renvoie la notification (limite de 2 min vérifiée en base)
+    expect(db.rpc).toHaveBeenCalledWith('reannounce_availability', { p_match_id: m.id })
     expect(refresh).toHaveBeenCalledOnce()
   })
 
