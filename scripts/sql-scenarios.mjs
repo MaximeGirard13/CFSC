@@ -684,4 +684,21 @@ export async function scenarios(t) {
   const [g3b] = await t.admin('select extra_matches from groups where id = $1', [GROUP])
   t.check('membre : ne change pas les valeurs par défaut', g3b.extra_matches.length === 2)
   await t.admin(`update groups set max_matches_per_week = 1, extra_matches = '[]' where id = $1`, [GROUP])
+
+  // 039 : ouverture automatique propre au match 2
+  await t.admin(`update groups set max_matches_per_week = 3, extra_matches = $2 where id = $1`,
+    [GROUP, JSON.stringify([{ weekday: 5, kickoff: '20:00', duration_min: 60, open_days_before: 1, open_time: '12:00' }])])
+  const [{ wk }] = await t.admin(`select (date_trunc('week', now())::date + 72) as wk`)
+  const [{ at }] = await t.admin(`select ((($1::date + 2) + time '20:00') at time zone 'Europe/Paris') as at`, [wk])
+  const [m2] = await t.as(boss, `insert into matches (group_id, week_key, scheduled_at, slot) values ($1, $2, $3, 2)
+    returning availability_opens_at`, [GROUP, wk, at])
+  const [{ expected1 }] = await t.admin(`select ((($1::date + 1) + time '12:00') at time zone 'Europe/Paris') as expected1`, [wk])
+  t.check('match 2 : ouverture selon ses propres réglages', new Date(m2.availability_opens_at).getTime() === new Date(expected1).getTime())
+  await t.admin(`update groups set extra_matches = $2 where id = $1`,
+    [GROUP, JSON.stringify([{ weekday: 5, kickoff: '20:00', duration_min: 60, open_days_before: 2, open_time: '09:00' }])])
+  const [m2b] = await t.admin(`select availability_opens_at from matches where group_id = $1 and slot = 2`, [GROUP])
+  const [{ expected2 }] = await t.admin(`select (($1::date + time '09:00') at time zone 'Europe/Paris') as expected2`, [wk])
+  t.check('match 2 : ouverture recalculée quand ses réglages changent', new Date(m2b.availability_opens_at).getTime() === new Date(expected2).getTime())
+  await t.admin('delete from matches where group_id = $1 and slot = 2', [GROUP])
+  await t.admin(`update groups set max_matches_per_week = 1, extra_matches = '[]' where id = $1`, [GROUP])
 }

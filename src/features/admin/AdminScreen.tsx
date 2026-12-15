@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { Tabs } from '@/components/ui/Tabs'
 import { MemberList } from '@/features/group/MemberList'
 import { BulkImport } from './BulkImport'
@@ -10,12 +10,22 @@ import { MatchAdmin } from './MatchAdmin'
 const tabs = [
   { id: 'members', label: 'Membres' },
   { id: 'match', label: 'Match & dispos' },
-  { id: 'gdpr', label: 'RGPD' },
   { id: 'settings', label: 'Réglages' },
+  { id: 'gdpr', label: 'RGPD' },
 ] as const
 
+type Tab = (typeof tabs)[number]['id']
+
+/** Onglet dans l'adresse (?onglet=match…) : le bandeau du haut ne s'affiche que dans Match & dispos */
+export const ADMIN_TAB_PARAM = 'onglet'
+
 export default function AdminScreen() {
-  const [tab, setTab] = useState<(typeof tabs)[number]['id']>('members')
+  const [params, setParams] = useSearchParams()
+  const tab: Tab = tabs.find((t) => t.id === params.get(ADMIN_TAB_PARAM))?.id ?? 'members'
+  const setTab = (id: Tab) => setParams((p) => {
+    p.set(ADMIN_TAB_PARAM, id)
+    return p
+  }, { replace: true })
   return (
     <>
       <h1 className="text-xl font-black">Administration</h1>

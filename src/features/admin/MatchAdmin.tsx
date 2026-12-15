@@ -22,7 +22,10 @@ export function MatchAdmin() {
   // Prend les valeurs par défaut du match 1, 2 ou 3 (Réglages)
   const addMatch = () =>
     run(async () => {
-      await unwrap(supabase.from('matches').insert({ group_id: group.id, week_key: weekKey, ...slot }))
+      // Sans la migration 039, la colonne slot n'existe pas encore : on ne l'envoie pas
+      const { slot: rank, ...rest } = slot
+      const withSlot = 'slot' in (week.matches?.[0] ?? {}) ? { slot: rank } : {}
+      await unwrap(supabase.from('matches').insert({ group_id: group.id, week_key: weekKey, ...rest, ...withSlot }))
       await week.refresh()
     }, 'Match ajouté')
 
@@ -45,7 +48,7 @@ export function MatchAdmin() {
       {canAdd && (
         <Button variant="secondary" className="w-full" disabled={busy} onClick={addMatch}>
           <CalendarPlus className="size-4" />
-          Ajouter le match {weekMatches.length + 1} cette semaine ({formatShortDate(slot.scheduled_at, timezone)} à {formatTime(slot.scheduled_at, timezone)})
+          Ajouter le match {slot.slot} cette semaine ({formatShortDate(slot.scheduled_at, timezone)} à {formatTime(slot.scheduled_at, timezone)})
         </Button>
       )}
       <ResetUpcomingWeeks />

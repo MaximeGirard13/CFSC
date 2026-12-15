@@ -3,6 +3,7 @@ import { Button, Card } from '@/components/ui/basics'
 import { Field, Input } from '@/components/ui/forms'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
+import { slotRule } from '@/domain/matchSlots'
 import { effectiveOpening } from '@/domain/opening'
 import { formatShortDate, formatTime, localParts, toInstant } from '@/domain/weeks'
 import { displayName } from '@/hooks/usePlayers'
@@ -17,7 +18,7 @@ const modes = [
 
 /** Ce que fait chaque mode, et qui reçoit la notification « dispos ouvertes » */
 const descriptions: Record<AvailabilityMode, string> = {
-  default: 'Ouverture à la date prévue par le réglage par défaut (Administration › Réglages). Tout le groupe est prévenu à ce moment-là (sauf ceux déjà prévenus par la Sélection).',
+  default: 'Ouverture à la date prévue par le réglage par défaut de ce match (Administration › Réglages). Tout le groupe est prévenu à ce moment-là (sauf ceux déjà prévenus par la Sélection).',
   all: 'Ouverture dès l’enregistrement. Tout le groupe est prévenu (sauf ceux déjà prévenus par la Sélection).',
   players: 'Ouverture dès l’enregistrement, seulement pour les joueurs cochés. Eux seuls sont prévenus.',
 }
@@ -55,7 +56,7 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
   }
 
   const changed = !sameDraft(draft, saved)
-  const rule = { daysBefore: group.open_days_before, time: group.default_open_time.slice(0, 5) }
+  const rule = slotRule(group, match.slot)
   // La base ne fait jamais ouvrir avant la fin du match précédent (Automatique, hors exception)
   const opening = effectiveOpening(matches, match, timezone, rule)
   const at = (ms: number) => {

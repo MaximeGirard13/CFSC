@@ -46,12 +46,6 @@ export function CancelledMatches() {
           </li>
         ))}
       </ul>
-      {full && (
-        <p className="mt-2 text-sm text-slate-400">
-          Il y a déjà {group.max_matches_per_week} match(s) actif(s) cette semaine (le maximum) :
-          annule l’autre match d’abord, ou augmente le maximum dans Administration › Réglages.
-        </p>
-      )}
       {confirmDialog}
     </Card>
   )

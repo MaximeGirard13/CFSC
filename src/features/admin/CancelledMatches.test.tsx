@@ -73,6 +73,6 @@ describe('Admin : rétablir un match annulé', () => {
   it('bloque si la semaine a déjà son maximum de matchs', () => {
     show([cancelled, match({ id: 'm2' })], [match({ id: 'm2' })])
     expect((screen.getByRole('button', { name: /Rétablir le match/ }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText(/annule l’autre match d’abord/)).toBeTruthy()
+    expect(screen.queryByText(/annule l’autre match d’abord/)).toBeNull()
   })
 })
