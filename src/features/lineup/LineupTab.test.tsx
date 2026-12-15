@@ -10,7 +10,10 @@ import LineupTab from './LineupTab'
 
 vi.mock('@/context/AppContext', () => import('@/test/mockApp'))
 
-const hooks = vi.hoisted(() => ({ selection: {} as object, compositions: {} as Record<string, unknown> }))
+const hooks = vi.hoisted(() => ({
+  selection: {} as object, compositions: {} as Record<string, unknown>, archived: [] as unknown[],
+}))
+vi.mock('@/hooks/usePastLineups', () => ({ usePastLineups: () => hooks.archived }))
 vi.mock('@/hooks/useSelection', () => ({ useSelection: () => hooks.selection }))
 vi.mock('@/hooks/useCompositions', () => ({ useCompositions: () => hooks.compositions }))
 const image = vi.hoisted(() => ({ build: vi.fn() }))
@@ -56,6 +59,7 @@ const asMember = (id = 'p2') =>
   setApp({ me: me({ id, is_admin: false }), roster: roster(ten.map((p) => player(p))) })
 
 beforeEach(() => {
+  hooks.archived = []
   asAdmin()
   image.build.mockRejectedValue(new Error('pas de canvas dans jsdom'))
   Object.assign(URL, { createObjectURL: () => 'blob:compo', revokeObjectURL: () => {} })
@@ -270,5 +274,41 @@ describe('Compos : après le coup d’envoi', () => {
     expect(screen.queryByRole('button', { name: 'Supprimer la compo' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Archiver dans l’Historique' })).toBeTruthy()
     expect(screen.queryByText('WhatsApp')).toBeNull()
+  })
+})
+
+describe('Compos : compo déjà jouée avec les mêmes 10', () => {
+  const archive = (over: object = {}) => ({
+    id: 'h1', match_id: 'old', played_at: '2026-12-02T18:30:00Z',
+    turquoise: ten.slice(5).map((key) => ({ key, name: key })),
+    noire: ten.slice(0, 5).map((key) => ({ key, name: key })),
+    score_turquoise: 4, score_noire: 2, ...over,
+  })
+
+  it('l’affiche comme une proposition à 0 vote, et voter la propose pour ce match', async () => {
+    hooks.archived = [archive()]
+    asMember()
+    const api = mockHooks([])
+    renderTab()
+    expect(screen.getByRole('heading', { name: 'Compos proposées (1)' })).toBeTruthy()
+    const replay = card('Compo du mer. 2 déc.')
+    expect(within(replay).getByText(/Déjà jouée le mer\. 2 déc\. · 4-2/)).toBeTruthy()
+    expect(within(replay).getByText('0 vote')).toBeTruthy()
+    expect(within(replay).queryByRole('button', { name: 'Supprimer la compo' })).toBeNull()
+    await user.click(within(replay).getByRole('button', { name: 'Voter' }))
+    expect(api.propose).toHaveBeenCalledWith(
+      { turquoise: ten.slice(5), noire: ten.slice(0, 5) }, 'Compo du mer. 2 déc.')
+    expect(api.toggleVote).not.toHaveBeenCalled()
+  })
+
+  it('ne la montre plus une fois proposée, ni après la compo définitive', () => {
+    hooks.archived = [archive()]
+    mockHooks([compo('a', { team_turquoise: ten.slice(5), team_noire: ten.slice(0, 5) })])
+    renderTab()
+    expect(screen.queryByText(/Déjà jouée/)).toBeNull()
+    cleanup()
+    mockHooks([compo('b', { is_final: true })])
+    renderTab()
+    expect(screen.queryByText(/Déjà jouée/)).toBeNull()
   })
 })
