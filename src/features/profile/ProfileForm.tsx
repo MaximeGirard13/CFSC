@@ -53,7 +53,7 @@ export function ProfileForm() {
   return (
     <>
       <ProfilePhoto />
-      <Card title="Disponibilité durable">
+      <Card title="Indisponibilité durable">
         <p className="text-xs text-slate-400">Modifiable à tout moment. Tu es retiré automatiquement des matchs concernés.</p>
         <Toggle label="Blessé" checked={me.is_injured} disabled={busy}
           onChange={(v) => void update({ is_injured: v })} />
