@@ -28,7 +28,7 @@ export function WeekSelector() {
           <ChevronLeft className="size-5" />
         </button>
         <p className="min-w-0 flex-1 text-center text-sm font-bold ">
-          {formatWeekRange(bounds.monday, bounds.sunday)}
+          Semaine du {formatWeekRange(bounds.monday, bounds.sunday)}
         </p>
         <button type="button" className={arrow} aria-label="Semaine suivante" onClick={() => week.shiftWeek(1)}>
           <ChevronRight className="size-5" />

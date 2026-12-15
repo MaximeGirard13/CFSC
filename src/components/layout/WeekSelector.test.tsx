@@ -29,4 +29,9 @@ describe('Bandeau de la semaine', () => {
     expect(screen.getByText('Annulé')).toBeTruthy()
     expect(screen.queryByText('Aucun match')).toBeNull()
   })
+
+  it('titre « Semaine du … »', () => {
+    show({ match: match(), weekMatches: [], weekShownMatches: [] })
+    expect(screen.getByText('Semaine du 14 au 20 déc. 2026')).toBeTruthy()
+  })
 })
