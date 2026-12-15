@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { drawComposition, fitText, jerseySvg, shareCompositionImage, type CompositionImageData, type DrawContext } from './compositionImage'
 
 const data: CompositionImageData = {
-  groupName: 'Classico du Mercredi',
+  groupName: 'Classico Social Club',
   title: 'Compo de Joueur 1',
   when: 'Mercredi 16 décembre 2026 à 19:30',
   where: 'Five Club, 1 rue du Stade',
@@ -37,7 +37,7 @@ describe('Image de la compo', () => {
     const { ctx, texts } = fakeContext()
     drawComposition(ctx, data, { logo: null, jerseys: {} })
     expect(texts).toEqual(expect.arrayContaining([
-      'CLASSICO DU MERCREDI', 'Compo de Joueur 1', '📅 Mercredi 16 décembre 2026 à 19:30', '📍 Five Club, 1 rue du Stade',
+      'CLASSICO SOCIAL CLUB', 'Compo de Joueur 1', '📅 Mercredi 16 décembre 2026 à 19:30', '📍 Five Club, 1 rue du Stade',
       'Turquoises', 'Noirs', 'Joueur A', 'Joueur E', 'Joueur F', 'Joueur I',
     ]))
     expect(texts).not.toContain('Noires')

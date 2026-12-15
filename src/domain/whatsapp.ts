@@ -44,6 +44,6 @@ export const availabilityOpenMessage = (context: Context, link: string) =>
   ].join('\n')
 
 export const inviteMessage = (groupName: string, link: string) =>
-  `⚽ Rejoins « ${groupName} » sur l'appli Classico du Mercredi :\n${link}`
+  `⚽ Rejoins « ${groupName} » sur l'appli :\n${link}`
 
 export const whatsappUrl = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`

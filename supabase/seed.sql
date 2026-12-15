@@ -1,7 +1,7 @@
 -- Données initiales (rejouable sans doublon)
 
 insert into public.groups (id, name, slug, logo_url, venue_name, venue_address, venue_lat, venue_lon, is_default)
-values ('c1a551c0-0000-4000-8000-000000000001', 'Classico Foot Social Club', 'classico-fsc', '/logo.jpg',
+values ('c1a551c0-0000-4000-8000-000000000001', 'Classico Social Club', 'classico-fsc', '/logo.jpg',
         'Classico Foot', '5 Rue Sadi Carnot, 31830 Plaisance-du-Touch', 43.594836, 1.291257, true)
 on conflict do nothing;
 
