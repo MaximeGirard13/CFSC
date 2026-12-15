@@ -6,7 +6,6 @@ import { nextMatchSlot } from '@/domain/matchSlots'
 import { formatShortDate, formatTime, isLocked, toInstant, weekBounds } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import { AvailabilitySettings } from './AvailabilitySettings'
-import { MvpMatchSetting } from './MvpMatchSetting'
 import { RescheduleForm } from './RescheduleForm'
 import { ResetUpcomingWeeks } from './ResetUpcomingWeeks'
 
@@ -44,11 +43,7 @@ export function MatchAdmin() {
         <RescheduleForm key={`r-${shown.id}-${shown.scheduled_at}-${shown.cancelled_at ?? ''}`} match={shown} />
       )}
       {shown && !shown.cancelled_at && !isLocked(shown, now) && (
-        <>
-          <AvailabilitySettings key={`a-${shown.id}`} match={shown} />
-          {/* Sans la migration 040, la colonne mvp_vote n'existe pas encore */}
-          {'mvp_vote' in shown && <MvpMatchSetting key={`v-${shown.id}-${String(shown.mvp_vote)}`} match={shown} />}
-        </>
+        <AvailabilitySettings key={`a-${shown.id}`} match={shown} />
       )}
       {canAdd && (
         <Button variant="secondary" className="w-full" disabled={busy} onClick={addMatch}>

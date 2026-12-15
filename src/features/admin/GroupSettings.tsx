@@ -115,7 +115,7 @@ export function GroupSettings() {
           Ces valeurs s’appliquent aux matchs créés à partir de maintenant. L’ouverture automatique des dispos est
           aussi recalculée pour les matchs à venir dont les dispos ne sont pas encore ouvertes (sauf ceux réglés à part),
           et jamais avant la fin du match précédent. Le mode de chaque match (Automatique, Ouvrir maintenant, Sélection)
-          se choisit dans Match &amp; dispos, où l’homme du match peut aussi être activé ou non pour un match précis.
+          se choisit dans Match &amp; dispos.
         </p>
       </Card>
       <Card title="Vidéos des matchs">
