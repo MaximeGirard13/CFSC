@@ -53,7 +53,7 @@ export function useMatchWeek(group: GroupRow) {
     return [...byTime.values()].sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))
   }
   // Un match 2 ou 3 annulé disparaît (il ne se rétablit pas) ; un match 1 annulé reste affiché barré
-  const inWeek = matches.filter((m) => m.week_key === weekKey && shownInWeek(m))
+  const inWeek = shownInWeek(matches.filter((m) => m.week_key === weekKey))
   // Bandeau : tous les matchs de la semaine, annulés compris (barrés)
   const weekShownMatches = oneByTime(inWeek)
   // Administration › Match & dispos : les matchs annulés à venir restent choisissables (pour les rétablir)

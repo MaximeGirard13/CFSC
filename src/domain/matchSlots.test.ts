@@ -57,10 +57,17 @@ describe('Matchs de la semaine : valeurs par défaut', () => {
 })
 
 describe('shownInWeek', () => {
-  it('cache les matchs 2 et 3 annulés, garde le match 1 annulé', () => {
-    expect(shown({ cancelled_at: null, slot: 2 })).toBe(true)
-    expect(shown({ cancelled_at: '2026-12-15T10:00:00Z', slot: 1 })).toBe(true)
-    expect(shown({ cancelled_at: '2026-12-15T10:00:00Z', slot: 2 })).toBe(false)
-    expect(shown({ cancelled_at: '2026-12-15T10:00:00Z', slot: 3 })).toBe(false)
+  const m = (id: string, slot: number, cancelled: boolean, created = '2026-12-01') =>
+    ({ id, slot, cancelled_at: cancelled ? '2026-12-15T10:00:00Z' : null, created_at: created })
+  const ids = (list: { id: string }[]) => list.map((x) => x.id).join()
+
+  it('cache les matchs 2 et 3 annulés', () => {
+    expect(ids(shown([m('a', 1, false), m('b', 2, true), m('c', 3, true), m('d', 2, false)]))).toBe('a,d')
+  })
+  it('match 1 actif : ses doublons annulés (anciens essais) sont cachés', () => {
+    expect(ids(shown([m('old', 1, true), m('a', 1, false), m('thu', 1, true), m('fri', 1, true)]))).toBe('a')
+  })
+  it('match 1 annulé seul : affiché, une seule fois (le premier créé)', () => {
+    expect(ids(shown([m('b', 1, true, '2026-12-03'), m('a', 1, true, '2026-12-02'), m('x', 2, false)]))).toBe('a,x')
   })
 })

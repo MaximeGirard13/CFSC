@@ -72,7 +72,15 @@ export function mvpEnabled(
   return saved ?? group.mvp_vote_enabled
 }
 
-/** Match affiché dans la semaine : un match 2 ou 3 annulé disparaît (il ne se rétablit pas), un match 1 annulé reste */
-export function shownInWeek(match: Pick<MatchRow, 'cancelled_at' | 'slot'>): boolean {
-  return !match.cancelled_at || (match.slot ?? 1) === 1
+/**
+ * Matchs affichés dans une semaine. Un match 2 ou 3 annulé disparaît (il ne se rétablit pas).
+ * Un match 1 annulé n'est montré que si la semaine n'a plus de match 1 actif, et un seul : le premier créé.
+ * (Les anciens essais d'avant les rangs sont tous des « match 1 » : leurs annulés restent ainsi cachés.)
+ */
+export function shownInWeek<M extends Pick<MatchRow, 'cancelled_at' | 'slot' | 'created_at'>>(week: M[]): M[] {
+  const first = (m: M) => (m.slot ?? 1) === 1
+  if (week.some((m) => first(m) && !m.cancelled_at)) return week.filter((m) => !m.cancelled_at)
+  const [cancelled] = week.filter((m) => first(m) && m.cancelled_at)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+  return week.filter((m) => !m.cancelled_at || m === cancelled)
 }
