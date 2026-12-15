@@ -70,4 +70,10 @@ describe('Admin : date et heure du match, annulation puis rétablissement', () =
     show(match({ cancelled_at: '2026-12-13T10:00:00Z' }), [match({ id: 'm2' })])
     expect((screen.getByRole('button', { name: /Rétablir le match/ }) as HTMLButtonElement).disabled).toBe(true)
   })
+
+  it('match 2 annulé : pas de « Rétablir le match »', () => {
+    show(match({ cancelled_at: '2026-12-13T10:00:00Z', slot: 2 }))
+    expect(screen.queryByRole('button', { name: /Rétablir/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Annuler le match' })).toBeNull()
+  })
 })

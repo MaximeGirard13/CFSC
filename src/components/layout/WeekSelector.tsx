@@ -10,8 +10,12 @@ export function WeekSelector() {
   // Administration › Match & dispos : les matchs annulés y restent visibles, pour les rétablir
   const admin = pathname === '/admin'
   const { weekKey, now } = week
-  const match = admin ? week.adminMatch : week.match
-  const weekMatches = admin ? week.weekAllMatches : week.weekMatches
+  const listed = admin ? week.weekAllMatches : week.weekShownMatches
+  // Semaine sans match actif : on montre le match annulé plutôt qu'une semaine vide
+  const match = admin ? week.adminMatch : week.match ?? listed.findLast((m) => m.cancelled_at)
+  // Numéro = rang du match (1 à 3), dans cet ordre ; vieux matchs d'essai sans rang distinct : ordre chronologique
+  const bySlot = new Set(listed.map((m) => m.slot ?? 1)).size === listed.length
+  const weekMatches = bySlot ? [...listed].sort((a, b) => (a.slot ?? 1) - (b.slot ?? 1)) : listed
   const bounds = weekBounds(weekKey)
   const phase = match ? matchPhase(match, now) : null
   const isNext = match && week.nextMatch?.id === match.id
@@ -36,11 +40,12 @@ export function WeekSelector() {
         <div className="flex justify-center gap-2 overflow-x-auto">
           {weekMatches.map((m, i) => (
             <button key={m.id} type="button" onClick={() => week.selectMatch(m.id)}
+              disabled={!admin && Boolean(m.cancelled_at)}
               aria-pressed={m.id === match?.id}
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
                 m.id === match?.id ? 'bg-cyan-400 text-slate-950' : 'bg-slate-800 text-slate-300'
               } ${m.cancelled_at ? 'line-through opacity-70' : ''}`}>
-              Match {i + 1} · {formatShortDate(m.scheduled_at, timezone)} {formatTime(m.scheduled_at, timezone)}
+              Match {bySlot ? (m.slot ?? 1) : i + 1} · {formatShortDate(m.scheduled_at, timezone)} {formatTime(m.scheduled_at, timezone)}
               {m.cancelled_at && <span className="no-underline"> (annulé)</span>}
             </button>
           ))}
