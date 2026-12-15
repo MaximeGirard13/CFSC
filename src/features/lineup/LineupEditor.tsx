@@ -76,6 +76,7 @@ export function LineupEditor({ starters, remaining = null, onPropose, existing =
       <p className="mb-2 text-xs text-slate-400">
         Glisse un joueur sur un autre, ou touche-les l’un après l’autre. Une nouvelle compo démarre à 0 vote,
         y compris le tien. Si ta répartition a déjà été proposée, tu votes pour elle au lieu d’en créer une nouvelle.
+        Une fois la compo définitive choisie, un admin pourra encore inverser les couleurs des maillots.
       </p>
       <DndContext sensors={sensors} onDragEnd={drop}>
         <div className="grid grid-cols-2 gap-2">

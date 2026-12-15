@@ -93,6 +93,13 @@ describe('Compos : avant la compo définitive', () => {
     expect(container.querySelectorAll('svg[data-tone]').length).toBe(4)
   })
 
+  it('prévient tout le monde que l’admin pourra inverser les couleurs de la définitive', () => {
+    asMember()
+    mockHooks([])
+    renderTab()
+    expect(screen.getByText(/compo définitive choisie, un admin pourra encore inverser les couleurs/)).toBeTruthy()
+  })
+
   it('propose une compo à partir des 10 publiés', async () => {
     const api = mockHooks([])
     renderTab()
