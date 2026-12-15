@@ -1,5 +1,5 @@
 import { DndContext, type DragEndEvent } from '@dnd-kit/core'
-import { ArrowLeftRight, Info } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, Info } from 'lucide-react'
 import { useState } from 'react'
 import { Button, Card } from '@/components/ui/basics'
 import { Input } from '@/components/ui/forms'
@@ -27,6 +27,7 @@ export function LineupEditor({ starters, remaining = null, onPropose, existing =
   )
   const [picked, setPicked] = useState<SlotKey | null>(null)
   const [title, setTitle] = useState('')
+  const [help, setHelp] = useState(false)
   const { busy, run } = useAction()
   const toast = useToast()
   const sensors = useTeamSensors()
@@ -73,11 +74,19 @@ export function LineupEditor({ starters, remaining = null, onPropose, existing =
           <ArrowLeftRight className="size-4" /> Inverser les couleurs
         </Button>
       }>
-      <p className="mb-2 text-xs text-slate-400">
-        Glisse un joueur sur un autre, ou touche-les l’un après l’autre. Une nouvelle compo démarre à 0 vote,
-        y compris le tien. Si ta répartition a déjà été proposée, tu votes pour elle au lieu d’en créer une nouvelle.
-        Une fois la compo définitive choisie, un admin pourra encore inverser les couleurs des maillots.
-      </p>
+      {/* Aide repliée par défaut : un petit bouton l'affiche ou la referme */}
+      <button type="button" aria-expanded={help} aria-controls="aide-compo" onClick={() => setHelp((h) => !h)}
+        className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-sky-300">
+        <Info className="size-3.5" /> Comment ça marche ?
+        <ChevronDown className={`size-3.5 transition-transform ${help ? 'rotate-180' : ''}`} />
+      </button>
+      {help && (
+        <p id="aide-compo" className="mb-2 text-xs text-slate-400">
+          Glisse un joueur sur un autre, ou touche-les l’un après l’autre. Une nouvelle compo démarre à 0 vote,
+          y compris le tien. Si ta répartition a déjà été proposée, tu votes pour elle au lieu d’en créer une nouvelle.
+          Une fois la compo définitive choisie, un admin pourra encore inverser les couleurs des maillots.
+        </p>
+      )}
       <DndContext sensors={sensors} onDragEnd={drop}>
         <div className="grid grid-cols-2 gap-2">
           <TeamColumn name="Turquoises" tone="turquoise" keys={teams.turquoise} picked={picked} onPick={pick} />
