@@ -296,10 +296,10 @@ describe('Compos : compo définitive choisie', () => {
 })
 
 describe('Compos : après le coup d’envoi', () => {
-  it('propose le partage WhatsApp tant que le match n’est pas terminé', () => {
+  it('propose le bouton Partager sur WhatsApp tant que le match n’est pas terminé', () => {
     mockHooks([compo('a')])
     renderTab()
-    expect(within(card('Compo a')).getByRole('link', { name: 'WhatsApp' })).toBeTruthy()
+    expect(within(card('Compo a')).getByRole('link', { name: 'Partager sur WhatsApp' })).toBeTruthy()
   })
 
   it('partage l’image de la compo quand le téléphone sait partager un fichier', async () => {
@@ -310,8 +310,9 @@ describe('Compos : après le coup d’envoi', () => {
     try {
       mockHooks([compo('a')])
       renderTab()
-      const button = await within(card('Compo a')).findByRole('button', { name: 'WhatsApp' })
-      const [data] = image.build.mock.calls[0] as [{ teams: { label: string; players: string[] }[] }]
+      const button = await within(card('Compo a')).findByRole('button', { name: 'Partager sur WhatsApp' })
+      const [data] = image.build.mock.calls[0] as [{ title: string; teams: { label: string; players: string[] }[] }]
+      expect(data.title).toBe('Compo a')
       expect(data.teams.map((t) => t.label)).toEqual(['Turquoises', 'Noirs'])
       expect(data.teams[0]?.players).toHaveLength(5)
       await user.click(button)
@@ -330,7 +331,9 @@ describe('Compos : après le coup d’envoi', () => {
     try {
       mockHooks([compo('a', { is_final: true })])
       renderTab()
-      await user.click(await within(card('Compo a')).findByRole('button', { name: 'WhatsApp' }))
+      await user.click(await within(card('Compo a')).findByRole('button', { name: 'Partager sur WhatsApp' }))
+      const [data] = image.build.mock.calls.at(-1) as [{ title: string }]
+      expect(data.title).toBe('Composition définitive')
       expect(share).toHaveBeenCalledWith({ files: [file], text: 'Voici la compo définitive pour le mercredi 16 décembre' })
     } finally {
       delete (navigator as Partial<Navigator>).canShare
@@ -344,7 +347,7 @@ describe('Compos : après le coup d’envoi', () => {
     renderTab()
     const download = await within(card('Compo a')).findByRole('link', { name: 'Image' })
     expect(download.getAttribute('download')).toBe('compo.png')
-    expect(within(card('Compo a')).getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toContain('wa.me')
+    expect(within(card('Compo a')).getByRole('link', { name: 'Partager sur WhatsApp' }).getAttribute('href')).toContain('wa.me')
   })
 
   it('prévient clairement et ouvre le message texte si le partage de l’image échoue', async () => {
@@ -355,7 +358,7 @@ describe('Compos : après le coup d’envoi', () => {
     try {
       mockHooks([compo('a')])
       renderTab()
-      await user.click(await within(card('Compo a')).findByRole('button', { name: 'WhatsApp' }))
+      await user.click(await within(card('Compo a')).findByRole('button', { name: 'Partager sur WhatsApp' }))
       expect(await screen.findByText(/Le partage de l’image a échoué/)).toBeTruthy()
       expect(open.mock.calls[0]?.[0]).toContain('wa.me')
     } finally {
@@ -371,7 +374,7 @@ describe('Compos : après le coup d’envoi', () => {
     expect(screen.queryByRole('button', { name: /Annuler la compo définitive/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Supprimer la compo' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Archiver dans l’Historique' })).toBeTruthy()
-    expect(screen.queryByText('WhatsApp')).toBeNull()
+    expect(screen.queryByText('Partager sur WhatsApp')).toBeNull()
   })
 })
 
