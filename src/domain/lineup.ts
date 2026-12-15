@@ -61,14 +61,14 @@ type ArchivedLineup = {
   score_turquoise: number | null; score_noire: number | null
 }
 
-/** Répartition indépendante de l'ordre des joueurs dans chaque équipe */
+/** Répartition indépendante de l'ordre des joueurs et de la couleur des maillots */
 export const teamsSignature = (teams: Teams) =>
-  `${[...teams.turquoise].sort().join(',')}|${[...teams.noire].sort().join(',')}`
+  [teams.turquoise, teams.noire].map((team) => [...team].sort().join(',')).sort().join('|')
 
 /**
  * Compos archivées jouées avec les mêmes 10 (ordre et remplaçants ignorés), la plus récente d'abord.
- * Une même répartition jouée plusieurs fois n'apparaît qu'une fois (la dernière), et pas du tout
- * si elle est déjà proposée pour ce match.
+ * Une même répartition jouée plusieurs fois (maillots inversés ou non) n'apparaît qu'une fois
+ * (la dernière), et pas du tout si elle est déjà proposée pour ce match.
  */
 export function pastLineupsFor(
   history: ArchivedLineup[], starters: SlotKey[], proposed: Teams[], currentMatchId: string,

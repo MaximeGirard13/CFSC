@@ -36,8 +36,10 @@ describe('pastLineupsFor : compos archivées avec les mêmes 10', () => {
     expect(pastLineupsFor([old, other, recent], ten, [], 'm-now').map((p) => p.historyId)).toEqual(['recent', 'other'])
     const proposed = [{ turquoise: ten.slice(5).reverse(), noire: ten.slice(0, 5) }]
     expect(pastLineupsFor([old, recent], ten, [{ turquoise: ten.slice(0, 5), noire: ten.slice(5) }], 'm-now')).toEqual([])
-    // Couleurs inversées : c'est une autre compo
-    expect(pastLineupsFor([recent], ten, proposed, 'm-now')).toHaveLength(1)
+    // Maillots inversés : même répartition
+    expect(pastLineupsFor([recent], ten, proposed, 'm-now')).toEqual([])
+    const flipped = archived('flipped', '2026-12-09T18:30:00Z', ten.slice(5), ten.slice(0, 5))
+    expect(pastLineupsFor([old, flipped, other], ten, [], 'm-now').map((p) => p.historyId)).toEqual(['flipped', 'other'])
   })
 
   it('ignore l’archive du match en cours et les 10 incomplets', () => {

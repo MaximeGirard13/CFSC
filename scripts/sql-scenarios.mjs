@@ -181,6 +181,7 @@ export async function scenarios(t) {
   await t.as(boss, 'select archive_composition($1, 5::smallint, 3::smallint)', [first.r.id])
   t.check('historique archivé', (await t.as(member, 'select * from composition_history')).length === 1)
 
+
   // Correction des équipes d'un match archivé
   const [{ id: historyId }] = await t.admin('select id from composition_history')
   const fixTeams = 'select update_history_teams($1, $2, $3)'
@@ -207,6 +208,45 @@ export async function scenarios(t) {
   const types = [...new Set((await t.as(member, 'select type from notifications_feed')).map((r) => r.type))].sort()
   t.check('notifications créées', types.join() ===
     'availability_opened,match_rescheduled,selection_published,composition_final'.split(',').sort().join())
+
+  // Mêmes 10 qu'un match archivé : sa compo est proposée par le système, une seule fois
+  await t.admin('update players set is_injured = false where id = $1', [starter])
+  const [past] = await t.admin('select turquoise, noire from composition_history')
+  const keysOf = (team) => team.map((p) => p.key)
+  const pastTeams = [keysOf(past.turquoise), keysOf(past.noire)]
+  const asEntry = (key) => key.startsWith('guest:')
+    ? { slot_type: 'starter', guest_name: key.slice(6) } : { slot_type: 'starter', player_id: key }
+  const [{ nextWeek }] = await t.admin(`select ($1::date + 7) as "nextWeek"`, [week])
+  await t.as(member, 'select ensure_week_matches($1, $2)', [GROUP, nextWeek])
+  const [again] = await t.admin('select id from matches where week_key = $1', [nextWeek])
+  const suggest = 'select suggest_past_compositions($1) as n'
+  t.check('compo système : rien tant que les 10 ne sont pas publiés', (await t.as(member, suggest, [again.id]))[0].n === 0)
+  await t.as(boss, 'select publish_selection($1, $2)', [again.id, JSON.stringify([...pastTeams[1], ...pastTeams[0]].map(asEntry))])
+  // Le même match joué une autre fois avec les maillots inversés : une seule proposition
+  await t.admin('alter table matches disable trigger all')
+  const [older] = await t.admin(`insert into matches (group_id, week_key, scheduled_at)
+    values ($1, $2::date - 28, now() - interval '30 days') returning id, week_key`, [GROUP, week])
+  await t.admin('alter table matches enable trigger all')
+  await t.admin(`insert into composition_history (group_id, match_id, week_key, played_at, title, turquoise, noire, author_name, voters)
+    select group_id, $1, $2, now() - interval '30 days', 'Ancienne', noire, turquoise, 'X', '[]' from composition_history limit 1`,
+    [older.id, older.week_key])
+  const intruder = await signUp('intrus@example.com')
+  await t.rejects('compo système : réservée aux membres du groupe', intruder, suggest, [again.id])
+  await t.admin('delete from auth.users where id = $1', [intruder])
+  t.check('compo système : ajoutée pour les mêmes 10', (await t.as(member, suggest, [again.id]))[0].n === 1)
+  const system = await t.admin('select * from compositions where match_id = $1', [again.id])
+  t.check('compo système : sans auteur, 0 vote, mêmes équipes', system.length === 1 && system[0].is_system &&
+    system[0].author_player_id === null && system[0].team_turquoise.join() === pastTeams[0].join() &&
+    (await t.admin('select 1 from composition_votes where composition_id = $1', [system[0].id])).length === 0)
+  t.check('compo système : ne compte pas dans la limite de 3', (await t.admin(
+    'select count(*)::int as n from compositions where match_id = $1 and author_player_id is not null', [again.id]))[0].n === 0)
+  t.check('compo système : une seule fois', (await t.as(boss, suggest, [again.id]))[0].n === 0)
+  const [dupSystem] = await t.as(member, propose, [again.id, ...pastTeams.map((x) => JSON.stringify(x))])
+  t.check('compo système : la reproposer = voter pour elle', dupSystem.r.duplicate && dupSystem.r.id === system[0].id)
+  await t.as(boss, 'delete from compositions where id = $1', [system[0].id])
+  t.check('compo système : supprimée, elle ne revient pas', (await t.as(member, suggest, [again.id]))[0].n === 0)
+  await t.admin('delete from notifications_feed where match_id = $1', [again.id])
+  await t.admin('delete from matches where id in ($1, $2)', [again.id, older.id])
 
   // Inscription directe par code d'invitation
   const [{ invite_code: code }] = await t.admin('select invite_code from groups where id = $1', [GROUP])
@@ -364,7 +404,7 @@ export async function scenarios(t) {
   await t.rejects('membre : pas d’accès à la tâche planifiée', boss, 'select private.availability_tick()')
   await t.admin(`delete from matches where scheduled_at > now()`)
   await t.admin('select private.availability_tick()')
-  const [next] = await t.admin(`select id, week_key, availability_opens_at from matches where scheduled_at > now()`)
+  const [next] = await t.admin(`select id, week_key, availability_opens_at from matches where scheduled_at > now() and group_id = $1`, [GROUP])
   t.check('tâche planifiée : match de la semaine à venir créé', Boolean(next?.availability_opens_at))
   const tick = async () => (await t.admin('select private.availability_tick() as n'))[0].n
   const notices = () => t.admin(`select id, recipient_ids from notifications_feed

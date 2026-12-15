@@ -1,4 +1,4 @@
-import { History, Star, ThumbsUp, Trash2, Undo2 } from 'lucide-react'
+import { Bot, History, Star, ThumbsUp, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, Button, Card, Photo } from '@/components/ui/basics'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
@@ -15,11 +15,21 @@ import { ArchiveForm } from './ArchiveForm'
 import type { CompositionImageData } from './compositionImage'
 import { WhatsAppShare } from './WhatsAppShare'
 
-export function CompositionCard({ match, composition: c, replay, starters, api, locked, played }: {
+/** Score du match passé, vu avec les maillots de cette compo (turquoises d'abord) */
+function pastScore(past: PastLineup, turquoise: SlotKey[]) {
+  const { turquoise: t, noire: n } = past.score
+  if (t === null || n === null) return null
+  const same = turquoise.every((key) => past.teams.turquoise.includes(key))
+  return same ? `${t}-${n}` : `${n}-${t}`
+}
+
+export function CompositionCard({ match, composition: c, playedBefore, virtual, starters, api, locked, played }: {
   match: MatchRow; composition: Composition; starters: SlotKey[]
   api: ReturnType<typeof useCompositions>; locked: boolean; played: boolean
-  /** Compo archivée jouée avec les mêmes 10 : voter pour elle la propose pour ce match */
-  replay?: PastLineup
+  /** Dernier match joué avec cette répartition (mêmes 10, maillots inversés compris) */
+  playedBefore?: PastLineup
+  /** Compo archivée pas encore enregistrée pour ce match : voter pour elle la propose */
+  virtual?: boolean
 }) {
   const { me, group, roster, timezone } = useApp()
   const { busy, run } = useAction()
@@ -72,11 +82,11 @@ export function CompositionCard({ match, composition: c, replay, starters, api, 
       <div className="mb-2 flex flex-wrap gap-1">
         {c.is_final && <Badge tone="amber"><Star className="size-3" /> Compo définitive</Badge>}
         {changed && <Badge tone="rose">Joueurs modifiés</Badge>}
-        {replay && (
+        {(c.is_system || virtual) && <Badge tone="slate"><Bot className="size-3" /> Proposée par le système</Badge>}
+        {playedBefore && (
           <Badge tone="sky">
-            <History className="size-3" /> Déjà jouée le {formatShortDate(replay.playedAt, timezone)}
-            {replay.score.turquoise !== null && replay.score.noire !== null
-              && ` · ${replay.score.turquoise}-${replay.score.noire}`}
+            <History className="size-3" /> Déjà jouée le {formatShortDate(playedBefore.playedAt, timezone)}
+            {pastScore(playedBefore, c.team_turquoise) && ` · ${pastScore(playedBefore, c.team_turquoise)}`}
           </Badge>
         )}
       </div>
@@ -105,14 +115,14 @@ export function CompositionCard({ match, composition: c, replay, starters, api, 
       <div className="mt-3 flex flex-wrap gap-2">
         {!locked && !hasFinal && (
           <Button small variant={voted ? 'primary' : 'secondary'} disabled={busy} aria-pressed={voted}
-            onClick={() => void run(() => replay
+            onClick={() => void run(() => virtual
               ? api.propose({ turquoise: c.team_turquoise, noire: c.team_noire }, c.title)
               : api.toggleVote(c))}>
             <ThumbsUp className="size-4" /> {voted ? 'Voté' : 'Voter'}
           </Button>
         )}
         {!played && <WhatsAppShare image={image} logoUrl={group.logo_url} message={message} />}
-        {!replay && me.is_admin && !locked && !hasFinal && !changed && (
+        {!virtual && me.is_admin && !locked && !hasFinal && !changed && (
           <Button small variant="secondary" disabled={busy}
             onClick={() => void run(() => api.setFinal(c.id), 'Compo définitive enregistrée : les votes sont fermés')}>
             <Star className="size-4" /> Compo définitive
@@ -124,10 +134,10 @@ export function CompositionCard({ match, composition: c, replay, starters, api, 
             <Undo2 className="size-4" /> Annuler la compo définitive
           </Button>
         )}
-        {!replay && me.is_admin && played && (
+        {!virtual && me.is_admin && played && (
           <Button small variant="secondary" onClick={() => setArchiving(true)}>Archiver dans l’Historique</Button>
         )}
-        {!replay && !locked && (me.is_admin || c.author_player_id === me.id) && (
+        {!virtual && !locked && (me.is_admin || c.author_player_id === me.id) && (
           <Button small variant="ghost" disabled={busy} aria-label="Supprimer la compo"
             onClick={() => void remove()}>
             <Trash2 className="size-4" />
