@@ -1,4 +1,4 @@
-import { Download, MessageCircle } from 'lucide-react'
+import { Download, Share2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { buttonClass } from '@/components/ui/basics'
 import { useToast } from '@/components/ui/Toast'
@@ -13,7 +13,7 @@ type ImageState =
 const deviceSharesFiles = () => typeof navigator.share === 'function' && typeof navigator.canShare === 'function'
 
 /**
- * Bouton « Partager sur WhatsApp » d'une compo. L'image est préparée dès l'affichage de la carte : le partage doit partir
+ * Bouton « Partager » d'une compo. L'image est préparée dès l'affichage de la carte : le partage doit partir
  * directement du clic, sinon le téléphone le refuse.
  * - téléphone qui sait partager un fichier : menu de partage avec l'image ;
  * - sinon : lien WhatsApp avec le message texte, plus un lien pour télécharger l'image ;
@@ -56,9 +56,9 @@ export function WhatsAppShare({ image, logoUrl, message, caption }: {
   if (state.status === 'ready' && state.shareable) {
     const { file } = state
     return (
-      <button type="button" className={buttonClass('whatsapp', true)} title="Partager l’image de la compo sur WhatsApp"
+      <button type="button" className={buttonClass('whatsapp', true)} title="Partager l’image de la compo"
         onClick={() => void share(file)}>
-        <MessageCircle className="size-4" aria-hidden="true" /> Partager sur WhatsApp
+        <Share2 className="size-4" aria-hidden="true" /> Partager
       </button>
     )
   }
@@ -66,7 +66,7 @@ export function WhatsAppShare({ image, logoUrl, message, caption }: {
     <>
       <a href={whatsappUrl(message)} target="_blank" rel="noreferrer" className={buttonClass('whatsapp', true)}
         title="Partager la compo sur WhatsApp">
-        <MessageCircle className="size-4" aria-hidden="true" /> Partager sur WhatsApp
+        <Share2 className="size-4" aria-hidden="true" /> Partager
       </a>
       {state.status === 'ready' && (
         <a href={state.url} download="compo.png" className={buttonClass('secondary', true)}>
@@ -75,7 +75,7 @@ export function WhatsAppShare({ image, logoUrl, message, caption }: {
       )}
       {state.status === 'failed' && deviceSharesFiles() && (
         <p role="status" className="col-span-2 w-full text-xs text-amber-300">
-          L’image de la compo n’a pas pu être créée : le bouton Partager sur WhatsApp envoie le message texte.
+          L’image de la compo n’a pas pu être créée : le bouton Partager envoie le message texte.
         </p>
       )}
     </>
