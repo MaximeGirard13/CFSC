@@ -69,7 +69,7 @@ export function WhatsAppShare({ image, logoUrl, message }: { image: CompositionI
         </a>
       )}
       {state.status === 'failed' && deviceSharesFiles() && (
-        <p role="status" className="w-full text-xs text-amber-300">
+        <p role="status" className="col-span-2 w-full text-xs text-amber-300">
           L’image de la compo n’a pas pu être créée : le bouton WhatsApp envoie le message texte.
         </p>
       )}
