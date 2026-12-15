@@ -21,7 +21,7 @@ type Props = {
 }
 
 export function LineupEditor({ starters, remaining = null, onPropose, existing = [], onVote }: Props) {
-  const { me, roster } = useApp()
+  const { me, roster, group } = useApp()
   const [teams, setTeams] = useState(() =>
     initialTeams(starters, (key) => roster.byId.get(key)?.position ?? 'Polyvalent'),
   )
@@ -87,6 +87,7 @@ export function LineupEditor({ starters, remaining = null, onPropose, existing =
           Une fois la compo définitive choisie, un admin pourra encore inverser les couleurs des maillots.
           Une fois le match terminé, s’il a été jugé équilibré, un admin peut archiver la compo et le score dans
           l’Historique (avec l’homme du match si l’option est activée).
+          {group.mvp_vote_enabled && ' Le vote se fait sur la carte du match dans l’Historique : il faut donc archiver le match le soir même, sinon personne ne pourra voter.'}
         </p>
       )}
       <DndContext sensors={sensors} onDragEnd={drop}>
