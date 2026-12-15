@@ -36,7 +36,7 @@ export function GroupSettings() {
   const [extra, setExtra] = useState<MatchSlot[]>(() => matchSlots(group).slice(1))
   const slots: MatchSlot[] = [{
     weekday: form.match_weekday, kickoff: form.default_kickoff, duration_min: form.match_duration_min,
-    open_days_before: form.open_days_before, open_time: form.default_open_time,
+    open_days_before: form.open_days_before, open_time: form.default_open_time, mvp_vote: form.mvp_vote_enabled,
   }, ...extra]
   // Match 1 = réglages habituels du groupe ; matchs 2 et 3 = extra_matches
   const setSlotAt = (i: number, patch: Partial<MatchSlot>) => {
@@ -44,7 +44,7 @@ export function GroupSettings() {
       setExtra((list) => list.map((slot, j) => (j === i - 1 ? { ...slot, ...patch } : slot)))
       return
     }
-    const { weekday, kickoff, duration_min, open_days_before, open_time } = patch
+    const { weekday, kickoff, duration_min, open_days_before, open_time, mvp_vote } = patch
     setForm((f) => ({
       ...f,
       ...(weekday !== undefined && { match_weekday: weekday }),
@@ -52,6 +52,7 @@ export function GroupSettings() {
       ...(duration_min !== undefined && { match_duration_min: duration_min }),
       ...(open_days_before !== undefined && { open_days_before }),
       ...(open_time !== undefined && { default_open_time: open_time }),
+      ...(mvp_vote !== undefined && { mvp_vote_enabled: mvp_vote }),
     }))
   }
   const { busy, run } = useAction()
@@ -105,7 +106,7 @@ export function GroupSettings() {
           Ces valeurs s’appliquent aux matchs créés à partir de maintenant. L’ouverture automatique des dispos est
           aussi recalculée pour les matchs à venir dont les dispos ne sont pas encore ouvertes (sauf ceux réglés à part),
           et jamais avant la fin du match précédent. Le mode de chaque match (Automatique, Ouvrir maintenant, Sélection)
-          se choisit dans Match &amp; dispos.
+          se choisit dans Match &amp; dispos, où l’homme du match peut aussi être activé ou non pour un match précis.
         </p>
       </Card>
       <Card title="Vidéos des matchs">
@@ -126,16 +127,12 @@ export function GroupSettings() {
           </p>
         )}
       </Card>
-      <Card title="Options">
-        <Toggle label="Vote « Homme du match »" description="Ouvert aux 10 joueurs après le match, jusqu’à minuit le soir même."
-          checked={form.mvp_vote_enabled} onChange={(mvp_vote_enabled) => set({ mvp_vote_enabled })} />
-      </Card>
       <Button type="submit" disabled={busy} className="w-full">Enregistrer les réglages</Button>
     </form>
   )
 }
 
-/** Valeurs par défaut d'un match de la semaine : jour, heure, durée et ouverture automatique des dispos */
+/** Valeurs par défaut d'un match de la semaine : jour, heure, durée, ouverture des dispos et homme du match */
 function SlotFields({ title, slot, onChange }: {
   title: string; slot: MatchSlot; onChange: (patch: Partial<MatchSlot>) => void
 }) {
@@ -166,6 +163,8 @@ function SlotFields({ title, slot, onChange }: {
           <Input type="time" required value={slot.open_time} onChange={(e) => onChange({ open_time: e.target.value })} />
         </Field>
       </div>
+      <Toggle label="Vote « Homme du match »" description="Ouvert aux 10 joueurs après le match, jusqu’à minuit le soir même."
+        checked={Boolean(slot.mvp_vote)} onChange={(mvp_vote) => onChange({ mvp_vote })} />
     </fieldset>
   )
 }

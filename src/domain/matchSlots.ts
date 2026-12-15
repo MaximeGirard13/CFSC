@@ -4,7 +4,7 @@ import { addDays, toInstant, weekBounds } from './weeks'
 export const MAX_MATCHES_PER_WEEK = 3
 
 type SlotGroup = Pick<GroupRow, 'match_weekday' | 'default_kickoff' | 'match_duration_min' | 'extra_matches'
-  | 'open_days_before' | 'default_open_time'>
+  | 'open_days_before' | 'default_open_time' | 'mvp_vote_enabled'>
 
 /**
  * Valeurs par défaut des 3 matchs possibles de la semaine. Match 1 = réglages habituels du groupe ;
@@ -14,6 +14,7 @@ export function matchSlots(group: SlotGroup): MatchSlot[] {
   const first: MatchSlot = {
     weekday: group.match_weekday, kickoff: group.default_kickoff.slice(0, 5), duration_min: group.match_duration_min,
     open_days_before: group.open_days_before, open_time: group.default_open_time.slice(0, 5),
+    mvp_vote: group.mvp_vote_enabled,
   }
   const extra = group.extra_matches ?? []
   return [first, ...[1, 2].map((i) => {
@@ -58,4 +59,15 @@ export function slotRule(group: Pick<GroupRow, 'open_days_before' | 'default_ope
     daysBefore: saved?.open_days_before ?? group.open_days_before,
     time: (saved?.open_time ?? group.default_open_time).slice(0, 5),
   }
+}
+
+/** Vote « Homme du match » activé pour ce match : son choix, sinon la valeur par défaut de son rang */
+export function mvpEnabled(
+  group: Pick<GroupRow, 'mvp_vote_enabled' | 'extra_matches'>,
+  match?: Pick<MatchRow, 'slot' | 'mvp_vote'> | null,
+): boolean {
+  if (typeof match?.mvp_vote === 'boolean') return match.mvp_vote
+  const slot = match?.slot ?? 1
+  const saved = slot > 1 ? group.extra_matches?.[slot - 2]?.mvp_vote : undefined
+  return saved ?? group.mvp_vote_enabled
 }

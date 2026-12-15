@@ -5,6 +5,7 @@ import { Badge, Button, Card, Photo } from '@/components/ui/basics'
 import { Jersey } from '@/components/ui/Jersey'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
+import { mvpEnabled } from '@/domain/matchSlots'
 import { matchOutcome, mvpWinners, type Side } from '@/domain/stats'
 import { formatLongDate } from '@/domain/weeks'
 import type { useHistory } from '@/hooks/useHistory'
@@ -27,7 +28,7 @@ export function HistoryCard({ entry, api, defaultOpen = true }: {
     noire: String(entry.score_noire ?? ''),
   })
   const { busy, run } = useAction()
-  const mvpIds = group.mvp_vote_enabled
+  const mvpIds = mvpEnabled(group, week.matches?.find((m) => m.id === entry.match_id))
     ? mvpWinners(api.mvpVotes.filter((v) => v.match_id === entry.match_id)).ids
     : []
 

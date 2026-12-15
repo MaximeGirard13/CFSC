@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { MatchSlot } from '@/types/database.types'
-import { matchSlots, nextMatchSlot, slotRule } from './matchSlots'
+import { matchSlots, mvpEnabled, nextMatchSlot, slotRule } from './matchSlots'
 
 const group = {
   match_weekday: 3, default_kickoff: '19:30:00', match_duration_min: 60, max_matches_per_week: 3,
-  open_days_before: 2, default_open_time: '08:00:00',
+  open_days_before: 2, default_open_time: '08:00:00', mvp_vote_enabled: false,
 }
-const open = { open_days_before: 2, open_time: '08:00' }
+const open = { open_days_before: 2, open_time: '08:00', mvp_vote: false }
 const now = new Date('2026-12-14T10:00:00Z') // lundi
 const tz = 'Europe/Paris'
 
@@ -43,5 +43,15 @@ describe('Matchs de la semaine : valeurs par défaut', () => {
     expect(slotRule({ ...group, extra_matches }, 2)).toEqual({ daysBefore: 1, time: '12:00' })
     expect(slotRule({ ...group, extra_matches }, 3)).toEqual({ daysBefore: 2, time: '08:00' })
     expect(slotRule({ ...group, extra_matches })).toEqual({ daysBefore: 2, time: '08:00' })
+  })
+
+  it('homme du match : choix du match, sinon défaut du rang, sinon celui du groupe', () => {
+    const g = { mvp_vote_enabled: true, extra_matches: [{ ...open, weekday: 4, kickoff: '19:30', duration_min: 60, mvp_vote: false }] }
+    expect(mvpEnabled(g)).toBe(true)
+    expect(mvpEnabled(g, { slot: 1, mvp_vote: null })).toBe(true)
+    expect(mvpEnabled(g, { slot: 2, mvp_vote: null })).toBe(false)
+    expect(mvpEnabled(g, { slot: 2, mvp_vote: true })).toBe(true)
+    expect(mvpEnabled(g, { slot: 3 })).toBe(true)
+    expect(mvpEnabled(g, { slot: 1, mvp_vote: false })).toBe(false)
   })
 })

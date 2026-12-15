@@ -142,6 +142,13 @@ export async function scenarios(t) {
   if (h >= 2) { // le soir même (entre 0 h et 2 h, le match d'il y a 1 h 05 était la veille)
     await t.admin(`update matches set scheduled_at = now() - interval '65 minutes' where id = $1`, [match.id])
     t.check('vote MVP : ouvert le soir même, après le match', await canVote())
+    await t.admin('update matches set mvp_vote = false where id = $1', [match.id])
+    t.check('vote MVP : désactivé pour ce match seulement', !(await canVote()))
+    await t.admin(`update groups set mvp_vote_enabled = false where id = $1`, [GROUP])
+    await t.admin('update matches set mvp_vote = true where id = $1', [match.id])
+    t.check('vote MVP : activé pour ce match malgré le défaut du groupe', await canVote())
+    await t.admin('update matches set mvp_vote = null where id = $1', [match.id])
+    t.check('vote MVP : par défaut, suit le groupe', !(await canVote()))
   }
   await t.admin('update matches set scheduled_at = $2 where id = $1', [match.id, match.scheduled_at])
   await t.admin('alter table matches enable trigger all')

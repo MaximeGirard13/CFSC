@@ -7,6 +7,7 @@ import { formatShortDate, formatTime, isLocked, toInstant, weekBounds } from '@/
 import { supabase, unwrap } from '@/lib/supabase'
 import { AvailabilitySettings } from './AvailabilitySettings'
 import { CancelledMatches } from './CancelledMatches'
+import { MvpMatchSetting } from './MvpMatchSetting'
 import { RescheduleForm } from './RescheduleForm'
 import { ResetUpcomingWeeks } from './ResetUpcomingWeeks'
 
@@ -42,6 +43,8 @@ export function MatchAdmin() {
         <>
           <RescheduleForm key={`r-${match.id}-${match.scheduled_at}`} match={match} />
           <AvailabilitySettings key={`a-${match.id}`} match={match} />
+          {/* Sans la migration 040, la colonne mvp_vote n'existe pas encore */}
+          {'mvp_vote' in match && <MvpMatchSetting key={`v-${match.id}-${String(match.mvp_vote)}`} match={match} />}
         </>
       )}
       <CancelledMatches />
