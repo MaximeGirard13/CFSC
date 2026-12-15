@@ -26,7 +26,7 @@ export function WeekSelector() {
       </div>
 
       {/* Matchs de la semaine (1 à 3), puis le coup d'envoi du match choisi */}
-      {weekMatches.length > 1 && (
+      {weekMatches.length > 0 && (
         <div className="flex justify-center gap-2 overflow-x-auto">
           {weekMatches.map((m, i) => (
             <button key={m.id} type="button" onClick={() => week.selectMatch(m.id)}
