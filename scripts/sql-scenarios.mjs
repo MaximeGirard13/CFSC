@@ -119,6 +119,34 @@ export async function scenarios(t) {
   await t.as(boss, 'select publish_selection($1, $2)', [match.id, JSON.stringify(entries)])
   t.check('publier efface le brouillon', (await draftOf(boss)).length === 0)
 
+  // Homme du match : vote fermé à minuit le soir du match (heure de Paris)
+  const deadline = 'select private.mvp_vote_deadline($1, $2) as d'
+  const [{ d: winter }] = await t.admin(deadline, ['2026-12-16T18:30:00Z', 'Europe/Paris'])
+  const [{ d: lateKick }] = await t.admin(deadline, ['2026-12-16T22:30:00Z', 'Europe/Paris'])
+  const [{ d: summer }] = await t.admin(deadline, ['2026-06-17T17:30:00Z', 'Europe/Paris'])
+  t.check('vote MVP : fin à minuit heure de Paris, hiver comme été',
+    new Date(winter).toISOString() === '2026-12-16T23:00:00.000Z' &&
+    new Date(lateKick).toISOString() === '2026-12-16T23:00:00.000Z' &&
+    new Date(summer).toISOString() === '2026-06-17T22:00:00.000Z')
+  const mvpVoter = [bossId, memberId].find((id) => ids.slice(0, 10).includes(id))
+  const mvpUser = mvpVoter === bossId ? boss : member
+  const mvpVoted = ids.slice(0, 10).find((id) => id !== mvpVoter)
+  const canVote = async () => (await t.as(mvpUser, 'select can_vote_mvp($1, $2, $3) as ok', [match.id, mvpVoter, mvpVoted]))[0].ok
+  await t.admin('update groups set mvp_vote_enabled = true where id = $1', [GROUP])
+  await t.admin('alter table matches disable trigger all')
+  await t.admin(`update matches set scheduled_at = now() - interval '26 hours' where id = $1`, [match.id])
+  t.check('vote MVP : fermé le lendemain du match (avant : 48 h)', mvpVoter && !(await canVote()))
+  await t.admin(`update matches set scheduled_at = now() + interval '1 hour' where id = $1`, [match.id])
+  t.check('vote MVP : fermé avant la fin du match', !(await canVote()))
+  const [{ h }] = await t.admin(`select extract(hour from now() at time zone 'Europe/Paris')::int as h`)
+  if (h >= 2) { // le soir même (entre 0 h et 2 h, le match d'il y a 1 h 05 était la veille)
+    await t.admin(`update matches set scheduled_at = now() - interval '65 minutes' where id = $1`, [match.id])
+    t.check('vote MVP : ouvert le soir même, après le match', await canVote())
+  }
+  await t.admin('update matches set scheduled_at = $2 where id = $1', [match.id, match.scheduled_at])
+  await t.admin('alter table matches enable trigger all')
+  await t.admin('update groups set mvp_vote_enabled = false where id = $1', [GROUP])
+
   const teams = [ids.slice(0, 5), ids.slice(5, 10)].map((x) => JSON.stringify(x))
   const propose = 'select propose_composition($1, $2, $3) as r'
   const [first] = await t.as(member, propose, [match.id, ...teams])
