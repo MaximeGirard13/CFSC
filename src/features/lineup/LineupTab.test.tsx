@@ -104,6 +104,7 @@ describe('Compos : avant la compo définitive', () => {
     await user.click(toggle)
     expect(screen.getByText(help)).toBeTruthy()
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText(/match terminé, s’il a été jugé équilibré, un admin peut archiver la compo et le score/)).toBeTruthy()
     await user.click(toggle)
     expect(screen.queryByText(help)).toBeNull()
   })
