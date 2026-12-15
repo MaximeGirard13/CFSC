@@ -17,36 +17,37 @@ export function WeekSelector() {
         <button type="button" className={arrow} aria-label="Semaine précédente" onClick={() => week.shiftWeek(-1)}>
           <ChevronLeft className="size-5" />
         </button>
-        <div className="min-w-0 flex-1 text-center">
-          <p className="text-sm font-bold first-letter:uppercase">
-            {match
-              ? formatLongDate(match.scheduled_at, timezone)
-              : `Semaine du ${formatDay(bounds.monday)} au ${formatDay(bounds.sunday)}`}
-          </p>
-          <p className="flex items-center justify-center gap-2 text-xs text-slate-400">
-            {match ? `Coup d’envoi ${formatTime(match.scheduled_at, timezone)}` : 'Aucun match'}
-            {phase === 'live' && <Badge tone="amber">En cours</Badge>}
-            {phase === 'finished' && <Badge>Passé</Badge>}
-            {phase === 'upcoming' && isNext && <Badge tone="emerald">Prochain match</Badge>}
-          </p>
-        </div>
+        <p className="min-w-0 flex-1 text-center text-sm font-bold first-letter:uppercase">
+          {match
+            ? formatLongDate(match.scheduled_at, timezone)
+            : `Semaine du ${formatDay(bounds.monday)} au ${formatDay(bounds.sunday)}`}
+        </p>
         <button type="button" className={arrow} aria-label="Semaine suivante" onClick={() => week.shiftWeek(1)}>
           <ChevronRight className="size-5" />
         </button>
       </div>
 
+      {/* Matchs de la semaine (1 à 3), puis le coup d'envoi du match choisi */}
       {weekMatches.length > 1 && (
         <div className="flex justify-center gap-2 overflow-x-auto">
-          {weekMatches.map((m) => (
+          {weekMatches.map((m, i) => (
             <button key={m.id} type="button" onClick={() => week.selectMatch(m.id)}
+              aria-pressed={m.id === match?.id}
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
                 m.id === match?.id ? 'bg-cyan-400 text-slate-950' : 'bg-slate-800 text-slate-300'
               }`}>
-              {formatShortDate(m.scheduled_at, timezone)} {formatTime(m.scheduled_at, timezone)}
+              Match {i + 1} · {formatShortDate(m.scheduled_at, timezone)} {formatTime(m.scheduled_at, timezone)}
             </button>
           ))}
         </div>
       )}
+
+      <p className="flex items-center justify-center gap-2 text-xs text-slate-400">
+        {match ? `Coup d’envoi ${formatTime(match.scheduled_at, timezone)}` : 'Aucun match'}
+        {phase === 'live' && <Badge tone="amber">En cours</Badge>}
+        {phase === 'finished' && <Badge>Passé</Badge>}
+        {phase === 'upcoming' && isNext && <Badge tone="emerald">Prochain match</Badge>}
+      </p>
 
       {!week.isHomeWeek && (
         <button type="button" onClick={week.goHome} className="mx-auto block text-xs font-semibold text-cyan-300">
