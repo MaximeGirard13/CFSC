@@ -3,7 +3,7 @@ import { Button, EmptyState } from '@/components/ui/basics'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { nextMatchSlot } from '@/domain/matchSlots'
-import { isLocked, toInstant, weekBounds } from '@/domain/weeks'
+import { formatShortDate, formatTime, isLocked, toInstant, weekBounds } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import { AvailabilitySettings } from './AvailabilitySettings'
 import { CancelledMatches } from './CancelledMatches'
@@ -18,10 +18,10 @@ export function MatchAdmin() {
   const lastSlot = toInstant(weekBounds(weekKey).sunday, kickoff, timezone)
   const canAdd = weekMatches.length < group.max_matches_per_week && new Date(lastSlot) > now
 
+  const slot = nextMatchSlot(group, weekKey, weekMatches, now, timezone)
   // Prend les valeurs par défaut du match 1, 2 ou 3 (Réglages)
   const addMatch = () =>
     run(async () => {
-      const slot = nextMatchSlot(group, weekKey, weekMatches, now, timezone)
       await unwrap(supabase.from('matches').insert({ group_id: group.id, week_key: weekKey, ...slot }))
       await week.refresh()
     }, 'Match ajouté')
@@ -29,7 +29,7 @@ export function MatchAdmin() {
   return (
     <>
       <p className="text-sm text-slate-400">
-        Semaine et match choisis dans le bandeau du haut. Maximum {group.max_matches_per_week} match(s) par semaine.
+        Semaine et match choisis dans le bandeau du haut. Maximum {group.max_matches_per_week} match(s) par semaine (modifiable dans Réglages). Un match ajouté prend les valeurs par défaut de son rang, puis se décale si besoin dans « Date et heure du match ».
       </p>
       {!match && <EmptyState>Aucun match cette semaine.</EmptyState>}
       {match && isLocked(match, now) && (
@@ -44,7 +44,8 @@ export function MatchAdmin() {
       <CancelledMatches />
       {canAdd && (
         <Button variant="secondary" className="w-full" disabled={busy} onClick={addMatch}>
-          <CalendarPlus className="size-4" /> Ajouter un match cette semaine
+          <CalendarPlus className="size-4" />
+          Ajouter le match {weekMatches.length + 1} cette semaine ({formatShortDate(slot.scheduled_at, timezone)} à {formatTime(slot.scheduled_at, timezone)})
         </Button>
       )}
       <ResetUpcomingWeeks />
