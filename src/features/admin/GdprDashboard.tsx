@@ -13,6 +13,7 @@ const ACTIONS: Record<string, string> = {
   player_anonymized: 'Compte anonymisé',
   admin_granted: 'Droits admin accordés',
   admin_revoked: 'Droits admin retirés',
+  president_changed: 'Président du club changé',
   purge: 'Purge des données',
 }
 

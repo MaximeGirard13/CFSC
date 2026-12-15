@@ -5,6 +5,7 @@ import { SearchField } from '@/components/ui/SearchField'
 import { useApp } from '@/context/AppContext'
 import { absenceOn } from '@/domain/availability'
 import { matchesSearch } from '@/domain/names'
+import { presidentTitle } from '@/domain/president'
 import { playerStats } from '@/domain/stats'
 import { localParts } from '@/domain/weeks'
 import { useHistory } from '@/hooks/useHistory'
@@ -54,10 +55,11 @@ export function MemberList() {
           return (
             <li key={p.id} className="flex items-center gap-3 py-3">
               <Avatar name={displayName(p)} src={roster.avatarOf(p.id)} />
-              {/* Même gabarit pour tout le monde : nom (+ ADMIN) / surnom · poste / absence éventuelle / bilan */}
+              {/* Même gabarit pour tout le monde : nom (+ PRÉSIDENT, ADMIN) / surnom · poste / absence éventuelle / bilan */}
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-5">
                   <span className="truncate" title={fullName}>{fullName}</span>
+                  {p.is_president && <span className="shrink-0"><Badge tone="amber">{presidentTitle(group).toUpperCase()}</Badge></span>}
                   {p.is_admin && <span className="shrink-0"><Badge tone="cyan">ADMIN</Badge></span>}
                 </p>
                 <p className="truncate text-xs leading-4 text-slate-400">{identity}</p>
