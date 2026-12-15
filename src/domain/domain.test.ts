@@ -108,6 +108,7 @@ describe('divers', () => {
     expect(deletionBlocker(boss, [boss])).toMatch('dernier')
     expect(deletionBlocker({ ...boss, is_protected_default: true }, [])).toMatch('principal')
     expect(deletionBlocker(boss, [boss, { ...boss, id: '2' }])).toBeNull()
+    expect(deletionBlocker({ ...boss, is_president: true }, [boss, { ...boss, id: '2' }])).toMatch('transmets')
   })
   it('désigne les ex æquo à l’homme du match', () => {
     const votes = ['a', 'b', 'a', 'b', 'c'].map((voted_player_id) => ({ voted_player_id }))
