@@ -71,3 +71,8 @@ export function mvpEnabled(
   const saved = slot > 1 ? group.extra_matches?.[slot - 2]?.mvp_vote : undefined
   return saved ?? group.mvp_vote_enabled
 }
+
+/** Match affiché dans la semaine : un match 2 ou 3 annulé disparaît (il ne se rétablit pas), un match 1 annulé reste */
+export function shownInWeek(match: Pick<MatchRow, 'cancelled_at' | 'slot'>): boolean {
+  return !match.cancelled_at || (match.slot ?? 1) === 1
+}

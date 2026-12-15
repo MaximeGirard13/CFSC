@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MatchSlot } from '@/types/database.types'
-import { matchSlots, mvpEnabled, nextMatchSlot, slotRule } from './matchSlots'
+import { matchSlots, mvpEnabled, nextMatchSlot, shownInWeek as shown, slotRule } from './matchSlots'
 
 const group = {
   match_weekday: 3, default_kickoff: '19:30:00', match_duration_min: 60, max_matches_per_week: 3,
@@ -53,5 +53,14 @@ describe('Matchs de la semaine : valeurs par défaut', () => {
     expect(mvpEnabled(g, { slot: 2, mvp_vote: true })).toBe(true)
     expect(mvpEnabled(g, { slot: 3 })).toBe(true)
     expect(mvpEnabled(g, { slot: 1, mvp_vote: false })).toBe(false)
+  })
+})
+
+describe('shownInWeek', () => {
+  it('cache les matchs 2 et 3 annulés, garde le match 1 annulé', () => {
+    expect(shown({ cancelled_at: null, slot: 2 })).toBe(true)
+    expect(shown({ cancelled_at: '2026-12-15T10:00:00Z', slot: 1 })).toBe(true)
+    expect(shown({ cancelled_at: '2026-12-15T10:00:00Z', slot: 2 })).toBe(false)
+    expect(shown({ cancelled_at: '2026-12-15T10:00:00Z', slot: 3 })).toBe(false)
   })
 })

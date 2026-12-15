@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { addWeeks, nextMatch, upcomingWeekKey, weekKeyOf, localParts } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import type { EarlyAccessRow, GroupRow, MatchRow } from '@/types/database.types'
+import { shownInWeek } from '@/domain/matchSlots'
 import { useNow } from './useNow'
 import { useRealtimeQuery } from './useRealtimeQuery'
 
@@ -51,7 +52,8 @@ export function useMatchWeek(group: GroupRow) {
     }
     return [...byTime.values()].sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))
   }
-  const inWeek = matches.filter((m) => m.week_key === weekKey)
+  // Un match 2 ou 3 annulé disparaît (il ne se rétablit pas) ; un match 1 annulé reste affiché barré
+  const inWeek = matches.filter((m) => m.week_key === weekKey && shownInWeek(m))
   // Bandeau : tous les matchs de la semaine, annulés compris (barrés)
   const weekShownMatches = oneByTime(inWeek)
   // Administration › Match & dispos : les matchs annulés à venir restent choisissables (pour les rétablir)
