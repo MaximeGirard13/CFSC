@@ -30,6 +30,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
             <p className="text-sm text-slate-400">
               Recharge-la : la dernière version sera téléchargée. Tes données ne sont pas perdues.
             </p>
+            {/* Détail technique, utile si tu envoies une capture d'écran */}
+            <p className="break-words text-xs text-slate-500">Détail : {error.message || String(error)}</p>
             <button type="button" onClick={() => void reloadFresh()}
               className="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-500 px-4 text-sm font-semibold text-slate-950">
               Recharger l’appli

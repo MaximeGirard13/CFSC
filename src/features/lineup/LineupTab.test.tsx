@@ -395,3 +395,18 @@ describe('Compos : compo déjà jouée avec les mêmes 10', () => {
     expect(api.suggestPast).not.toHaveBeenCalled()
   })
 })
+
+describe('Compos avec invités', () => {
+  it('affiche des compos qui contiennent des invités sans planter', () => {
+    const starters = [...ten.slice(0, 8), 'guest:Baptiste', 'guest:Pote de Nico']
+    asAdmin()
+    mockHooks([
+      compo('c1', { team_turquoise: [...ten.slice(0, 4), 'guest:Baptiste'], team_noire: [...ten.slice(4, 8), 'guest:Pote de Nico'] }),
+      compo('c2', { team_turquoise: [ten[0]!, ten[5]!, ten[2]!, ten[7]!, 'guest:Baptiste'], team_noire: [ten[4]!, ten[1]!, ten[6]!, ten[3]!, 'guest:Pote de Nico'] }),
+    ], starters)
+    renderTab()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(card('Compo c1')).toBeTruthy()
+    expect(card('Compo c2')).toBeTruthy()
+  })
+})
