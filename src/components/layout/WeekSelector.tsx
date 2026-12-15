@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Badge } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
-import { formatDay, formatLongDate, formatShortDate, formatTime, matchPhase, weekBounds } from '@/domain/weeks'
+import { formatShortDate, formatTime, formatWeekRange, matchPhase, weekBounds } from '@/domain/weeks'
 
 export function WeekSelector() {
   const { week, timezone } = useApp()
@@ -17,10 +17,8 @@ export function WeekSelector() {
         <button type="button" className={arrow} aria-label="Semaine précédente" onClick={() => week.shiftWeek(-1)}>
           <ChevronLeft className="size-5" />
         </button>
-        <p className="min-w-0 flex-1 text-center text-sm font-bold first-letter:uppercase">
-          {match
-            ? formatLongDate(match.scheduled_at, timezone)
-            : `Semaine du ${formatDay(bounds.monday)} au ${formatDay(bounds.sunday)}`}
+        <p className="min-w-0 flex-1 text-center text-sm font-bold ">
+          {formatWeekRange(bounds.monday, bounds.sunday)}
         </p>
         <button type="button" className={arrow} aria-label="Semaine suivante" onClick={() => week.shiftWeek(1)}>
           <ChevronRight className="size-5" />
