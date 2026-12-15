@@ -10,11 +10,16 @@ export type NotificationType =
 export type NotificationPrefs = Record<NotificationType, { push: boolean; email: boolean }>
 export type SnapshotItem = { key: string; name: string }
 
+/** Valeurs par défaut d'un match de la semaine (jour ISO 1-7, heure HH:MM) */
+export type MatchSlot = { weekday: number; kickoff: string; duration_min: number }
+
 export type GroupRow = {
   id: string; name: string; slug: string; logo_url: string | null
   venue_name: string; venue_address: string; venue_lat: number; venue_lon: number
   match_weekday: number; default_kickoff: string; match_duration_min: number
   max_matches_per_week: number; mvp_vote_enabled: boolean
+  /** Valeurs par défaut des matchs 2 et 3 de la semaine (migration 038) */
+  extra_matches?: MatchSlot[]
   default_open_weekday: number; default_open_time: string; open_days_before: number; video_share_url: string | null
   contact_email: string | null
   invite_code: string; timezone: string; is_default: boolean; roster_version: number; created_at: string

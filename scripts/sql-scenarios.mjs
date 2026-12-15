@@ -672,4 +672,16 @@ export async function scenarios(t) {
     changes[1].payload.cancelled === false && new Date(changes[1].payload.old).getTime() === new Date(changes[1].payload.new).getTime())
   t.check('dispos conservées après rétablissement',
     (await t.admin('select 1 from availabilities where match_id = $1', [undo.id])).length === 1)
+
+  // 038 : 3 matchs maximum par semaine, valeurs par défaut des matchs 2 et 3 réglables par un admin
+  await t.rejects('maximum hebdo limité à 3', boss, 'update groups set max_matches_per_week = 4 where id = $1', [GROUP])
+  await t.as(boss, `update groups set max_matches_per_week = 3, extra_matches = $2 where id = $1`,
+    [GROUP, JSON.stringify([{ weekday: 4, kickoff: '20:00', duration_min: 90 }, { weekday: 5, kickoff: '19:00', duration_min: 60 }])])
+  const [g3] = await t.admin('select max_matches_per_week, extra_matches from groups where id = $1', [GROUP])
+  t.check('admin : 3 matchs et valeurs par défaut enregistrés', g3.max_matches_per_week === 3 && g3.extra_matches[0].kickoff === '20:00')
+  await t.rejects('pas plus de 2 matchs en plus', boss, `update groups set extra_matches = '[{},{},{}]' where id = $1`, [GROUP])
+  await t.as(member, `update groups set extra_matches = '[]' where id = $1`, [GROUP])
+  const [g3b] = await t.admin('select extra_matches from groups where id = $1', [GROUP])
+  t.check('membre : ne change pas les valeurs par défaut', g3b.extra_matches.length === 2)
+  await t.admin(`update groups set max_matches_per_week = 1, extra_matches = '[]' where id = $1`, [GROUP])
 }

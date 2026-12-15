@@ -4,10 +4,12 @@ import { Field, Input, Select, Toggle } from '@/components/ui/forms'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { isContactEmail } from '@/domain/contact'
+import { matchSlots, MAX_MATCHES_PER_WEEK } from '@/domain/matchSlots'
 import { MAX_DAYS_BEFORE } from '@/domain/opening'
 import { refreshEditorContact } from '@/hooks/useEditorContact'
 import { AddressAutocomplete } from '@/features/route-weather/AddressAutocomplete'
 import { supabase, unwrap } from '@/lib/supabase'
+import type { MatchSlot } from '@/types/database.types'
 import { GroupLogo } from './GroupLogo'
 
 const WEEKDAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
@@ -23,13 +25,17 @@ export function GroupSettings() {
     match_weekday: group.match_weekday,
     default_kickoff: group.default_kickoff.slice(0, 5),
     match_duration_min: group.match_duration_min,
-    max_matches_per_week: group.max_matches_per_week,
+    max_matches_per_week: Math.min(group.max_matches_per_week, MAX_MATCHES_PER_WEEK),
     open_days_before: group.open_days_before,
     default_open_time: group.default_open_time.slice(0, 5),
     mvp_vote_enabled: group.mvp_vote_enabled,
     video_share_url: group.video_share_url ?? '',
     contact_email: group.contact_email ?? '',
   })
+  // Matchs 2 et 3 : gardés même si le maximum baisse, pour les retrouver s'il remonte
+  const [extra, setExtra] = useState<MatchSlot[]>(() => matchSlots(group).slice(1))
+  const setSlot = (i: number, patch: Partial<MatchSlot>) =>
+    setExtra((list) => list.map((slot, j) => (j === i ? { ...slot, ...patch } : slot)))
   const { busy, run } = useAction()
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
 
@@ -39,7 +45,9 @@ export function GroupSettings() {
       const video_share_url = form.video_share_url.trim() || null
       const contact_email = form.contact_email.trim() || null
       if (contact_email && !isContactEmail(contact_email)) throw new Error('Adresse email de contact invalide')
-      await unwrap(supabase.from('groups').update({ ...form, video_share_url, contact_email }).eq('id', group.id))
+      // Sans la migration 038, la colonne extra_matches n'existe pas encore : on ne l'envoie pas
+      const slots = 'extra_matches' in group ? { extra_matches: extra } : {}
+      await unwrap(supabase.from('groups').update({ ...form, ...slots, video_share_url, contact_email }).eq('id', group.id))
       await Promise.all([refreshSession(), refreshEditorContact()])
     }, 'Réglages enregistrés')
   }
@@ -73,15 +81,37 @@ export function GroupSettings() {
         </div>
       </Card>
       <Card title="Matchs (valeurs par défaut)">
-        <div className="grid grid-cols-2 gap-3">
+        <Field label="Matchs max / semaine" hint={`De 1 à ${MAX_MATCHES_PER_WEEK}. Seul le match 1 est créé automatiquement chaque semaine ; les autres s’ajoutent dans Match & dispos.`}>
+          {numberInput('max_matches_per_week', 1, MAX_MATCHES_PER_WEEK)}
+        </Field>
+        {form.max_matches_per_week > 1 && <h3 className="mt-4 text-sm font-semibold">Match 1</h3>}
+        <div className="mt-3 grid grid-cols-2 gap-3">
           <Field label="Jour">{weekdaySelect('match_weekday')}</Field>
           <Field label="Coup d’envoi">
             <Input type="time" required value={form.default_kickoff}
               onChange={(e) => set({ default_kickoff: e.target.value })} />
           </Field>
           <Field label="Durée (min)">{numberInput('match_duration_min', 30, 240)}</Field>
-          <Field label="Matchs max / semaine">{numberInput('max_matches_per_week', 1, 7)}</Field>
         </div>
+        {extra.slice(0, Math.max(0, form.max_matches_per_week - 1)).map((slot, i) => (
+          <div key={i}>
+            <h3 className="mt-4 text-sm font-semibold">Match {i + 2}</h3>
+            <div className="mt-2 grid grid-cols-2 gap-3">
+              <Field label="Jour">
+                <Select value={slot.weekday} onChange={(e) => setSlot(i, { weekday: Number(e.target.value) })}>
+                  {WEEKDAYS.map((label, d) => <option key={label} value={d + 1}>{label}</option>)}
+                </Select>
+              </Field>
+              <Field label="Coup d’envoi">
+                <Input type="time" required value={slot.kickoff} onChange={(e) => setSlot(i, { kickoff: e.target.value })} />
+              </Field>
+              <Field label="Durée (min)">
+                <Input type="number" inputMode="numeric" required min={30} max={240} value={slot.duration_min}
+                  onChange={(e) => setSlot(i, { duration_min: Number(e.target.value) })} />
+              </Field>
+            </div>
+          </div>
+        ))}
         <h3 className="mt-4 text-sm font-semibold">Ouverture automatique des dispos</h3>
         <div className="mt-2 grid grid-cols-2 gap-3">
           <Field label="Jours avant le match">{numberInput('open_days_before', 0, MAX_DAYS_BEFORE)}</Field>
@@ -93,8 +123,8 @@ export function GroupSettings() {
         <p className="mt-2 text-xs text-slate-500">
           Ces valeurs s’appliquent aux matchs créés à partir de maintenant. L’ouverture automatique est aussi
           recalculée pour les matchs à venir dont les dispos ne sont pas encore ouvertes (sauf ceux réglés à part),
-          et jamais avant la fin du match précédent. Le mode de chaque match (Automatique, Ouvrir maintenant,
-          Sélection) se choisit dans Match &amp; dispos.
+          et jamais avant la fin du match précédent. La même règle d’ouverture vaut pour chaque match de la semaine. Le mode de chaque match
+          (Automatique, Ouvrir maintenant, Sélection) se choisit dans Match &amp; dispos.
         </p>
       </Card>
       <Card title="Vidéos des matchs">
