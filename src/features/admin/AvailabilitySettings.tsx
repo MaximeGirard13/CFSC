@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button, Card } from '@/components/ui/basics'
 import { Field, Input } from '@/components/ui/forms'
-import { useAction } from '@/components/ui/Toast'
+import { useAction, useToast } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { slotRule } from '@/domain/matchSlots'
 import { effectiveOpening } from '@/domain/opening'
@@ -37,6 +37,7 @@ const sameDraft = (a: Draft, b: Draft) =>
 export function AvailabilitySettings({ match }: { match: MatchRow }) {
   const { roster, week, group, timezone } = useApp()
   const { busy, run } = useAction()
+  const toast = useToast()
   const matches = week.matches ?? [match]
 
   const opens = localParts(match.availability_opens_at ?? match.scheduled_at, timezone)
@@ -101,8 +102,13 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
       if (Object.keys(patch).length) {
         await unwrap(supabase.from('matches').update(patch).eq('id', match.id))
       }
+      // Chaque ouverture enregistrée renvoie la notification (une toutes les 2 min au plus, vérifié en base)
+      const { data, error } = await supabase.rpc('reannounce_availability', { p_match_id: match.id })
       await week.refresh()
-    }, 'Enregistré')
+      // Sans la migration 045, la fonction n'existe pas : l'enregistrement reste valable
+      toast(error ? 'Enregistré' : data === 'sent' ? 'Enregistré · notification envoyée'
+        : data === 'cooldown' ? 'Enregistré · notification déjà envoyée il y a moins de 2 min' : 'Enregistré')
+    })
 
   return (
     <Card title="Ouverture des disponibilités">

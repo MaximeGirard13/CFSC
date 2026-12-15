@@ -790,4 +790,31 @@ export async function scenarios(t) {
   t.check('maximum baissé : match 2 annulé gardé', (await slotsOf(w6)).some((m) => m.slot === 2))
   await t.admin('delete from matches where group_id = $1 and slot > 1', [GROUP])
   await t.admin(`update groups set extra_matches = '[]' where id = $1`, [GROUP])
+
+  // 045 : chaque ouverture enregistrée renvoie la notification, 2 minutes minimum entre deux
+  // (le fil ne garde que 5 notifications par groupe : on compte celles de la dernière minute)
+  const [{ w9 }] = await t.admin(`select (date_trunc('week', now())::date + 2 + 63) as w9`)
+  await t.as(boss, 'select ensure_week_matches($1, $2)', [GROUP, w9])
+  const [{ id: openId }] = await t.admin('select id from matches where group_id = $1 and week_key = $2 and slot = 1', [GROUP, w9])
+  const freshOpens = async () => (await t.admin(
+    `select recipient_ids from notifications_feed where match_id = $1 and type = 'availability_opened'
+       and created_at > now() - interval '1 minute'`, [openId]))
+  const reannounceNow = async () => (await t.as(boss, 'select reannounce_availability($1) as r', [openId]))[0].r
+  const backdateOpens = () => t.admin(`update notifications_feed set created_at = created_at - interval '3 minutes' where match_id = $1`, [openId])
+  t.check('Automatique pas encore ouvert : rien à renvoyer', await reannounceNow() === 'scheduled')
+  await t.rejects('membre : ne renvoie pas l’annonce', member, 'select reannounce_availability($1)', [openId])
+  await t.as(boss, `update matches set availability_mode = 'all' where id = $1`, [openId])
+  t.check('Ouvrir maintenant : une annonce', (await freshOpens()).length === 1)
+  t.check('moins de 2 min : pas de nouvelle annonce', await reannounceNow() === 'cooldown' && (await freshOpens()).length === 1)
+  await backdateOpens()
+  const sentAll = await reannounceNow()
+  const all = await freshOpens()
+  t.check('après 2 min : annonce renvoyée à tout le groupe', sentAll === 'sent' && all.length === 1 && all[0].recipient_ids === null)
+  await backdateOpens()
+  await t.admin('insert into match_early_access (match_id, player_id) values ($1, $2)', [openId, paulId])
+  await t.as(boss, `update matches set availability_mode = 'players' where id = $1`, [openId])
+  await backdateOpens()
+  const sentSel = await reannounceNow()
+  const sel = await freshOpens()
+  t.check('Sélection : renvoyée aux seuls joueurs cochés', sentSel === 'sent' && sel.length === 1 && sel[0].recipient_ids.join() === paulId)
 }
