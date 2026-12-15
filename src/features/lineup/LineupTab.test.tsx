@@ -93,11 +93,19 @@ describe('Compos : avant la compo définitive', () => {
     expect(container.querySelectorAll('svg[data-tone]').length).toBe(4)
   })
 
-  it('prévient tout le monde que l’admin pourra inverser les couleurs de la définitive', () => {
+  it('aide repliée : « Comment ça marche ? » l’affiche puis la referme', async () => {
     asMember()
     mockHooks([])
     renderTab()
-    expect(screen.getByText(/compo définitive choisie, un admin pourra encore inverser les couleurs/)).toBeTruthy()
+    const help = /compo définitive choisie, un admin pourra encore inverser les couleurs/
+    expect(screen.queryByText(help)).toBeNull()
+    const toggle = screen.getByRole('button', { name: 'Comment ça marche ?' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    await user.click(toggle)
+    expect(screen.getByText(help)).toBeTruthy()
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    await user.click(toggle)
+    expect(screen.queryByText(help)).toBeNull()
   })
 
   it('propose une compo à partir des 10 publiés', async () => {
@@ -118,6 +126,7 @@ describe('Compos : avant la compo définitive', () => {
     const api = mockHooks([compo('a', { title: 'Compo de Chris 1', team_turquoise: odd, team_noire: even, voterIds: ['p1'] })])
     api.propose.mockResolvedValue({ duplicate: true })
     renderTab()
+    await user.click(screen.getByRole('button', { name: 'Comment ça marche ?' }))
     expect(screen.getByText(/tu votes pour elle au lieu d’en créer une nouvelle/)).toBeTruthy()
     expect(screen.getByText(/existe déjà : « Compo de Chris 1 » \(1 vote\)/)).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: 'Titre de la compo' })).toBeNull()
