@@ -34,8 +34,26 @@ export function GroupSettings() {
   })
   // Matchs 2 et 3 : gardés même si le maximum baisse, pour les retrouver s'il remonte
   const [extra, setExtra] = useState<MatchSlot[]>(() => matchSlots(group).slice(1))
-  const setSlot = (i: number, patch: Partial<MatchSlot>) =>
-    setExtra((list) => list.map((slot, j) => (j === i ? { ...slot, ...patch } : slot)))
+  const slots: MatchSlot[] = [{
+    weekday: form.match_weekday, kickoff: form.default_kickoff, duration_min: form.match_duration_min,
+    open_days_before: form.open_days_before, open_time: form.default_open_time,
+  }, ...extra]
+  // Match 1 = réglages habituels du groupe ; matchs 2 et 3 = extra_matches
+  const setSlotAt = (i: number, patch: Partial<MatchSlot>) => {
+    if (i > 0) {
+      setExtra((list) => list.map((slot, j) => (j === i - 1 ? { ...slot, ...patch } : slot)))
+      return
+    }
+    const { weekday, kickoff, duration_min, open_days_before, open_time } = patch
+    setForm((f) => ({
+      ...f,
+      ...(weekday !== undefined && { match_weekday: weekday }),
+      ...(kickoff !== undefined && { default_kickoff: kickoff }),
+      ...(duration_min !== undefined && { match_duration_min: duration_min }),
+      ...(open_days_before !== undefined && { open_days_before }),
+      ...(open_time !== undefined && { default_open_time: open_time }),
+    }))
+  }
   const { busy, run } = useAction()
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
 
@@ -52,12 +70,7 @@ export function GroupSettings() {
     }, 'Réglages enregistrés')
   }
 
-  const weekdaySelect = (key: 'match_weekday') => (
-    <Select value={form[key]} onChange={(e) => set({ [key]: Number(e.target.value) })}>
-      {WEEKDAYS.map((label, i) => <option key={label} value={i + 1}>{label}</option>)}
-    </Select>
-  )
-  const numberInput = (key: 'match_duration_min' | 'max_matches_per_week' | 'open_days_before', min: number, max: number) => (
+  const numberInput = (key: 'max_matches_per_week', min: number, max: number) => (
     <Input type="number" inputMode="numeric" required min={min} max={max} value={form[key]}
       onChange={(e) => set({ [key]: Number(e.target.value) })} />
   )
@@ -81,50 +94,18 @@ export function GroupSettings() {
         </div>
       </Card>
       <Card title="Matchs (valeurs par défaut)">
-        <Field label="Matchs max / semaine" hint={`De 1 à ${MAX_MATCHES_PER_WEEK}. Seul le match 1 est créé automatiquement chaque semaine ; les autres s’ajoutent dans Match & dispos.`}>
+        <Field label="Nombre de matchs max / semaine"
+          hint={`De 1 à ${MAX_MATCHES_PER_WEEK}. Seul le match 1 est créé automatiquement chaque semaine ; les autres s’ajoutent dans Match & dispos.`}>
           {numberInput('max_matches_per_week', 1, MAX_MATCHES_PER_WEEK)}
         </Field>
-        {form.max_matches_per_week > 1 && <h3 className="mt-4 text-sm font-semibold">Match 1</h3>}
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <Field label="Jour">{weekdaySelect('match_weekday')}</Field>
-          <Field label="Coup d’envoi">
-            <Input type="time" required value={form.default_kickoff}
-              onChange={(e) => set({ default_kickoff: e.target.value })} />
-          </Field>
-          <Field label="Durée (min)">{numberInput('match_duration_min', 30, 240)}</Field>
-        </div>
-        {extra.slice(0, Math.max(0, form.max_matches_per_week - 1)).map((slot, i) => (
-          <div key={i}>
-            <h3 className="mt-4 text-sm font-semibold">Match {i + 2}</h3>
-            <div className="mt-2 grid grid-cols-2 gap-3">
-              <Field label="Jour">
-                <Select value={slot.weekday} onChange={(e) => setSlot(i, { weekday: Number(e.target.value) })}>
-                  {WEEKDAYS.map((label, d) => <option key={label} value={d + 1}>{label}</option>)}
-                </Select>
-              </Field>
-              <Field label="Coup d’envoi">
-                <Input type="time" required value={slot.kickoff} onChange={(e) => setSlot(i, { kickoff: e.target.value })} />
-              </Field>
-              <Field label="Durée (min)">
-                <Input type="number" inputMode="numeric" required min={30} max={240} value={slot.duration_min}
-                  onChange={(e) => setSlot(i, { duration_min: Number(e.target.value) })} />
-              </Field>
-            </div>
-          </div>
+        {slots.slice(0, form.max_matches_per_week).map((slot, i) => (
+          <SlotFields key={i} title={`Match ${i + 1}`} slot={slot} onChange={(patch) => setSlotAt(i, patch)} />
         ))}
-        <h3 className="mt-4 text-sm font-semibold">Ouverture automatique des dispos</h3>
-        <div className="mt-2 grid grid-cols-2 gap-3">
-          <Field label="Jours avant le match">{numberInput('open_days_before', 0, MAX_DAYS_BEFORE)}</Field>
-          <Field label="À">
-            <Input type="time" required value={form.default_open_time}
-              onChange={(e) => set({ default_open_time: e.target.value })} />
-          </Field>
-        </div>
-        <p className="mt-2 text-xs text-slate-500">
-          Ces valeurs s’appliquent aux matchs créés à partir de maintenant. L’ouverture automatique est aussi
-          recalculée pour les matchs à venir dont les dispos ne sont pas encore ouvertes (sauf ceux réglés à part),
-          et jamais avant la fin du match précédent. La même règle d’ouverture vaut pour chaque match de la semaine. Le mode de chaque match
-          (Automatique, Ouvrir maintenant, Sélection) se choisit dans Match &amp; dispos.
+        <p className="mt-3 text-xs text-slate-500">
+          Ces valeurs s’appliquent aux matchs créés à partir de maintenant. L’ouverture automatique des dispos est
+          aussi recalculée pour les matchs à venir dont les dispos ne sont pas encore ouvertes (sauf ceux réglés à part),
+          et jamais avant la fin du match précédent. Le mode de chaque match (Automatique, Ouvrir maintenant, Sélection)
+          se choisit dans Match &amp; dispos.
         </p>
       </Card>
       <Card title="Vidéos des matchs">
@@ -151,5 +132,40 @@ export function GroupSettings() {
       </Card>
       <Button type="submit" disabled={busy} className="w-full">Enregistrer les réglages</Button>
     </form>
+  )
+}
+
+/** Valeurs par défaut d'un match de la semaine : jour, heure, durée et ouverture automatique des dispos */
+function SlotFields({ title, slot, onChange }: {
+  title: string; slot: MatchSlot; onChange: (patch: Partial<MatchSlot>) => void
+}) {
+  return (
+    <fieldset className="mt-4 rounded-xl border border-slate-800 p-3">
+      <legend className="px-1 text-sm font-semibold">{title}</legend>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Jour">
+          <Select value={slot.weekday} onChange={(e) => onChange({ weekday: Number(e.target.value) })}>
+            {WEEKDAYS.map((label, d) => <option key={label} value={d + 1}>{label}</option>)}
+          </Select>
+        </Field>
+        <Field label="Coup d’envoi">
+          <Input type="time" required value={slot.kickoff} onChange={(e) => onChange({ kickoff: e.target.value })} />
+        </Field>
+        <Field label="Durée (min)">
+          <Input type="number" inputMode="numeric" required min={30} max={240} value={slot.duration_min}
+            onChange={(e) => onChange({ duration_min: Number(e.target.value) })} />
+        </Field>
+      </div>
+      <p className="mt-3 text-xs font-semibold text-slate-300">Ouverture automatique des dispos</p>
+      <div className="mt-2 grid grid-cols-2 gap-3">
+        <Field label="Jours avant le match">
+          <Input type="number" inputMode="numeric" required min={0} max={MAX_DAYS_BEFORE} value={slot.open_days_before}
+            onChange={(e) => onChange({ open_days_before: Number(e.target.value) })} />
+        </Field>
+        <Field label="À">
+          <Input type="time" required value={slot.open_time} onChange={(e) => onChange({ open_time: e.target.value })} />
+        </Field>
+      </div>
+    </fieldset>
   )
 }

@@ -11,7 +11,11 @@ export type NotificationPrefs = Record<NotificationType, { push: boolean; email:
 export type SnapshotItem = { key: string; name: string }
 
 /** Valeurs par défaut d'un match de la semaine (jour ISO 1-7, heure HH:MM) */
-export type MatchSlot = { weekday: number; kickoff: string; duration_min: number }
+export type MatchSlot = {
+  weekday: number; kickoff: string; duration_min: number
+  /** Ouverture automatique des dispos de ce match (migration 039) */
+  open_days_before: number; open_time: string
+}
 
 export type GroupRow = {
   id: string; name: string; slug: string; logo_url: string | null
@@ -57,6 +61,8 @@ export type MatchRow = {
   availability_mode: AvailabilityMode; availability_opens_at: string | null
   cancelled_at: string | null; availability_announced_at: string | null; availability_notified_ids: string[]; availability_opens_custom: boolean
   availability_reminded_at: string | null; created_at: string
+  /** Rang du match dans la semaine : 1, 2 ou 3 (migration 039) */
+  slot?: number
 }
 
 export type EarlyAccessRow = { match_id: string; player_id: string }

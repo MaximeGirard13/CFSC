@@ -3,7 +3,8 @@ import { addDays, toInstant, weekBounds } from './weeks'
 
 export const MAX_MATCHES_PER_WEEK = 3
 
-type SlotGroup = Pick<GroupRow, 'match_weekday' | 'default_kickoff' | 'match_duration_min' | 'extra_matches'>
+type SlotGroup = Pick<GroupRow, 'match_weekday' | 'default_kickoff' | 'match_duration_min' | 'extra_matches'
+  | 'open_days_before' | 'default_open_time'>
 
 /**
  * Valeurs par défaut des 3 matchs possibles de la semaine. Match 1 = réglages habituels du groupe ;
@@ -12,12 +13,17 @@ type SlotGroup = Pick<GroupRow, 'match_weekday' | 'default_kickoff' | 'match_dur
 export function matchSlots(group: SlotGroup): MatchSlot[] {
   const first: MatchSlot = {
     weekday: group.match_weekday, kickoff: group.default_kickoff.slice(0, 5), duration_min: group.match_duration_min,
+    open_days_before: group.open_days_before, open_time: group.default_open_time.slice(0, 5),
   }
   const extra = group.extra_matches ?? []
   return [first, ...[1, 2].map((i) => {
     const saved = extra[i - 1]
+    // Ouverture absente (réglages enregistrés avant la migration 039) : celle du match 1
     return saved
-      ? { ...saved, kickoff: saved.kickoff.slice(0, 5) }
+      ? {
+          ...first, ...saved, kickoff: saved.kickoff.slice(0, 5),
+          open_time: (saved.open_time ?? first.open_time).slice(0, 5),
+        }
       : { ...first, weekday: ((first.weekday - 1 + i) % 7) + 1 }
   })]
 }
@@ -29,18 +35,27 @@ export function matchSlots(group: SlotGroup): MatchSlot[] {
 export function nextMatchSlot(
   group: SlotGroup & Pick<GroupRow, 'max_matches_per_week'>,
   weekKey: string, weekMatches: Pick<MatchRow, 'scheduled_at'>[], now: Date, timezone: string,
-): { scheduled_at: string; duration_min: number } {
+): { scheduled_at: string; duration_min: number; slot: number } {
   const { monday, sunday } = weekBounds(weekKey)
   const taken = new Set(weekMatches.map((m) => new Date(m.scheduled_at).getTime()))
   const free = (at: string) => new Date(at) > now && !taken.has(new Date(at).getTime())
   const slots = matchSlots(group).slice(0, Math.min(group.max_matches_per_week, MAX_MATCHES_PER_WEEK))
-  for (const slot of slots) {
+  for (const [i, slot] of slots.entries()) {
     const at = toInstant(addDays(monday, slot.weekday - 1), slot.kickoff, timezone)
-    if (free(at)) return { scheduled_at: at, duration_min: slot.duration_min }
+    if (free(at)) return { scheduled_at: at, duration_min: slot.duration_min, slot: i + 1 }
   }
   const [first] = slots as [MatchSlot]
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, (first.weekday - 1 + i) % 7))
   const at = days.map((day) => toInstant(day, first.kickoff, timezone)).find(free)
     ?? toInstant(sunday, first.kickoff, timezone)
-  return { scheduled_at: at, duration_min: first.duration_min }
+  return { scheduled_at: at, duration_min: first.duration_min, slot: Math.min(weekMatches.length + 1, MAX_MATCHES_PER_WEEK) }
+}
+
+/** Règle d'ouverture automatique d'un match, selon son rang (match 1 si inconnu ou non réglé) */
+export function slotRule(group: Pick<GroupRow, 'open_days_before' | 'default_open_time' | 'extra_matches'>, slot = 1) {
+  const saved = slot > 1 ? group.extra_matches?.[slot - 2] : undefined
+  return {
+    daysBefore: saved?.open_days_before ?? group.open_days_before,
+    time: (saved?.open_time ?? group.default_open_time).slice(0, 5),
+  }
 }

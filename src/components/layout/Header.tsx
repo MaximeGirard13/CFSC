@@ -24,7 +24,10 @@ export function Header() {
   const { me, group } = useApp()
   const [confirm, confirmDialog] = useConfirm()
   const [switching, setSwitching] = useState(false)
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  // Administration : bandeau semaine/match seulement dans « Match & dispos »
+  const hideWeek = pathname === '/historique'
+    || (pathname === '/admin' && new URLSearchParams(search).get('onglet') !== 'match')
   const connected = useRealtimeStatus()
   const iconLink = 'rounded-full p-2 hover:bg-slate-800'
 
@@ -62,7 +65,7 @@ export function Header() {
           </button>
         </div>
         {/* L'Historique couvre tous les matchs : le sélecteur de semaine n'y a pas de sens */}
-        {pathname !== '/historique' && <WeekSelector />}
+        {!hideWeek && <WeekSelector />}
       </div>
       {switching && <GroupSwitcher onClose={() => setSwitching(false)} />}
       {confirmDialog}
