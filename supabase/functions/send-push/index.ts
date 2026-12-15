@@ -35,10 +35,13 @@ const when = (iso: unknown, timeZone: string) => {
   return `${day} à ${time}`
 }
 
-/** Même texte que missingStarters dans l'appli */
+/** Même texte que missingStarters dans l'appli (joueurs manquants ou invitation aux compos) */
 const missingStarters = (starters: unknown, capacity = 10) => {
-  const left = typeof starters === 'number' ? capacity - starters : 0
-  return left > 0 ? ` Il manque ${left} joueur${left > 1 ? 's' : ''} pour atteindre ${capacity}.` : ''
+  if (typeof starters !== 'number') return ''
+  const left = capacity - starters
+  return left > 0
+    ? ` Il manque ${left} joueur${left > 1 ? 's' : ''} pour atteindre ${capacity}.`
+    : ' Pense à proposer ta compo dans l’onglet Compos !'
 }
 
 /** Mêmes textes que dans l'appli (describeNotification) */

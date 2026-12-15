@@ -1,3 +1,4 @@
+import { MAX_STARTERS } from './selection'
 import { formatLongDate, formatTime } from './weeks'
 
 type Context = { kickoff: string; timezone: string; venue: string; address: string }
@@ -15,6 +16,8 @@ export function selectionMessage(context: Context, starters: string[], substitut
     ...header(context),
     '',
     ...numbered(starters),
+    // Les 10 au complet : place aux compos
+    ...(starters.length >= MAX_STARTERS ? ['', '👉 Proposez vos compos dans l’onglet *Compos* de l’appli !'] : []),
     ...(substitutes.length ? ['', '*Remplaçants*', ...numbered(substitutes)] : []),
   ].join('\n')
 }
