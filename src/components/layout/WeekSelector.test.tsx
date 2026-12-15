@@ -25,7 +25,8 @@ describe('Bandeau de la semaine', () => {
   it('seul match de la semaine annulé : affiché barré et « Annulé »', () => {
     const m1 = match({ cancelled_at: '2026-12-13T10:00:00Z' })
     show({ match: undefined, weekMatches: [], weekShownMatches: [m1] })
-    expect(screen.getByRole('button', { name: /Match 1.*annulé/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^mer\. 16 déc\. 19:30.*annulé/ })).toBeTruthy()
+    expect(screen.queryByText(/Match 1/)).toBeNull()
     expect(screen.getByText('Annulé')).toBeTruthy()
     expect(screen.queryByText('Aucun match')).toBeNull()
   })

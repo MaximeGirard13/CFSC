@@ -46,7 +46,7 @@ export function WeekSelector() {
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
                 m.id === match?.id ? 'bg-cyan-400 text-slate-950' : 'bg-slate-800 text-slate-300'
               } ${m.cancelled_at ? 'line-through opacity-70' : ''}`}>
-              Match {bySlot ? (m.slot ?? 1) : i + 1} · {formatShortDate(m.scheduled_at, timezone)} {formatTime(m.scheduled_at, timezone)}
+              {weekMatches.length > 1 && `Match ${bySlot ? (m.slot ?? 1) : i + 1} · `}{formatShortDate(m.scheduled_at, timezone)} {formatTime(m.scheduled_at, timezone)}
               {m.cancelled_at && <span className="no-underline"> (annulé)</span>}
             </button>
           ))}
