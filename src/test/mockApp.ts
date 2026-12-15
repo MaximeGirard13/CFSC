@@ -62,7 +62,7 @@ export function roster(players: DirectoryRow[]) {
 }
 
 const group = {
-  id: 'g1', name: 'CFSC', venue_name: 'Five Club', venue_address: '1 rue du Stade', timezone: TZ,
+  id: 'g1', name: 'CSC', venue_name: 'Five Club', venue_address: '1 rue du Stade', timezone: TZ,
 } as GroupRow
 
 export type FakeApp = {

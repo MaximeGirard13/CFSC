@@ -25,7 +25,7 @@ vi.mock('@/lib/supabase', () => ({
 
 const user = userEvent.setup()
 const app = setApp()
-const group = { ...app.group, short_name: 'CFSC' } as GroupRow
+const group = { ...app.group, short_name: 'CSC' } as GroupRow
 const matthieu = player('p1', { first_name: 'Matthieu', last_name: 'Hymonnet', is_president: true })
 const alex = player('p2', { first_name: 'Alex', is_president: false })
 
@@ -37,15 +37,15 @@ describe('titre de président', () => {
     setApp({ group, me: me(), roster: roster([matthieu, alex]), week: { match: null, now: new Date('2026-12-14T10:00:00Z') } })
     render(<MemberList />)
     const rows = within(screen.getByRole('list')).getAllByRole('listitem')
-    expect(within(rows[0]!).getByText('PRÉSIDENT CFSC')).toBeTruthy()
-    expect(within(rows[1]!).queryByText('PRÉSIDENT CFSC')).toBeNull()
+    expect(within(rows[0]!).getByText('PRÉSIDENT CSC')).toBeTruthy()
+    expect(within(rows[1]!).queryByText('PRÉSIDENT CSC')).toBeNull()
   })
 
   it('admin principal : nomme un autre membre depuis sa fiche, via la fonction dédiée', async () => {
     setApp({ group, me: me({ is_admin: true, is_protected_default: true }), roster: roster([matthieu, alex]) })
     render(<MemberEditor playerId="p2" onClose={() => {}} />)
     expect(screen.queryByText(/Matthieu perdra le titre/)).toBeNull()
-    await user.click(screen.getByRole('switch', { name: 'Président CFSC' }))
+    await user.click(screen.getByRole('switch', { name: 'Président CSC' }))
     expect(screen.getByText(/Matthieu perdra le titre/)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await vi.waitFor(() => expect(db.rpc).toHaveBeenCalledWith('set_president', { p_group_id: 'g1', p_player_id: 'p2' }))
@@ -71,7 +71,7 @@ describe('titre de président', () => {
     render(<PresidentCard />)
     await user.selectOptions(screen.getByRole('combobox', { name: 'Nouveau président' }), 'p2')
     await user.click(screen.getByRole('button', { name: 'Transmettre le titre' }))
-    expect(screen.getByText(/Alex deviendra Président CFSC/)).toBeTruthy()
+    expect(screen.getByText(/Alex deviendra Président CSC/)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Transmettre' }))
     await vi.waitFor(() => expect(db.rpc).toHaveBeenCalledWith('set_president', { p_group_id: 'g1', p_player_id: 'p2' }))
   })

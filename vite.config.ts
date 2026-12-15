@@ -13,9 +13,9 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'logo.jpg'],
       manifest: {
-        name: 'Classico du Mercredi',
+        name: 'Classico Social Club',
         // Nom affiché sous l'icône de l'appli installée (Android, ordinateur)
-        short_name: 'CFSC',
+        short_name: 'CSC',
         description: 'Organisation des matchs de foot à 5 entre amis',
         lang: 'fr',
         // Identité stable de l'appli installée (= ancienne valeur implicite, pas de réinstallation)

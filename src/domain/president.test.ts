@@ -3,8 +3,8 @@ import { canManagePresident, findPresident, presidentTitle } from './president'
 
 describe('titre de président', () => {
   it('ajoute l’abréviation du club', () => {
-    expect(presidentTitle({ short_name: 'CFSC' })).toBe('Président CFSC')
-    expect(presidentTitle({ short_name: '  CFSC ' })).toBe('Président CFSC')
+    expect(presidentTitle({ short_name: 'CSC' })).toBe('Président CSC')
+    expect(presidentTitle({ short_name: '  CSC ' })).toBe('Président CSC')
   })
   it('reste lisible sans abréviation (ou avant la migration 041)', () => {
     expect(presidentTitle({ short_name: null })).toBe('Président')
