@@ -28,7 +28,7 @@ export type GroupRow = {
   extra_matches?: MatchSlot[]
   default_open_weekday: number; default_open_time: string; open_days_before: number; video_share_url: string | null
   contact_email: string | null
-  /** Abréviation du club, pour le titre « Président CFSC » (migration 041) */
+  /** Abréviation du club, pour le titre « Président CSC » (migration 041) */
   short_name?: string | null
   invite_code: string; timezone: string; is_default: boolean; roster_version: number; created_at: string
 }
