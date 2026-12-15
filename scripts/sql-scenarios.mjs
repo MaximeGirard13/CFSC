@@ -350,6 +350,8 @@ export async function scenarios(t) {
   t.check('groupe créé avec un identifiant lisible', created.slug === 'les-lions-d-ete' && created.invite_code.length === 12)
   t.check('le créateur est admin du nouveau groupe',
     (await t.admin('select is_admin from players where group_id = $1 and user_id = $2', [mine, newbie2]))[0]?.is_admin === true)
+  t.check('le créateur est président du nouveau groupe (049)',
+    (await t.admin('select is_president from players where group_id = $1 and user_id = $2', [mine, newbie2]))[0]?.is_president === true)
   t.check('les autres groupes restent invisibles',
     (await t.as(member, 'select * from groups where id = $1', [mine])).length === 0)
 
@@ -732,20 +734,28 @@ export async function scenarios(t) {
   t.check('président : transmet son titre', (await presidents()).join() === aliceId)
   await t.rejects('ancien président : ne peut plus le reprendre', paul, 'select set_president($1, $2)', [GROUP, paulId])
   await t.rejects('pas de président hors du groupe', boss, 'select set_president($1, gen_random_uuid())', [GROUP])
-  await t.as(boss, `select remove_player($1, 'départ')`, [aliceId])
-  t.check('membre retiré : perd le titre', (await presidents()).length === 0)
+  // 049 : titre obligatoire, le président ne part pas avec
+  await t.rejects('président : ne peut pas être retiré du groupe', boss, `select remove_player($1, 'départ')`, [aliceId])
+  await t.rejects('admin principal : ne peut pas retirer le titre sans le transmettre', boss, 'select set_president($1, null)', [GROUP])
+  t.check('titre toujours là', (await presidents()).join() === aliceId)
   await t.as(boss, 'select set_president($1, $2)', [GROUP, paulId])
-  await t.as(boss, 'select set_president($1, null)', [GROUP])
-  t.check('admin principal : retire le titre', (await presidents()).length === 0)
+  t.check('couronne : un seul président dans l’annuaire après transfert', (await t.as(paul,
+    'select id from players_directory where group_id = $1 and is_president', [GROUP])).map((r) => r.id).join() === paulId)
+  await t.as(boss, `select remove_player($1, 'départ')`, [aliceId])
+  t.check('ancien président : retirable une fois le titre transmis', (await presidents()).join() === paulId)
+  await t.rejects('président : ne peut pas supprimer son compte', paul, 'select anonymize_player($1)', [paulId])
+  await t.rejects('président : pas d’effacement direct non plus', boss,
+    'update players set deleted_at = now() where id = $1', [paulId])
+  t.check('purge de nuit : épargne le président', await t.admin(
+    `select private.gdpr_nightly()`).then(async () => (await presidents()).join() === paulId))
 
   // 048 : un administrateur ordinaire ne touche plus au titre (seuls le président et l’admin principal)
+  await t.as(boss, 'select set_president($1, $2)', [GROUP, bossId])
   await t.admin('update players set is_admin = true where id = $1', [paulId])
   await t.rejects('admin ordinaire : ne peut pas se désigner président', paul, 'select set_president($1, $2)', [GROUP, paulId])
-  await t.as(boss, 'select set_president($1, $2)', [GROUP, bossId])
   await t.rejects('admin ordinaire : ne peut pas retirer le titre', paul, 'select set_president($1, null)', [GROUP])
   await t.rejects('admin ordinaire : ne peut pas transmettre le titre', paul, 'select set_president($1, $2)', [GROUP, memberId])
   t.check('admin ordinaire : titre inchangé', (await presidents()).join() === bossId)
-  await t.as(boss, 'select set_president($1, null)', [GROUP])
   await t.admin('update players set is_admin = false where id = $1', [paulId])
 
   // 042 : « Enregistrer les réglages » envoie toutes ces colonnes d'un coup (GroupSettings)

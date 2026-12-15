@@ -38,7 +38,7 @@ export function PresidentCard() {
     <Card title={title}>
       <p className="mb-3 flex items-center gap-2 text-sm text-slate-300">
         <Crown className="size-4 shrink-0 text-amber-300" aria-hidden />
-        Tu es {title}. Si tu quittes ce rôle, tu peux transmettre le titre à un autre membre.
+        Tu es {title}. Le groupe a toujours un président : pour quitter ce rôle, transmets le titre à un autre membre.
       </p>
       <Field label="Nouveau président">
         <Select value={heir} onChange={(e) => setHeir(e.target.value)}>

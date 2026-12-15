@@ -61,8 +61,9 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
           : supabase.from('players').insert({ ...values, group_id: group.id }),
       )
       // Le titre ne passe que par la fonction dédiée (une seule personne, contrôlée par la base)
-      if (player && is_president !== Boolean(player.is_president)) {
-        await unwrap(supabase.rpc('set_president', { p_group_id: group.id, p_player_id: is_president ? player.id : null }))
+      // Obligatoire (049) : on ne peut que le donner à quelqu'un, jamais le retirer
+      if (player && is_president && !player.is_president) {
+        await unwrap(supabase.rpc('set_president', { p_group_id: group.id, p_player_id: player.id }))
       }
     }, 'Fiche enregistrée'))
   }
@@ -104,10 +105,13 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
         <Toggle label="Administrateur" checked={form.is_admin} disabled={locked} onChange={(v) => set({ is_admin: v })} />
         {player && presidentReady && (
           <Toggle label={title}
-            description={form.is_president && president && president.id !== player.id
-              ? `Une seule personne : ${president.first_name} perdra le titre.`
-              : 'Une seule personne dans le groupe. Elle pourra le transmettre elle-même depuis Mon compte.'}
-            checked={form.is_president} onChange={(v) => set({ is_president: v })} />
+            description={player.is_president
+              ? 'Titre obligatoire : pour le changer, coche-le sur la fiche du nouveau président.'
+              : form.is_president && president
+                ? `Une seule personne : ${president.first_name} perdra le titre.`
+                : 'Une seule personne dans le groupe. Elle pourra le transmettre elle-même depuis Mon compte.'}
+            checked={form.is_president} disabled={player.is_president}
+            onChange={(v) => set({ is_president: v })} />
         )}
         {player?.is_injured && (
           <p className="text-xs text-amber-300">Blessure déclarée par le joueur : lui seul peut la modifier.</p>
@@ -121,7 +125,12 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
         <Button type="submit" disabled={busy} className="w-full">Enregistrer</Button>
       </form>
 
-      {player && !locked && (
+      {player && !locked && player.is_president && (
+        <p className="border-t border-slate-800 pt-3 text-xs text-slate-400">
+          {player.first_name} est {title} : on ne peut pas le retirer du groupe tant qu’il n’a pas transmis son titre.
+        </p>
+      )}
+      {player && !locked && !player.is_president && (
         <div className="space-y-2 border-t border-slate-800 pt-3">
           <Field label="Motif de suppression">
             <Input maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />

@@ -52,6 +52,16 @@ describe('titre de président', () => {
     expect(db.update.mock.calls[0]?.[0]).not.toHaveProperty('is_president')
   })
 
+  it('obligatoire : pas de retrait du titre ni du groupe pour le président en place', async () => {
+    setApp({ group, me: me({ is_admin: true, is_protected_default: true }), roster: roster([matthieu, alex]) })
+    render(<MemberEditor playerId="p1" onClose={() => {}} />)
+    const toggle = await screen.findByRole('switch', { name: 'Président CSC' }) as HTMLButtonElement
+    expect(toggle.disabled).toBe(true)
+    expect(screen.getByText(/Titre obligatoire/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Retirer du groupe' })).toBeNull()
+    expect(screen.getByText(/tant qu’il n’a pas transmis son titre/)).toBeTruthy()
+  })
+
   it('admin ordinaire : pas d’option président dans la fiche', () => {
     setApp({ group, me: me({ is_admin: true }), roster: roster([matthieu, alex]) })
     render(<MemberEditor playerId="p2" onClose={() => {}} />)
