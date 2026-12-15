@@ -817,4 +817,27 @@ export async function scenarios(t) {
   const sentSel = await reannounceNow()
   const sel = await freshOpens()
   t.check('Sélection : renvoyée aux seuls joueurs cochés', sentSel === 'sent' && sel.length === 1 && sel[0].recipient_ids.join() === paulId)
+
+  // 046 : match 2 retiré puis remis dans Réglages → ses matchs annulés reviennent actifs
+  const [{ wa }] = await t.admin(`select (date_trunc('week', now())::date + 2 + 77) as wa`)
+  await t.as(boss, 'select ensure_week_matches($1, $2)', [GROUP, wa])
+  const slot2 = async () => (await t.admin(
+    'select id, cancelled_at from matches where group_id = $1 and week_key = $2 and slot = 2', [GROUP, wa]))
+  const extra2 = (days) => JSON.stringify([{ weekday: 5, kickoff: '20:00', duration_min: 60, open_days_before: days, open_time: '12:00' }])
+  await t.as(boss, 'update groups set max_matches_per_week = 2, extra_matches = $2 where id = $1', [GROUP, extra2(1)])
+  const [created2] = await slot2()
+  await t.as(boss, 'update matches set cancelled_at = now() where id = $1', [created2.id])
+  await t.as(boss, 'update groups set extra_matches = $2 where id = $1', [GROUP, extra2(1)])
+  t.check('réglages réenregistrés : match 2 annulé reste annulé', (await slot2())[0].cancelled_at !== null)
+  await t.as(boss, 'update groups set max_matches_per_week = 1 where id = $1', [GROUP])
+  await t.as(boss, 'update groups set max_matches_per_week = 2 where id = $1', [GROUP])
+  const back2 = await slot2()
+  t.check('match 2 remis : de nouveau actif (un seul)', back2.length === 1 && back2[0].cancelled_at === null)
+  // Ouverture déjà passée : recréé quand même quand l'admin remet le match 2
+  await t.as(boss, 'update groups set max_matches_per_week = 1 where id = $1', [GROUP])
+  await t.as(boss, 'update groups set max_matches_per_week = 2, extra_matches = $2 where id = $1', [GROUP, extra2(90)])
+  const lateSlot = await slot2()
+  t.check('match 2 remis : recréé même si l’ouverture est passée', lateSlot.length === 1 && lateSlot[0].cancelled_at === null)
+  await t.admin('delete from matches where group_id = $1 and slot > 1', [GROUP])
+  await t.admin(`update groups set max_matches_per_week = 1, extra_matches = '[]' where id = $1`, [GROUP])
 }
