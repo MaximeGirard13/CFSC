@@ -1,7 +1,7 @@
 // Contact de l'éditeur de l'application (mentions légales, exercice des droits RGPD)
 
-export const CONTACT_SUBJECT = 'Classico du Mercredi : contact'
-export const GDPR_SUBJECT = 'Classico du Mercredi : mes données personnelles'
+export const CONTACT_SUBJECT = 'Classico Social Club : contact'
+export const GDPR_SUBJECT = 'Classico Social Club : mes données personnelles'
 
 /** Même règle que la contrainte SQL de groups.contact_email */
 export function isContactEmail(value: string) {

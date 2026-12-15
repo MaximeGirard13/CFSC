@@ -759,7 +759,7 @@ export async function scenarios(t) {
   await t.admin('update players set is_admin = false where id = $1', [paulId])
 
   // 042 : « Enregistrer les réglages » envoie toutes ces colonnes d'un coup (GroupSettings)
-  await t.as(boss, `update groups set name = name, short_name = 'CFSC', max_matches_per_week = 2,
+  await t.as(boss, `update groups set name = name, short_name = 'CSC', max_matches_per_week = 2,
       extra_matches = $2, match_weekday = match_weekday, default_kickoff = default_kickoff,
       match_duration_min = match_duration_min, open_days_before = open_days_before,
       default_open_time = default_open_time, mvp_vote_enabled = mvp_vote_enabled,
@@ -768,7 +768,7 @@ export async function scenarios(t) {
     [GROUP, JSON.stringify([{ weekday: 4, kickoff: '20:00', duration_min: 60, open_days_before: 3, open_time: '10:00', mvp_vote: true }])])
   const [g42] = await t.admin('select short_name, max_matches_per_week, extra_matches from groups where id = $1', [GROUP])
   t.check('admin : enregistre les réglages avec abréviation et match 2',
-    g42.short_name === 'CFSC' && g42.max_matches_per_week === 2 && g42.extra_matches.length === 1)
+    g42.short_name === 'CSC' && g42.max_matches_per_week === 2 && g42.extra_matches.length === 1)
   await t.admin(`update groups set max_matches_per_week = 1, extra_matches = '[]' where id = $1`, [GROUP])
 
   // 044 : matchs 2 et 3 créés automatiquement chaque semaine s'ils sont réglés

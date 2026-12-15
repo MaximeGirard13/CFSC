@@ -7,7 +7,7 @@ const SECTIONS = [
   ['Contact', null],
   ['Hébergement du site', 'Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, États-Unis (cloudflare.com).'],
   ['Hébergement des données', 'Supabase, Inc., 970 Toa Payoh North #07-04, Singapour 318992 (supabase.com). Base de données située dans la région de Paris (Union européenne).'],
-  ['Propriété intellectuelle', `© ${COPYRIGHT_HOLDER}. Le code et les contenus de l’application ne peuvent être reproduits sans autorisation. Le logo et l’écusson du CFSC appartiennent au club CFSC.`],
+  ['Propriété intellectuelle', `© ${COPYRIGHT_HOLDER}. Le code et les contenus de l’application ne peuvent être reproduits sans autorisation. Le logo et l’écusson du CSC appartiennent au Classico Social Club.`],
   ['Données personnelles', 'Voir les règles de confidentialité ci-dessous. Pour exercer tes droits (accès, rectification, effacement, opposition…), écris à l’adresse de contact ci-dessus. L’application n’utilise ni publicité, ni cookie de suivi.'],
 ] as const
 

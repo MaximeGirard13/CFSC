@@ -135,9 +135,9 @@ describe('Admin : ouverture des disponibilités', () => {
 
   it('indique qui reçoit la notification selon le mode', () => {
     render(<AvailabilitySettings match={m} />)
-    expect(screen.getByRole('radio', { name: /^Automatique.*prévenu à ce moment-là/ })).toBeTruthy()
-    expect(screen.getByRole('radio', { name: /^Sélection.*Eux seuls sont prévenus/ })).toBeTruthy()
-    expect(screen.getByRole('radio', { name: /^Ouvrir maintenant.*dès l’enregistrement/ })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: /^Automatique.*Tout le groupe reçoit une notification à ce moment-là/ })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: /^Sélection.*notification à eux seuls/ })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: /^Ouvrir maintenant.*notification à tout le groupe/ })).toBeTruthy()
   })
 
   it('annule un changement de mode', async () => {

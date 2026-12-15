@@ -1,4 +1,4 @@
-# Mettre « Classico du Mercredi » en ligne (gratuit)
+# Mettre « Classico Social Club » en ligne (gratuit)
 
 Hébergement : **Cloudflare Pages** (site), **Supabase Free** (base et connexion),
 **GitHub Actions** (maintien en activité et sauvegardes). Coût : 0 €.
@@ -139,7 +139,7 @@ l'API Footbar autorise 100 requêtes par semaine pour toute l'appli (chaque rech
 résultat est conservé). Seul le secret de l'application reste côté serveur.
 
 1. Va sur **developers.footbar.com/register** (ton compte Footbar actuel convient), puis **developers.footbar.com/apps/create**.
-2. Remplis : *Name* `Classico du Mercredi`, *Description* (affichée au joueur sur l'écran de consentement),
+2. Remplis : *Name* `Classico Social Club`, *Description* (affichée au joueur sur l'écran de consentement),
    *Redirect URIs* `https://cfsc.foot-club.workers.dev/stats` (exactement, avec https), *Scope* `read`.
 3. **Note tout de suite le Client secret** : il ne sera plus affichable. Le Client id reste visible ensuite.
 4. **Supabase > Edge Functions > Secrets** : ajoute `FOOTBAR_CLIENT_ID`, `FOOTBAR_CLIENT_SECRET` et `FOOTBAR_TOKEN_KEY`
@@ -155,7 +155,7 @@ jetons chiffrés, suppression des données sur demande, aucune publicité ni tra
 ### Empreinte digitale / Face ID (passkeys)
 
 **Supabase > Authentication > Passkeys** : activer *Enable Passkey authentication*, puis :
-- *Relying Party Display Name* : `Classico du Mercredi`
+- *Relying Party Display Name* : `Classico Social Club`
 - *Relying Party ID* : `cfsc.foot-club.workers.dev` (sans https://)
 - *Relying Party Origins* : `https://cfsc.foot-club.workers.dev`
 
