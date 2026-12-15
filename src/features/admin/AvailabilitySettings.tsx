@@ -107,6 +107,7 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
       await week.refresh()
       // Sans la migration 045, la fonction n'existe pas : l'enregistrement reste valable
       toast(error ? 'Enregistré' : data === 'sent' ? 'Enregistré · notification envoyée'
+        : data === 'queued' ? 'Enregistré · notification envoyée d’ici 2 à 4 min (une toutes les 2 min au plus)'
         : data === 'cooldown' ? 'Enregistré · notification déjà envoyée il y a moins de 2 min' : 'Enregistré')
     })
 
