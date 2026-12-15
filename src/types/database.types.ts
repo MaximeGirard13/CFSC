@@ -164,7 +164,7 @@ export type Database = {
       }, null>
       save_selection_draft: Fn<{ p_match_id: string; p_entries: DraftEntry[] }, null>
       discard_selection_draft: Fn<{ p_match_id: string }, null>
-      suggest_past_compositions: Fn<{ p_match_id: string }, number>
+      suggest_past_compositions: Fn<{ p_match_id: string; p_force?: boolean }, number>
       propose_composition: Fn<
         { p_match_id: string; p_turquoise: string[]; p_noire: string[]; p_title: string | null },
         { id: string; duplicate: boolean }
