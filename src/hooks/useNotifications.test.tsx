@@ -44,7 +44,9 @@ afterEach(cleanup)
 
 describe('describeNotification', () => {
   it('décrit chaque type en français', () => {
-    expect(describeNotification(selection, TZ)).toEqual({ title: 'Les 10 sont publiés', body: 'Va voir si tu es dans la liste !' })
+    expect(describeNotification(selection, TZ)).toEqual({
+      title: 'Les 10 sont publiés', body: 'Va voir si tu es dans la liste ! Pense à proposer ta compo dans l’onglet Compos !',
+    })
     expect(describeNotification({ ...selection, payload: { starters: 7 } }, TZ).body)
       .toBe('Va voir si tu es dans la liste ! Il manque 3 joueurs pour atteindre 10.')
     expect(describeNotification({ ...selection, payload: { starters: 9 } }, TZ).body)

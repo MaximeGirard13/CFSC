@@ -18,10 +18,13 @@ export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
 export const isRestored = (p: { old?: string; new?: string; cancelled?: boolean }) =>
   !p.cancelled && Boolean(p.old && p.new) && new Date(p.old!).getTime() === new Date(p.new!).getTime()
 
-/** « Il manque X joueur(s) » quand moins de 10 titulaires sont publiés ; vide sinon (ou payload ancien) */
+/** « Il manque X joueur(s) » sous 10 titulaires, sinon invitation à proposer des compos ; vide pour un payload ancien */
 export function missingStarters(starters: unknown, capacity = 10) {
-  const left = typeof starters === 'number' ? capacity - starters : 0
-  return left > 0 ? ` Il manque ${left} joueur${left > 1 ? 's' : ''} pour atteindre ${capacity}.` : ''
+  if (typeof starters !== 'number') return ''
+  const left = capacity - starters
+  return left > 0
+    ? ` Il manque ${left} joueur${left > 1 ? 's' : ''} pour atteindre ${capacity}.`
+    : ' Pense à proposer ta compo dans l’onglet Compos !'
 }
 
 export function describeNotification(n: NotificationRow, timezone: string) {

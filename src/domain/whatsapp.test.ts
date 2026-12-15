@@ -9,6 +9,14 @@ describe('message WhatsApp des 10', () => {
     const text = selectionMessage(context, names(7), ['R1'])
     expect(text).toContain('7. J7\n\n*Remplaçants*\n1. R1')
     expect(text).not.toContain('place')
+    expect(text).not.toContain('compos')
+  })
+})
+
+describe('message WhatsApp des 10 au complet', () => {
+  it('invite à proposer des compos, avant les remplaçants', () => {
+    const text = selectionMessage(context, names(10), ['R1'])
+    expect(text).toContain('10. J10\n\n👉 Proposez vos compos dans l’onglet *Compos* de l’appli !\n\n*Remplaçants*')
   })
 })
 
