@@ -2,7 +2,8 @@ import { CalendarPlus } from 'lucide-react'
 import { Button, EmptyState } from '@/components/ui/basics'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
-import { addDays, isLocked, toInstant, weekBounds } from '@/domain/weeks'
+import { nextMatchSlot } from '@/domain/matchSlots'
+import { isLocked, toInstant, weekBounds } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import { AvailabilitySettings } from './AvailabilitySettings'
 import { CancelledMatches } from './CancelledMatches'
@@ -17,18 +18,11 @@ export function MatchAdmin() {
   const lastSlot = toInstant(weekBounds(weekKey).sunday, kickoff, timezone)
   const canAdd = weekMatches.length < group.max_matches_per_week && new Date(lastSlot) > now
 
+  // Prend les valeurs par défaut du match 1, 2 ou 3 (Réglages)
   const addMatch = () =>
     run(async () => {
-      // Premier jour libre à venir, à partir du jour habituel
-      const { monday } = weekBounds(weekKey)
-      const days = Array.from({ length: 7 }, (_, i) => addDays(monday, (group.match_weekday - 1 + i) % 7))
-      const taken = new Set(weekMatches.map((m) => m.scheduled_at))
-      const instant = days
-        .map((day) => toInstant(day, kickoff, timezone))
-        .find((at) => new Date(at) > now && !taken.has(new Date(at).toISOString())) ?? lastSlot
-      await unwrap(supabase.from('matches').insert({
-        group_id: group.id, week_key: weekKey, scheduled_at: instant, duration_min: group.match_duration_min,
-      }))
+      const slot = nextMatchSlot(group, weekKey, weekMatches, now, timezone)
+      await unwrap(supabase.from('matches').insert({ group_id: group.id, week_key: weekKey, ...slot }))
       await week.refresh()
     }, 'Match ajouté')
 
