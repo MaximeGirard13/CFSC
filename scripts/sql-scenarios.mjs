@@ -219,9 +219,6 @@ export async function scenarios(t) {
   const [{ nextWeek }] = await t.admin(`select ($1::date + 7) as "nextWeek"`, [week])
   await t.as(member, 'select ensure_week_matches($1, $2)', [GROUP, nextWeek])
   const [again] = await t.admin('select id from matches where week_key = $1', [nextWeek])
-  const suggest = 'select suggest_past_compositions($1) as n'
-  t.check('compo système : rien tant que les 10 ne sont pas publiés', (await t.as(member, suggest, [again.id]))[0].n === 0)
-  await t.as(boss, 'select publish_selection($1, $2)', [again.id, JSON.stringify([...pastTeams[1], ...pastTeams[0]].map(asEntry))])
   // Le même match joué une autre fois avec les maillots inversés : une seule proposition
   await t.admin('alter table matches disable trigger all')
   const [older] = await t.admin(`insert into matches (group_id, week_key, scheduled_at)
@@ -230,10 +227,14 @@ export async function scenarios(t) {
   await t.admin(`insert into composition_history (group_id, match_id, week_key, played_at, title, turquoise, noire, author_name, voters)
     select group_id, $1, $2, now() - interval '30 days', 'Ancienne', noire, turquoise, 'X', '[]' from composition_history limit 1`,
     [older.id, older.week_key])
+  const suggest = 'select suggest_past_compositions($1) as n'
+  t.check('compo système : rien tant que les 10 ne sont pas publiés', (await t.as(member, suggest, [again.id]))[0].n === 0)
+  await t.as(boss, 'select publish_selection($1, $2)', [again.id, JSON.stringify([...pastTeams[1], ...pastTeams[0]].map(asEntry))])
   const intruder = await signUp('intrus@example.com')
   await t.rejects('compo système : réservée aux membres du groupe', intruder, suggest, [again.id])
   await t.admin('delete from auth.users where id = $1', [intruder])
-  t.check('compo système : ajoutée pour les mêmes 10', (await t.as(member, suggest, [again.id]))[0].n === 1)
+  t.check('compo système : ajoutée dès la publication des mêmes 10, une seule fois', (await t.as(member, suggest, [again.id]))[0].n === 0 &&
+    (await t.admin('select 1 from compositions where match_id = $1 and is_system', [again.id])).length === 1)
   const system = await t.admin('select * from compositions where match_id = $1', [again.id])
   t.check('compo système : sans auteur, 0 vote, mêmes équipes', system.length === 1 && system[0].is_system &&
     system[0].author_player_id === null && system[0].team_turquoise.join() === pastTeams[0].join() &&
@@ -250,6 +251,24 @@ export async function scenarios(t) {
   t.check('compo système : réaffichée par un admin', (await t.as(boss, restore, [again.id]))[0].n === 1 &&
     (await t.admin('select 1 from compositions where match_id = $1 and is_system', [again.id])).length === 1)
   t.check('compo système : pas de doublon en la réaffichant', (await t.as(boss, restore, [again.id]))[0].n === 0)
+
+  // Republier les 10 : la même liste ne touche à rien, une autre efface les compos et leurs votes
+  const publishAgain = (keys) => t.as(boss, 'select publish_selection($1, $2)', [again.id, JSON.stringify(keys.map(asEntry))])
+  const compos = () => t.admin('select id, is_system, is_final from compositions where match_id = $1', [again.id])
+  const swappedTeams = [[pastTeams[1][0], ...pastTeams[0].slice(1)], [pastTeams[0][0], ...pastTeams[1].slice(1)]]
+  await t.as(member, propose, [again.id, ...swappedTeams.map((x) => JSON.stringify(x))])
+  await publishAgain([...pastTeams[1], ...pastTeams[0]].reverse())
+  t.check('republier les mêmes 10 : compos et votes gardés', (await compos()).length === 2 &&
+    (await t.admin('select 1 from composition_votes v join compositions c on c.id = v.composition_id where c.match_id = $1', [again.id])).length === 1)
+  const [systemNow] = (await compos()).filter((c) => c.is_system)
+  await t.as(boss, 'select set_final_composition($1)', [systemNow.id])
+  const newcomer = ids.find((id) => ![...pastTeams[0], ...pastTeams[1]].includes(id))
+  await publishAgain([...pastTeams[0], ...pastTeams[1].slice(0, 4), newcomer])
+  t.check('10 changés : compos effacées, définitive comprise, avec leurs votes', (await compos()).length === 0 &&
+    (await t.admin('select 1 from composition_votes v join compositions c on c.id = v.composition_id where c.match_id = $1', [again.id])).length === 0)
+  await publishAgain([...pastTeams[0], ...pastTeams[1]])
+  const backAgain = await compos()
+  t.check('retour aux 10 d’un match archivé : compo du système reproposée', backAgain.length === 1 && backAgain[0].is_system && !backAgain[0].is_final)
   await t.admin('delete from notifications_feed where match_id = $1', [again.id])
   await t.admin('delete from matches where id in ($1, $2)', [again.id, older.id])
 

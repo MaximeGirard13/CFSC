@@ -8,6 +8,7 @@ import { MAX_STARTERS } from '@/domain/selection'
 import { selectionMessage, whatsappUrl } from '@/domain/whatsapp'
 import { isLocked, localParts } from '@/domain/weeks'
 import { useAvailabilities } from '@/hooks/useAvailabilities'
+import { useCompositions } from '@/hooks/useCompositions'
 import { useSelection } from '@/hooks/useSelection'
 import type { MatchRow } from '@/types/database.types'
 import { BenchList } from './BenchList'
@@ -27,6 +28,7 @@ function MatchSelection({ match }: { match: MatchRow }) {
   const { me, group, roster, week, timezone } = useApp()
   const selection = useSelection(match.id)
   const { byPlayer } = useAvailabilities(match.id)
+  const { compositions } = useCompositions(match.id, me.id)
   const locked = isLocked(match, week.now)
   const day = localParts(match.scheduled_at, timezone).day
 
@@ -48,6 +50,27 @@ function MatchSelection({ match }: { match: MatchRow }) {
   }
 
   const publish = async () => {
+    // Changer un des 10 efface les compos proposées (côté serveur, migration 033)
+    const before = [...selection.published.starters].sort().join()
+    const changed = Boolean(selection.publishedAt) && before !== [...draft.starters].sort().join()
+    if (changed && compositions.length > 0) {
+      const n = compositions.length
+      const final = compositions.some((c) => c.is_final)
+      if (!(await confirm({
+        title: 'Effacer les compos proposées ?',
+        message: (
+          <>
+            <p>
+              Les 10 changent : {n > 1 ? `les ${n} compos proposées seront effacées` : 'la compo proposée sera effacée'},
+              avec leurs votes{final ? ', compo définitive comprise' : ''}.
+            </p>
+            <p className="mt-1">Si ces 10 ont déjà joué ensemble, leur compo de l’Historique sera reproposée par le système.</p>
+          </>
+        ),
+        warning: 'C’est irréversible.',
+        confirmLabel: 'Publier et effacer',
+      }))) return
+    }
     if (await run(() => selection.publish(draft), 'Les 10 sont publiés')) reset()
   }
   const saveDraft = async () => {
