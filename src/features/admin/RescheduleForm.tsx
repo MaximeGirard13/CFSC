@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Card } from '@/components/ui/basics'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { Field, Input } from '@/components/ui/forms'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
@@ -7,16 +8,13 @@ import { localParts, toInstant, weekBounds } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import type { MatchRow } from '@/types/database.types'
 
-const WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
-
-/** Date et heure du match choisi (décalage exceptionnel, limité à la même semaine) */
+/** Décalage exceptionnel, limité à la même semaine */
 export function RescheduleForm({ match }: { match: MatchRow }) {
-  const { group, week, timezone } = useApp()
+  const { week, timezone } = useApp()
   const [value, setValue] = useState(() => localParts(match.scheduled_at, timezone))
   const { busy, run } = useAction()
+  const [confirm, confirmDialog] = useConfirm()
   const { monday, sunday } = weekBounds(match.week_key)
-
-  const defaultSlot = `${WEEKDAYS[group.match_weekday - 1] ?? ''} à ${group.default_kickoff.slice(0, 5).replace(':', 'h')}`
 
   const update = (patch: Partial<MatchRow>, success: string) =>
     run(async () => {
@@ -29,11 +27,19 @@ export function RescheduleForm({ match }: { match: MatchRow }) {
     void update({ scheduled_at: toInstant(value.day, value.time, timezone) }, 'Match décalé')
   }
 
+  const cancel = async () => {
+    if (await confirm({
+      title: 'Annuler ce match ?',
+      message: 'Le groupe sera prévenu de l’annulation.',
+      confirmLabel: 'Annuler le match',
+      cancelLabel: 'Garder le match',
+    })) {
+      void update({ cancelled_at: new Date().toISOString() }, 'Match annulé')
+    }
+  }
+
   return (
-    <Card
-      title="Date et heure de chaque match"
-      subtitle={`Réglage par défaut : ${defaultSlot} (modifiable dans Réglages). Ici, tu peux décaler le match choisi en haut, dans la même semaine. Annuler ou rétablir un match se fait dans l’onglet Dispos.`}
-    >
+    <Card title="Date et heure">
       <form onSubmit={submit} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <Field label="Date">
@@ -45,8 +51,12 @@ export function RescheduleForm({ match }: { match: MatchRow }) {
               onChange={(e) => setValue({ ...value, time: e.target.value })} />
           </Field>
         </div>
-        <Button type="submit" disabled={busy} className="w-full">Enregistrer</Button>
+        <div className="flex gap-2">
+          <Button type="submit" disabled={busy} className="flex-1">Enregistrer</Button>
+          <Button variant="danger" disabled={busy} onClick={cancel}>Annuler le match</Button>
+        </div>
       </form>
+      {confirmDialog}
     </Card>
   )
 }

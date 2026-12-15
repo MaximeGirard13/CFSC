@@ -1,4 +1,4 @@
-import { CalendarX2, Undo2 } from 'lucide-react'
+import { Undo2 } from 'lucide-react'
 import { Button, Card } from '@/components/ui/basics'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useAction } from '@/components/ui/Toast'
@@ -7,12 +7,9 @@ import { formatLongDate, formatTime } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import type { MatchRow } from '@/types/database.types'
 
-/**
- * Matchs annulés de la semaine, encore à venir : tout le monde voit l'annulation,
- * seul un admin peut rétablir le match (droit vérifié aussi en base : RLS matches_update).
- */
+/** Matchs annulés de la semaine, encore à venir : l'admin peut revenir sur l'annulation */
 export function CancelledMatches() {
-  const { group, me, week, timezone } = useApp()
+  const { group, week, timezone } = useApp()
   const { busy, run } = useAction()
   const [confirm, confirmDialog] = useConfirm()
   const cancelled = week.matches.filter((m) =>
@@ -36,33 +33,26 @@ export function CancelledMatches() {
   }
 
   return (
-    <>
-      {cancelled.map((m) => (
-        <Card key={m.id} className="border-rose-900/60">
-          <div className="space-y-2">
-            <p className="flex items-center gap-2 text-sm font-semibold text-rose-300">
-              <CalendarX2 className="size-4" /> Match annulé
-            </p>
+    <Card title="Match annulé" subtitle="Tu as changé d’avis ? Tu peux le rétablir.">
+      <ul className="space-y-3">
+        {cancelled.map((m) => (
+          <li key={m.id} className="space-y-2">
             <p className="text-sm">
               <span className="capitalize">{formatLongDate(m.scheduled_at, timezone)}</span> à {formatTime(m.scheduled_at, timezone)}
             </p>
-            {me.is_admin && (
-              <>
-                <Button variant="secondary" className="w-full" disabled={busy || full} onClick={() => void restore(m)}>
-                  <Undo2 className="size-4" /> Rétablir le match
-                </Button>
-                {full && (
-                  <p className="text-sm text-slate-400">
-                    Il y a déjà {group.max_matches_per_week} match(s) actif(s) cette semaine (le maximum) :
-                    annule l’autre match d’abord, ou augmente le maximum dans Administration › Réglages.
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-        </Card>
-      ))}
+            <Button variant="secondary" className="w-full" disabled={busy || full} onClick={() => void restore(m)}>
+              <Undo2 className="size-4" /> Rétablir le match
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {full && (
+        <p className="mt-2 text-sm text-slate-400">
+          Il y a déjà {group.max_matches_per_week} match(s) actif(s) cette semaine (le maximum) :
+          annule l’autre match d’abord, ou augmente le maximum dans Administration › Réglages.
+        </p>
+      )}
       {confirmDialog}
-    </>
+    </Card>
   )
 }
