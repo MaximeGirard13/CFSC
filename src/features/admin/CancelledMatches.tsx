@@ -7,7 +7,7 @@ import { formatLongDate, formatTime } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import type { MatchRow } from '@/types/database.types'
 
-/** Matchs annulés de la semaine, encore à venir : l'admin peut revenir sur l'annulation */
+/** Matchs annulés de la semaine, encore à venir : encart « Date et heure du match » avec « Rétablir le match » */
 export function CancelledMatches() {
   const { group, week, timezone } = useApp()
   const { busy, run } = useAction()
@@ -33,20 +33,20 @@ export function CancelledMatches() {
   }
 
   return (
-    <Card title="Match annulé" subtitle="Tu as changé d’avis ? Tu peux le rétablir.">
-      <ul className="space-y-3">
-        {cancelled.map((m) => (
-          <li key={m.id} className="space-y-2">
+    <>
+      {cancelled.map((m) => (
+        <Card key={m.id} title="Date et heure du match" subtitle="Match annulé">
+          <div className="space-y-3">
             <p className="text-sm">
               <span className="capitalize">{formatLongDate(m.scheduled_at, timezone)}</span> à {formatTime(m.scheduled_at, timezone)}
             </p>
             <Button variant="secondary" className="w-full" disabled={busy || full} onClick={() => void restore(m)}>
               <Undo2 className="size-4" /> Rétablir le match
             </Button>
-          </li>
-        ))}
-      </ul>
+          </div>
+        </Card>
+      ))}
       {confirmDialog}
-    </Card>
+    </>
   )
 }
