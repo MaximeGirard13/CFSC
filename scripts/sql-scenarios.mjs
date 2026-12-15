@@ -697,13 +697,15 @@ export async function scenarios(t) {
     [GROUP, JSON.stringify([{ weekday: 5, kickoff: '20:00', duration_min: 60, open_days_before: 1, open_time: '12:00' }])])
   const [{ wk }] = await t.admin(`select (date_trunc('week', now())::date + 72) as wk`)
   const [{ at }] = await t.admin(`select ((($1::date + 2) + time '20:00') at time zone 'Europe/Paris') as at`, [wk])
+  // 043 a pu créer ce match 2 tout seul : on le refait à la main pour vérifier l'ouverture
+  await t.admin('delete from matches where group_id = $1 and week_key = $2 and slot > 1', [GROUP, wk])
   const [m2] = await t.as(boss, `insert into matches (group_id, week_key, scheduled_at, slot) values ($1, $2, $3, 2)
-    returning availability_opens_at`, [GROUP, wk, at])
+    returning id, availability_opens_at`, [GROUP, wk, at])
   const [{ expected1 }] = await t.admin(`select ((($1::date + 1) + time '12:00') at time zone 'Europe/Paris') as expected1`, [wk])
   t.check('match 2 : ouverture selon ses propres réglages', new Date(m2.availability_opens_at).getTime() === new Date(expected1).getTime())
   await t.admin(`update groups set extra_matches = $2 where id = $1`,
     [GROUP, JSON.stringify([{ weekday: 5, kickoff: '20:00', duration_min: 60, open_days_before: 2, open_time: '09:00' }])])
-  const [m2b] = await t.admin(`select availability_opens_at from matches where group_id = $1 and slot = 2`, [GROUP])
+  const [m2b] = await t.admin(`select availability_opens_at from matches where id = $1`, [m2.id])
   const [{ expected2 }] = await t.admin(`select (($1::date + time '09:00') at time zone 'Europe/Paris') as expected2`, [wk])
   t.check('match 2 : ouverture recalculée quand ses réglages changent', new Date(m2b.availability_opens_at).getTime() === new Date(expected2).getTime())
   await t.admin('delete from matches where group_id = $1 and slot = 2', [GROUP])
@@ -748,4 +750,44 @@ export async function scenarios(t) {
   t.check('admin : enregistre les réglages avec abréviation et match 2',
     g42.short_name === 'CFSC' && g42.max_matches_per_week === 2 && g42.extra_matches.length === 1)
   await t.admin(`update groups set max_matches_per_week = 1, extra_matches = '[]' where id = $1`, [GROUP])
+
+  // 043 : matchs 2 et 3 créés automatiquement chaque semaine s'ils sont réglés
+  const [{ w5 }] = await t.admin(`select (date_trunc('week', now())::date + 2 + 35) as w5`)
+  await t.as(boss, 'select ensure_week_matches($1, $2)', [GROUP, w5])
+  const slotsOf = async (wk) => (await t.admin(
+    'select id, slot, cancelled_at from matches where group_id = $1 and week_key = $2 order by slot', [GROUP, wk]))
+  t.check('max 1 : seulement le match 1', (await slotsOf(w5)).map((m) => m.slot).join() === '1')
+  await t.as(boss, `update groups set max_matches_per_week = 3, extra_matches = $2 where id = $1`,
+    [GROUP, JSON.stringify([{ weekday: 5, kickoff: '20:00', duration_min: 60, open_days_before: 1, open_time: '12:00' }])])
+  t.check('match 2 réglé : créé dans les semaines déjà préparées', (await slotsOf(w5)).map((m) => m.slot).join() === '1,2')
+  t.check('match 3 pas réglé : pas créé', !(await slotsOf(w5)).some((m) => m.slot === 3))
+  const [{ w6 }] = await t.admin(`select ($1::date + 7) as w6`, [w5])
+  await t.as(boss, 'select ensure_week_matches($1, $2)', [GROUP, w6])
+  t.check('nouvelle semaine : matchs 1 et 2', (await slotsOf(w6)).map((m) => m.slot).join() === '1,2')
+  await t.admin('select private.availability_tick()')
+  t.check('tâche planifiée : pas de doublon', (await slotsOf(w5)).length === 2)
+  await t.as(boss, `update groups set extra_matches = $2 where id = $1`,
+    [GROUP, JSON.stringify([{ weekday: 5, kickoff: '20:00', duration_min: 60, open_days_before: 60, open_time: '12:00' }])])
+  const [{ w7 }] = await t.admin(`select ($1::date + 14) as w7`, [w5])
+  await t.as(boss, 'select ensure_week_matches($1, $2)', [GROUP, w7])
+  t.check('ouverture déjà passée : pas de match 2 créé (pas d’annonce immédiate)', (await slotsOf(w7)).length === 1)
+  await t.as(boss, `update groups set extra_matches = $2 where id = $1`,
+    [GROUP, JSON.stringify([{ weekday: 4, kickoff: '19:00', duration_min: 60, open_days_before: 1, open_time: '12:00' }])])
+  const [{ thu }] = await t.admin(`select ((($1::date + 1) + time '19:00') at time zone 'Europe/Paris') as thu`, [w5])
+  const [moved] = await t.admin('select scheduled_at from matches where group_id = $1 and week_key = $2 and slot = 2', [GROUP, w5])
+  t.check('jour du match 2 changé : match vierge déplacé', new Date(moved.scheduled_at).getTime() === new Date(thu).getTime())
+  const m2w6 = (await slotsOf(w6)).find((m) => m.slot === 2)
+  await t.as(boss, 'update matches set cancelled_at = now() where id = $1', [m2w6.id])
+  await t.as(boss, 'select ensure_week_matches($1, $2)', [GROUP, w6])
+  t.check('match 2 annulé : pas recréé', (await slotsOf(w6)).filter((m) => m.slot === 2).length === 1)
+  await t.rejects('match 2 annulé : ne se rétablit pas', boss, 'update matches set cancelled_at = null where id = $1', [m2w6.id])
+  const m1w6 = (await slotsOf(w6)).find((m) => m.slot === 1)
+  await t.as(boss, 'update matches set cancelled_at = now() where id = $1', [m1w6.id])
+  await t.as(boss, 'update matches set cancelled_at = null where id = $1', [m1w6.id])
+  t.check('match 1 : se rétablit', (await slotsOf(w6)).find((m) => m.slot === 1).cancelled_at === null)
+  await t.as(boss, `update groups set max_matches_per_week = 1 where id = $1`, [GROUP])
+  t.check('maximum baissé : match 2 vierge retiré', (await slotsOf(w5)).map((m) => m.slot).join() === '1')
+  t.check('maximum baissé : match 2 annulé gardé', (await slotsOf(w6)).some((m) => m.slot === 2))
+  await t.admin('delete from matches where group_id = $1 and slot > 1', [GROUP])
+  await t.admin(`update groups set extra_matches = '[]' where id = $1`, [GROUP])
 }

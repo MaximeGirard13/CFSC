@@ -40,17 +40,22 @@ export function useMatchWeek(group: GroupRow) {
   const weekMatches = matches.filter((m) => m.week_key === weekKey && !m.cancelled_at)
   const match =
     weekMatches.find((m) => m.id === chosenMatch) ?? nextMatch(weekMatches, now) ?? weekMatches.at(-1)
-  // Administration › Match & dispos : les matchs annulés à venir restent choisissables (pour les rétablir)
   // Un seul match par horaire : l'actif, sinon le dernier annulé (les doublons d'essais sont ignorés)
-  const byTime = new Map<number, MatchRow>()
-  for (const m of matches) {
-    if (m.week_key !== weekKey || (m.cancelled_at && new Date(m.scheduled_at) <= now)) continue
-    const at = new Date(m.scheduled_at).getTime()
-    const kept = byTime.get(at)
-    const better = !kept || (kept.cancelled_at && (!m.cancelled_at || m.cancelled_at > kept.cancelled_at))
-    if (better) byTime.set(at, m)
+  const oneByTime = (list: MatchRow[]) => {
+    const byTime = new Map<number, MatchRow>()
+    for (const m of list) {
+      const at = new Date(m.scheduled_at).getTime()
+      const kept = byTime.get(at)
+      const better = !kept || (kept.cancelled_at && (!m.cancelled_at || m.cancelled_at > kept.cancelled_at))
+      if (better) byTime.set(at, m)
+    }
+    return [...byTime.values()].sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))
   }
-  const weekAllMatches = [...byTime.values()].sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))
+  const inWeek = matches.filter((m) => m.week_key === weekKey)
+  // Bandeau : tous les matchs de la semaine, annulés compris (barrés)
+  const weekShownMatches = oneByTime(inWeek)
+  // Administration › Match & dispos : les matchs annulés à venir restent choisissables (pour les rétablir)
+  const weekAllMatches = oneByTime(inWeek.filter((m) => !m.cancelled_at || new Date(m.scheduled_at) > now))
   const adminMatch = weekAllMatches.find((m) => m.id === chosenMatch) ?? match
     ?? weekAllMatches.filter((m) => m.cancelled_at).sort((a, b) => b.cancelled_at!.localeCompare(a.cancelled_at!))[0]
 
@@ -73,6 +78,7 @@ export function useMatchWeek(group: GroupRow) {
     weekMatches,
     match,
     weekAllMatches,
+    weekShownMatches,
     adminMatch,
     nextMatch: upcoming,
     earlyIds: (matchId: string) =>

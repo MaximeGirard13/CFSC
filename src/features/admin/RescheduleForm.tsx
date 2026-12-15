@@ -31,7 +31,9 @@ export function RescheduleForm({ match }: { match: MatchRow }) {
   const cancel = async () => {
     if (await confirm({
       title: 'Annuler ce match ?',
-      message: 'Le groupe sera prévenu de l’annulation.',
+      message: (match.slot ?? 1) === 1
+        ? 'Le groupe sera prévenu de l’annulation.'
+        : 'Le groupe sera prévenu de l’annulation. Un match 2 ou 3 annulé ne peut pas être rétabli.',
       confirmLabel: 'Annuler le match',
       cancelLabel: 'Garder le match',
     })) {
@@ -42,6 +44,8 @@ export function RescheduleForm({ match }: { match: MatchRow }) {
   }
 
   const cancelled = Boolean(match.cancelled_at)
+  // Seul le match 1 se rétablit : un match 2 ou 3 annulé le reste (vérifié aussi en base)
+  const restorable = (match.slot ?? 1) === 1
   // Rétablir est impossible si la semaine a déjà son maximum de matchs actifs (vérifié aussi en base)
   const full = week.weekMatches.length >= group.max_matches_per_week
   const restore = async () => {
@@ -69,7 +73,7 @@ export function RescheduleForm({ match }: { match: MatchRow }) {
               onChange={(e) => setValue({ ...value, time: e.target.value })} />
           </Field>
         </div>
-        {cancelled ? (
+        {cancelled ? restorable && (
           <Button variant="secondary" className="w-full" disabled={busy || full} onClick={() => void restore()}>
             <Undo2 className="size-4" /> Rétablir le match
           </Button>
