@@ -43,6 +43,7 @@ describe('ErrorBoundary', () => {
   it('affiche un message et un bouton au lieu d’une page noire', async () => {
     render(<ErrorBoundary><Boom error={new RangeError('Invalid time value')} /></ErrorBoundary>)
     expect(screen.getByRole('alert').textContent).toContain('souci d’affichage')
+    expect(screen.getByRole('alert').textContent).toContain('Détail :')
     expect(reload).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Recharger l’appli' }))
     await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
