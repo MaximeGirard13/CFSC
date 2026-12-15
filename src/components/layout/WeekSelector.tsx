@@ -13,9 +13,10 @@ export function WeekSelector() {
   const listed = admin ? week.weekAllMatches : week.weekShownMatches
   // Semaine sans match actif : on montre le match annulé plutôt qu'une semaine vide
   const match = admin ? week.adminMatch : week.match ?? listed.findLast((m) => m.cancelled_at)
-  // Numéro = rang du match (1 à 3), dans cet ordre ; vieux matchs d'essai sans rang distinct : ordre chronologique
+  // Badges dans l'ordre chronologique ; numéro = rang du match (1 à 3), même si le match 2 tombe avant le 1.
+  // Vieux matchs d'essai sans rang distinct : numérotés dans l'ordre
   const bySlot = new Set(listed.map((m) => m.slot ?? 1)).size === listed.length
-  const weekMatches = bySlot ? [...listed].sort((a, b) => (a.slot ?? 1) - (b.slot ?? 1)) : listed
+  const weekMatches = [...listed].sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))
   const bounds = weekBounds(weekKey)
   const phase = match ? matchPhase(match, now) : null
   const isNext = match && week.nextMatch?.id === match.id

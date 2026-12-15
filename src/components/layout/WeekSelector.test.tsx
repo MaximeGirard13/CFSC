@@ -14,12 +14,12 @@ const show = (week: Record<string, unknown>) => {
 afterEach(cleanup)
 
 describe('Bandeau de la semaine', () => {
-  it('badges dans l’ordre des matchs 1, 2 même si le match 2 tombe plus tôt dans la semaine', () => {
+  it('badges dans l’ordre chronologique, avec leur numéro de match', () => {
     const m1 = match()
     const m2 = match({ id: 'm2', slot: 2, scheduled_at: '2026-12-15T18:30:00Z' })
     show({ match: m1, weekMatches: [m2, m1], weekShownMatches: [m2, m1] })
     const chips = screen.getAllByRole('button', { name: /^Match/ })
-    expect(chips.map((c) => c.textContent?.slice(0, 7))).toEqual(['Match 1', 'Match 2'])
+    expect(chips.map((c) => c.textContent?.slice(0, 7))).toEqual(['Match 2', 'Match 1'])
   })
 
   it('seul match de la semaine annulé : affiché barré et « Annulé »', () => {
