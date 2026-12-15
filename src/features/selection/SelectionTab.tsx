@@ -4,7 +4,6 @@ import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { absenceOn, effectiveStatus } from '@/domain/availability'
-import { MAX_STARTERS } from '@/domain/selection'
 import { selectionMessage, whatsappUrl } from '@/domain/whatsapp'
 import { isLocked, localParts } from '@/domain/weeks'
 import { useAvailabilities } from '@/hooks/useAvailabilities'
@@ -88,13 +87,11 @@ function MatchSelection({ match }: { match: MatchRow }) {
 
   const message = selectionMessage(
     { kickoff: match.scheduled_at, timezone, venue: group.venue_name, address: group.venue_address },
-    draft.starters.map(roster.nameOf),
-    draft.substitutes.map(roster.nameOf),
+    selection.published.starters.map(roster.nameOf),
+    selection.published.substitutes.map(roster.nameOf),
   )
-  // Partage : les 10 publiés et à jour, ou (même en brouillon) des 10 incomplets pour annoncer les places restantes
-  const upToDate = Boolean(selection.publishedAt) && !dirty && !selection.saved
-  const incomplete = draft.starters.length > 0 && draft.starters.length < MAX_STARTERS
-  const shareable = me.is_admin && (upToDate || (editable && incomplete))
+  // Partage : seulement la version publiée et à jour (les places manquantes sont dans la notification)
+  const shareable = me.is_admin && Boolean(selection.publishedAt) && !dirty && !selection.saved
 
   return (
     <>
