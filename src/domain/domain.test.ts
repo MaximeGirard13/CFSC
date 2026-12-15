@@ -170,3 +170,12 @@ describe('règles de mot de passe', () => {
     expect(passwordRules('é1!').find((r) => r.id === 'lower')?.ok).toBe(true)
   })
 })
+
+describe('formatShortDateWithYear', () => {
+  it('ajoute l’année seulement si elle diffère de l’année en cours', async () => {
+    const { formatShortDateWithYear } = await import('./weeks')
+    const now = new Date('2027-01-06T10:00:00Z')
+    expect(formatShortDateWithYear('2026-12-09T18:30:00Z', 'Europe/Paris', now)).toBe('mer. 9 déc. 2026')
+    expect(formatShortDateWithYear('2027-01-06T18:30:00Z', 'Europe/Paris', now)).toBe('mer. 6 janv.')
+  })
+})

@@ -8,7 +8,7 @@ import { useApp } from '@/context/AppContext'
 import { playersChanged, type PastLineup } from '@/domain/lineup'
 import type { SlotKey } from '@/domain/selection'
 import { compositionMessage } from '@/domain/whatsapp'
-import { formatLongDate, formatShortDate, formatTime } from '@/domain/weeks'
+import { formatLongDate, formatShortDateWithYear, formatTime } from '@/domain/weeks'
 import type { Composition, useCompositions } from '@/hooks/useCompositions'
 import type { MatchRow } from '@/types/database.types'
 import { ArchiveForm } from './ArchiveForm'
@@ -31,7 +31,7 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
   /** Compo archivée pas encore enregistrée pour ce match : voter pour elle la propose */
   virtual?: boolean
 }) {
-  const { me, group, roster, timezone } = useApp()
+  const { me, group, roster, timezone, week } = useApp()
   const { busy, run } = useAction()
   const [archiving, setArchiving] = useState(false)
   const [confirm, confirmDialog] = useConfirm()
@@ -86,7 +86,7 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
         {(c.is_system || virtual) && <Badge tone="slate"><Bot className="size-3" /> Proposée par le système</Badge>}
         {playedBefore && (
           <Badge tone="sky">
-            <History className="size-3" /> Déjà jouée le {formatShortDate(playedBefore.playedAt, timezone)}
+            <History className="size-3" /> Déjà jouée le {formatShortDateWithYear(playedBefore.playedAt, timezone, week.now)}
             {pastScore(playedBefore, c.team_turquoise) && ` · ${pastScore(playedBefore, c.team_turquoise)}`}
           </Badge>
         )}
