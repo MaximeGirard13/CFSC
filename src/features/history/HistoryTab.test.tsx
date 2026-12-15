@@ -23,10 +23,10 @@ function entry(id: string, t: number | null, n: number | null, over: Partial<His
   }
 }
 
-function show(history: HistoryRow[], mvpVotes: MvpVoteRow[] = [], mvp = false) {
+function show(history: HistoryRow[], mvpVotes: MvpVoteRow[] = [], mvp = false, now?: Date) {
   const app = setApp({ roster: roster([player('me'), player('a'), player('b'), player('c')]) })
   Object.assign(app.group, { mvp_vote_enabled: mvp })
-  Object.assign(app.week, { matches: [match()], goToWeek: vi.fn(), selectMatch: vi.fn() })
+  Object.assign(app.week, { matches: [match()], goToWeek: vi.fn(), selectMatch: vi.fn(), ...(now && { now }) })
   hooks.history = { loading: false, history, mvpVotes, videos: [] }
   render(<MemoryRouter><ToastProvider><HistoryTab /></ToastProvider></MemoryRouter>)
 }
@@ -68,6 +68,15 @@ describe('Historique : maillots', () => {
       ({ match_id: 'm-1', voter_player_id: voter, voted_player_id: voted, created_at: '' })
     show([entry('1', 5, 3)], [vote('a', 'b'), vote('me', 'b')], true)
     expect(screen.getAllByLabelText('Homme du match')).toHaveLength(1)
+  })
+
+  it.each([
+    ['2026-12-16T22:59:00Z', true],
+    ['2026-12-16T23:00:00Z', false],
+  ])('vote homme du match à %s : ouvert = %s (minuit à Paris)', (now, open) => {
+    show([entry('1', 5, 3, { played_at: '2026-12-16T18:30:00Z' })], [], true, new Date(now))
+    expect(!!screen.queryByLabelText('Mon vote pour l’homme du match')).toBe(open)
+    expect(!!screen.queryByText(/clos à minuit/)).toBe(!open)
   })
 })
 

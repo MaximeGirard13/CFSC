@@ -85,3 +85,7 @@ export const formatTime = (instant: string, timezone: string) =>
 
 export const formatDay = (day: DayKey) =>
   format(`${day}T12:00:00Z`, 'UTC', { day: 'numeric', month: 'long' })
+
+/** Fin du vote pour l'homme du match : minuit le soir du match, heure du groupe */
+export const mvpVoteDeadline = (scheduledAt: string, timezone: string) =>
+  new Date(toInstant(addDays(localParts(scheduledAt, timezone).day, 1), '00:00', timezone))

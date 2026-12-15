@@ -100,7 +100,7 @@ export function GroupSettings() {
         )}
       </Card>
       <Card title="Options">
-        <Toggle label="Vote « Homme du match »" description="Ouvert aux 10 joueurs pendant 48 h après le match."
+        <Toggle label="Vote « Homme du match »" description="Ouvert aux 10 joueurs après le match, jusqu’à minuit le soir même."
           checked={form.mvp_vote_enabled} onChange={(mvp_vote_enabled) => set({ mvp_vote_enabled })} />
       </Card>
       <Button type="submit" disabled={busy} className="w-full">Enregistrer les réglages</Button>
