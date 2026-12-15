@@ -805,7 +805,19 @@ export async function scenarios(t) {
   await t.rejects('membre : ne renvoie pas l’annonce', member, 'select reannounce_availability($1)', [openId])
   await t.as(boss, `update matches set availability_mode = 'all' where id = $1`, [openId])
   t.check('Ouvrir maintenant : une annonce', (await freshOpens()).length === 1)
-  t.check('moins de 2 min : pas de nouvelle annonce', await reannounceNow() === 'cooldown' && (await freshOpens()).length === 1)
+  t.check('même enregistrement : pas de doublon', await reannounceNow() === 'sent' && (await freshOpens()).length === 1)
+  // 047 : moins de 2 min après → en attente, envoyée par la tâche planifiée une fois les 2 min passées
+  await t.admin(`update notifications_feed set created_at = created_at - interval '1 minute' where match_id = $1`, [openId])
+  t.check('moins de 2 min : notification mise en attente', await reannounceNow() === 'queued')
+  await t.admin('select private.availability_tick()')
+  t.check('en attente : rien avant les 2 min', (await t.admin(
+    `select 1 from notifications_feed where match_id = $1 and created_at > now() - interval '30 seconds'`, [openId])).length === 0)
+  await t.admin(`update notifications_feed set created_at = created_at - interval '2 minutes' where match_id = $1`, [openId])
+  await t.admin('update matches set availability_reannounce_at = now() - interval \'1 second\' where id = $1', [openId])
+  await t.admin('select private.availability_tick()')
+  const [queued] = await t.admin('select availability_reannounce_at from matches where id = $1', [openId])
+  t.check('en attente : envoyée par la tâche planifiée', queued.availability_reannounce_at === null && (await t.admin(
+    `select 1 from notifications_feed where match_id = $1 and created_at > now() - interval '30 seconds'`, [openId])).length === 1)
   await backdateOpens()
   const sentAll = await reannounceNow()
   const all = await freshOpens()

@@ -201,7 +201,7 @@ export type Database = {
       export_my_data: Fn<Record<string, never>, Record<string, unknown>>
       purge_gdpr_data: Fn<{ p_group_id: string }, { requests: number; logs: number }>
       remind_availability: Fn<{ p_match_id: string }, { recipients: number }>
-      reannounce_availability: Fn<{ p_match_id: string }, 'sent' | 'cooldown' | 'scheduled' | 'closed'>
+      reannounce_availability: Fn<{ p_match_id: string }, 'sent' | 'cooldown' | 'queued' | 'scheduled' | 'closed'>
       reset_upcoming_weeks: Fn<{ p_group_id: string; p_from: string }, { from_week: string; weeks: string[]; skipped: number }>
     }
     Enums: Record<string, never>

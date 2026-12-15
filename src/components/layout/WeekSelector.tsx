@@ -54,7 +54,8 @@ export function WeekSelector() {
       )}
 
       <p className="flex items-center justify-center gap-2 text-xs text-slate-400">
-        {match ? `Coup d’envoi ${formatTime(match.scheduled_at, timezone)}` : 'Aucun match'}
+        {/* L'heure du coup d'envoi est déjà dans le badge du match */}
+        {!match && 'Aucun match'}
         {match?.cancelled_at && <Badge tone="rose">Annulé</Badge>}
         {phase === 'live' && <Badge tone="amber">En cours</Badge>}
         {phase === 'finished' && <Badge>Passé</Badge>}
