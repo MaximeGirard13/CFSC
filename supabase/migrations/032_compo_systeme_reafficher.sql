@@ -4,7 +4,7 @@
 
 drop function if exists public.suggest_past_compositions(uuid);
 
-create function public.suggest_past_compositions(p_match_id uuid, p_force boolean default false) returns integer
+create or replace function public.suggest_past_compositions(p_match_id uuid, p_force boolean default false) returns integer
 language plpgsql security definer set search_path = public as $$
 declare
   m matches;
