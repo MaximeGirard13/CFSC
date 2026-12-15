@@ -1,9 +1,10 @@
 import { EmptyState, Spinner } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
-import { MAX_COMPOSITIONS_PER_MEMBER } from '@/domain/lineup'
+import { MAX_COMPOSITIONS_PER_MEMBER, pastLineupsFor } from '@/domain/lineup'
 import { MAX_STARTERS } from '@/domain/selection'
 import { isLocked, isPlayed } from '@/domain/weeks'
 import { useCompositions } from '@/hooks/useCompositions'
+import { usePastLineups } from '@/hooks/usePastLineups'
 import { useSelection } from '@/hooks/useSelection'
 import type { MatchRow } from '@/types/database.types'
 import { CompositionList } from './CompositionList'
@@ -16,15 +17,18 @@ export default function LineupTab() {
 }
 
 function MatchLineups({ match }: { match: MatchRow }) {
-  const { me, week } = useApp()
+  const { me, group, week } = useApp()
   const selection = useSelection(match.id)
   const compositions = useCompositions(match.id, me.id)
+  const archived = usePastLineups(group.id)
   const locked = isLocked(match, week.now)
 
   if (selection.loading || compositions.loading) return <Spinner />
   const starters = selection.published.starters
   const hasFinal = compositions.compositions.some((c) => c.is_final)
   const mine = compositions.compositions.filter((c) => c.author_player_id === me.id).length
+  const replays = locked || hasFinal ? [] : pastLineupsFor(archived, starters,
+    compositions.compositions.map((c) => ({ turquoise: c.team_turquoise, noire: c.team_noire })), match.id)
   const remaining = me.is_admin ? null : Math.max(0, MAX_COMPOSITIONS_PER_MEMBER - mine)
 
   return (
@@ -44,7 +48,7 @@ function MatchLineups({ match }: { match: MatchRow }) {
           Il faut que les 10 soient publiés pour composer les équipes ({starters.length}/10 pour l’instant).
         </EmptyState>
       )}
-      <CompositionList match={match} starters={starters} api={compositions}
+      <CompositionList match={match} starters={starters} api={compositions} replays={replays}
         locked={locked} played={isPlayed(match, week.now)} />
     </>
   )

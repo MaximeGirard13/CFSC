@@ -1,23 +1,25 @@
-import { Star, ThumbsUp, Trash2, Undo2 } from 'lucide-react'
+import { History, Star, ThumbsUp, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, Button, Card, Photo } from '@/components/ui/basics'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { Jersey } from '@/components/ui/Jersey'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
-import { playersChanged } from '@/domain/lineup'
+import { playersChanged, type PastLineup } from '@/domain/lineup'
 import type { SlotKey } from '@/domain/selection'
 import { compositionMessage } from '@/domain/whatsapp'
-import { formatLongDate, formatTime } from '@/domain/weeks'
+import { formatLongDate, formatShortDate, formatTime } from '@/domain/weeks'
 import type { Composition, useCompositions } from '@/hooks/useCompositions'
 import type { MatchRow } from '@/types/database.types'
 import { ArchiveForm } from './ArchiveForm'
 import type { CompositionImageData } from './compositionImage'
 import { WhatsAppShare } from './WhatsAppShare'
 
-export function CompositionCard({ match, composition: c, starters, api, locked, played }: {
+export function CompositionCard({ match, composition: c, replay, starters, api, locked, played }: {
   match: MatchRow; composition: Composition; starters: SlotKey[]
   api: ReturnType<typeof useCompositions>; locked: boolean; played: boolean
+  /** Compo archivée jouée avec les mêmes 10 : voter pour elle la propose pour ce match */
+  replay?: PastLineup
 }) {
   const { me, group, roster, timezone } = useApp()
   const { busy, run } = useAction()
@@ -70,6 +72,13 @@ export function CompositionCard({ match, composition: c, starters, api, locked, 
       <div className="mb-2 flex flex-wrap gap-1">
         {c.is_final && <Badge tone="amber"><Star className="size-3" /> Compo définitive</Badge>}
         {changed && <Badge tone="rose">Joueurs modifiés</Badge>}
+        {replay && (
+          <Badge tone="sky">
+            <History className="size-3" /> Déjà jouée le {formatShortDate(replay.playedAt, timezone)}
+            {replay.score.turquoise !== null && replay.score.noire !== null
+              && ` · ${replay.score.turquoise}-${replay.score.noire}`}
+          </Badge>
+        )}
       </div>
       <div className="grid grid-cols-2 gap-2 text-sm">
         {([
@@ -96,12 +105,14 @@ export function CompositionCard({ match, composition: c, starters, api, locked, 
       <div className="mt-3 flex flex-wrap gap-2">
         {!locked && !hasFinal && (
           <Button small variant={voted ? 'primary' : 'secondary'} disabled={busy} aria-pressed={voted}
-            onClick={() => void run(() => api.toggleVote(c))}>
+            onClick={() => void run(() => replay
+              ? api.propose({ turquoise: c.team_turquoise, noire: c.team_noire }, c.title)
+              : api.toggleVote(c))}>
             <ThumbsUp className="size-4" /> {voted ? 'Voté' : 'Voter'}
           </Button>
         )}
         {!played && <WhatsAppShare image={image} logoUrl={group.logo_url} message={message} />}
-        {me.is_admin && !locked && !hasFinal && !changed && (
+        {!replay && me.is_admin && !locked && !hasFinal && !changed && (
           <Button small variant="secondary" disabled={busy}
             onClick={() => void run(() => api.setFinal(c.id), 'Compo définitive enregistrée : les votes sont fermés')}>
             <Star className="size-4" /> Compo définitive
@@ -113,10 +124,10 @@ export function CompositionCard({ match, composition: c, starters, api, locked, 
             <Undo2 className="size-4" /> Annuler la compo définitive
           </Button>
         )}
-        {me.is_admin && played && (
+        {!replay && me.is_admin && played && (
           <Button small variant="secondary" onClick={() => setArchiving(true)}>Archiver dans l’Historique</Button>
         )}
-        {!locked && (me.is_admin || c.author_player_id === me.id) && (
+        {!replay && !locked && (me.is_admin || c.author_player_id === me.id) && (
           <Button small variant="ghost" disabled={busy} aria-label="Supprimer la compo"
             onClick={() => void remove()}>
             <Trash2 className="size-4" />

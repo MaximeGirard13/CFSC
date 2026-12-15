@@ -46,3 +46,45 @@ export function isValidLineup(teams: Teams, selected: SlotKey[]) {
 /** Vrai si les 10 ont changé depuis la création de la compo */
 export const playersChanged = (teams: Teams, selected: SlotKey[]) =>
   !sameMembers([...teams.turquoise, ...teams.noire], selected)
+
+/** Compo déjà jouée (archivée dans l'Historique) avec exactement les mêmes 10 */
+export type PastLineup = {
+  historyId: string
+  playedAt: string
+  teams: Teams
+  score: { turquoise: number | null; noire: number | null }
+}
+
+type ArchivedLineup = {
+  id: string; match_id: string; played_at: string
+  turquoise: { key: string }[]; noire: { key: string }[]
+  score_turquoise: number | null; score_noire: number | null
+}
+
+/** Répartition indépendante de l'ordre des joueurs dans chaque équipe */
+export const teamsSignature = (teams: Teams) =>
+  `${[...teams.turquoise].sort().join(',')}|${[...teams.noire].sort().join(',')}`
+
+/**
+ * Compos archivées jouées avec les mêmes 10 (ordre et remplaçants ignorés), la plus récente d'abord.
+ * Une même répartition jouée plusieurs fois n'apparaît qu'une fois (la dernière), et pas du tout
+ * si elle est déjà proposée pour ce match.
+ */
+export function pastLineupsFor(
+  history: ArchivedLineup[], starters: SlotKey[], proposed: Teams[], currentMatchId: string,
+): PastLineup[] {
+  if (starters.length !== 2 * TEAM_SIZE) return []
+  const seen = new Set(proposed.map(teamsSignature))
+  return [...history]
+    .sort((a, b) => b.played_at.localeCompare(a.played_at))
+    .flatMap((h) => {
+      const teams = { turquoise: h.turquoise.map((p) => p.key), noire: h.noire.map((p) => p.key) }
+      const signature = teamsSignature(teams)
+      if (h.match_id === currentMatchId || seen.has(signature) || !isValidLineup(teams, starters)) return []
+      seen.add(signature)
+      return [{
+        historyId: h.id, playedAt: h.played_at, teams,
+        score: { turquoise: h.score_turquoise, noire: h.score_noire },
+      }]
+    })
+}
