@@ -105,8 +105,24 @@ describe('Compos : avant la compo définitive', () => {
     expect(screen.getByText(help)).toBeTruthy()
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByText(/match terminé, s’il a été jugé équilibré, un admin peut archiver la compo et le score/)).toBeTruthy()
+    expect(screen.queryByText(/archiver le match le soir même/)).toBeNull()
     await user.click(toggle)
     expect(screen.queryByText(help)).toBeNull()
+  })
+
+  it('aide : rappelle d’archiver le soir même si le vote homme du match est activé', async () => {
+    asMember()
+    mockHooks([])
+    renderTab()
+    const help = /il faut donc archiver le match le soir même, sinon personne ne pourra voter/
+    await user.click(screen.getByRole('button', { name: 'Comment ça marche ?' }))
+    expect(screen.queryByText(help)).toBeNull()
+    cleanup()
+    Object.assign(asMember().group, { mvp_vote_enabled: true })
+    mockHooks([])
+    renderTab()
+    await user.click(screen.getByRole('button', { name: 'Comment ça marche ?' }))
+    expect(screen.getByText(help)).toBeTruthy()
   })
 
   it('propose une compo à partir des 10 publiés', async () => {
