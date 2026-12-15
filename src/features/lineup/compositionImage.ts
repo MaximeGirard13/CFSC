@@ -125,7 +125,6 @@ export function drawComposition(ctx: DrawContext, data: CompositionImageData, as
     })
   })
 
-  text(ctx, 'Compo proposée dans l’appli', IMAGE_WIDTH / 2, 1271, { size: 26, color: '#64748b', align: 'center' })
 }
 
 /**

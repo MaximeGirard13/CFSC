@@ -52,7 +52,8 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
   const date = formatLongDate(match.scheduled_at, timezone)
   const image: CompositionImageData = {
     groupName: group.name,
-    title: c.title,
+    // Compo définitive : titre fixe « Composition définitive » au lieu du nom de la proposition
+    title: c.is_final ? 'Composition définitive' : c.title,
     when: `${date.charAt(0).toUpperCase()}${date.slice(1)} à ${formatTime(match.scheduled_at, timezone)}`,
     where: [group.venue_name, group.venue_address].filter(Boolean).join(', '),
     teams: [

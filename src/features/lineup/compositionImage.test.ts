@@ -41,6 +41,7 @@ describe('Image de la compo', () => {
       'Turquoises', 'Noirs', 'Joueur A', 'Joueur E', 'Joueur F', 'Joueur I',
     ]))
     expect(texts).not.toContain('Noires')
+    expect(texts).not.toContain('Compo proposée dans l’appli')
     expect(texts.filter((t) => /^[1-5]$/.test(t))).toHaveLength(10)
   })
 
