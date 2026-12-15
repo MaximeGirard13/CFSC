@@ -7,8 +7,6 @@ import { useAvailabilities } from '@/hooks/useAvailabilities'
 import type { AvailabilityStatus } from '@/types/database.types'
 import { AvailabilityReminder } from './AvailabilityReminder'
 import { AvailabilityRow } from './AvailabilityRow'
-import { CancelledMatches } from './CancelledMatches'
-import { CancelMatchButton } from './CancelMatchButton'
 import { OpeningBanner } from './OpeningBanner'
 import { StatusCounters } from './StatusCounters'
 
@@ -18,14 +16,7 @@ export function AvailabilityTab() {
   const availabilities = useAvailabilities(match?.id)
   const { busy, run } = useAction()
 
-  if (!match) {
-    return (
-      <>
-        <CancelledMatches />
-        <EmptyState>Aucun match cette semaine.</EmptyState>
-      </>
-    )
-  }
+  if (!match) return <EmptyState>Aucun match cette semaine.</EmptyState>
   if (availabilities.loading) return <Spinner />
 
   const day = localParts(match.scheduled_at, timezone).day
@@ -47,7 +38,6 @@ export function AvailabilityTab() {
 
   return (
     <>
-      <CancelledMatches />
       <OpeningBanner match={match} />
       {canRemind && (
         <AvailabilityReminder match={match} targets={reminderTargets(match, rows, me.id, earlyIds, week.now)} />
@@ -67,7 +57,6 @@ export function AvailabilityTab() {
           />
         ))}
       </ul>
-      <CancelMatchButton match={match} />
     </>
   )
 }
