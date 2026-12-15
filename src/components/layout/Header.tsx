@@ -27,7 +27,7 @@ export function Header() {
   const { pathname, search } = useLocation()
   // Administration : bandeau semaine/match seulement dans « Match & dispos »
   const hideWeek = pathname === '/historique'
-    || (pathname === '/admin' && new URLSearchParams(search).get('onglet') !== 'match')
+    || (pathname === '/admin' && (new URLSearchParams(search).get('onglet') ?? 'match') !== 'match')
   const connected = useRealtimeStatus()
   const iconLink = 'rounded-full p-2 hover:bg-slate-800'
 
