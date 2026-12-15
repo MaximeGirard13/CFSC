@@ -101,6 +101,33 @@ describe('Compos : avant la compo définitive', () => {
     expect(await screen.findByText('Compo proposée')).toBeTruthy()
   })
 
+  it('prévient quand la répartition existe déjà : proposer = voter pour elle', async () => {
+    asMember('p2')
+    // L'éditeur démarre en alternance : p1, p3, p5… contre p2, p4…
+    const odd = ten.filter((_, i) => i % 2 === 0)
+    const even = ten.filter((_, i) => i % 2 === 1)
+    const api = mockHooks([compo('a', { title: 'Compo de Chris 1', team_turquoise: odd, team_noire: even, voterIds: ['p1'] })])
+    api.propose.mockResolvedValue({ duplicate: true })
+    renderTab()
+    expect(screen.getByText(/ajoute ton vote à cette compo au lieu d’en créer une nouvelle/)).toBeTruthy()
+    expect(screen.getByText(/existe déjà : « Compo de Chris 1 » \(1 vote\)/)).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: 'Titre de la compo' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Voter pour cette compo' }))
+    expect(api.propose).toHaveBeenCalledOnce()
+    expect(await screen.findByText(/existait déjà \(« Compo de Chris 1 »\) : ton vote y a été ajouté/)).toBeTruthy()
+    cleanup()
+
+    mockHooks([compo('a', { title: 'Compo de Chris 1', team_turquoise: odd, team_noire: even, voterIds: ['p2'] })])
+    renderTab()
+    expect(screen.getByRole('button', { name: 'Déjà voté' })).toHaveProperty('disabled', true)
+    cleanup()
+
+    mockHooks([compo('a', { title: 'Compo de Chris 1', team_turquoise: even, team_noire: odd })])
+    renderTab()
+    expect(screen.getByText(/maillots inversés : « Compo de Chris 1 »/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Proposer' })).toBeTruthy()
+  })
+
   it('permet de voter, et l’admin peut choisir la compo définitive', async () => {
     const api = mockHooks([compo('a', { voterIds: ['p1'] }), compo('b')])
     renderTab()
