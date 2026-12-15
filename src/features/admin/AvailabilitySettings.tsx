@@ -18,9 +18,9 @@ const modes = [
 
 /** Ce que fait chaque mode, et qui reçoit la notification « dispos ouvertes » */
 const descriptions: Record<AvailabilityMode, string> = {
-  default: 'Ouverture à la date prévue par le réglage par défaut de ce match (Administration › Réglages). Tout le groupe est prévenu à ce moment-là (sauf ceux déjà prévenus par la Sélection).',
-  all: 'Ouverture dès l’enregistrement. Tout le groupe est prévenu (sauf ceux déjà prévenus par la Sélection).',
-  players: 'Ouverture dès l’enregistrement, seulement pour les joueurs cochés. Eux seuls sont prévenus.',
+  default: 'Ouverture à la date prévue (réglage par défaut ou date propre à ce match). Tout le groupe reçoit une notification à ce moment-là. Si c’est déjà ouvert, « Enregistrer » la renvoie.',
+  all: 'Ouverture tout de suite. Chaque « Enregistrer » envoie une notification à tout le groupe.',
+  players: 'Ouverture tout de suite, seulement pour les joueurs cochés. Chaque « Enregistrer » envoie une notification à eux seuls.',
 }
 
 /** custom : ce match est réglé à part (date propre), sinon il suit la règle par défaut du groupe */
@@ -108,6 +108,7 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
       // Sans la migration 045, la fonction n'existe pas : l'enregistrement reste valable
       toast(error ? 'Enregistré' : data === 'sent' ? 'Enregistré · notification envoyée'
         : data === 'queued' ? 'Enregistré · notification envoyée d’ici 2 à 4 min (une toutes les 2 min au plus)'
+        : data === 'scheduled' ? 'Enregistré · notification à l’heure d’ouverture'
         : data === 'cooldown' ? 'Enregistré · notification déjà envoyée il y a moins de 2 min' : 'Enregistré')
     })
 
@@ -127,6 +128,10 @@ export function AvailabilitySettings({ match }: { match: MatchRow }) {
           </label>
         ))}
       </fieldset>
+      <p className="mt-2 text-xs text-slate-500">
+        Une notification toutes les 2 minutes au plus : si tu enregistres juste après un envoi, la suivante part
+        toute seule 2 à 4 minutes plus tard.
+      </p>
       {draft.mode === 'default' && (
         <div className="mt-3">
           <p className={`text-xs text-slate-400 ${draft.custom ? 'opacity-50' : ''}`}>
