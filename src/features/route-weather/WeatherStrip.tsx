@@ -5,6 +5,7 @@ import {
 import { useEffect, useState } from 'react'
 import { Card, Spinner } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
+import { aperoNote } from '@/domain/aperoNote'
 import { formatShortDate, formatTime, localParts, toInstant } from '@/domain/weeks'
 import { errorMessage } from '@/lib/supabase'
 import { matchForecast, type WeatherSlot } from '@/services/weatherApi'
@@ -39,6 +40,8 @@ export function WeatherStrip({ kickoff }: { kickoff: string | undefined }) {
     return () => controller.abort()
   }, [group.venue_lat, group.venue_lon, start])
 
+  const note = state.slots && aperoNote(state.slots)
+
   if (!kickoff) return <Card title="Météo">Aucun match à venir.</Card>
 
   return (
@@ -46,6 +49,7 @@ export function WeatherStrip({ kickoff }: { kickoff: string | undefined }) {
       {state.error && <p className="text-sm text-slate-400">{state.error}</p>}
       {!state.error && !state.slots && <Spinner />}
       {state.slots?.length === 0 && <p className="text-sm text-slate-400">Prévisions pas encore disponibles.</p>}
+      {note && <p className="mb-3 text-sm italic text-emerald-300">🍻 {note}</p>}
       <ul className="grid grid-cols-4 gap-2">
         {state.slots?.map((slot) => {
           const Icon = weatherIcon(slot.code, slot.isDay)
