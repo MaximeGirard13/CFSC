@@ -41,8 +41,8 @@ describe('titre de président', () => {
     expect(within(rows[1]!).queryByText('PRÉSIDENT CFSC')).toBeNull()
   })
 
-  it('admin : nomme un autre membre depuis sa fiche, via la fonction dédiée', async () => {
-    setApp({ group, me: me({ is_admin: true }), roster: roster([matthieu, alex]) })
+  it('admin principal : nomme un autre membre depuis sa fiche, via la fonction dédiée', async () => {
+    setApp({ group, me: me({ is_admin: true, is_protected_default: true }), roster: roster([matthieu, alex]) })
     render(<MemberEditor playerId="p2" onClose={() => {}} />)
     expect(screen.queryByText(/Matthieu perdra le titre/)).toBeNull()
     await user.click(screen.getByRole('switch', { name: 'Président CFSC' }))
@@ -52,9 +52,16 @@ describe('titre de président', () => {
     expect(db.update.mock.calls[0]?.[0]).not.toHaveProperty('is_president')
   })
 
-  it('admin : pas d’option avant la migration 041', () => {
+  it('admin ordinaire : pas d’option président dans la fiche', () => {
+    setApp({ group, me: me({ is_admin: true }), roster: roster([matthieu, alex]) })
+    render(<MemberEditor playerId="p2" onClose={() => {}} />)
+    expect(screen.getByRole('switch', { name: 'Administrateur' })).toBeTruthy()
+    expect(screen.queryByRole('switch', { name: /Président/ })).toBeNull()
+  })
+
+  it('admin principal : pas d’option avant la migration 041', () => {
     const { is_president: _, ...old } = alex
-    setApp({ group, me: me({ is_admin: true }), roster: roster([old as typeof alex]) })
+    setApp({ group, me: me({ is_admin: true, is_protected_default: true }), roster: roster([old as typeof alex]) })
     render(<MemberEditor playerId="p2" onClose={() => {}} />)
     expect(screen.queryByRole('switch', { name: /Président/ })).toBeNull()
   })

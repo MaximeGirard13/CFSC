@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findPresident, presidentTitle } from './president'
+import { canManagePresident, findPresident, presidentTitle } from './president'
 
 describe('titre de président', () => {
   it('ajoute l’abréviation du club', () => {
@@ -14,5 +14,14 @@ describe('titre de président', () => {
   it('retrouve le président parmi les membres', () => {
     expect(findPresident([{ id: 'a' }, { id: 'b', is_president: true }])?.id).toBe('b')
     expect(findPresident([{ id: 'a', is_president: false }])).toBeUndefined()
+  })
+})
+
+describe('canManagePresident (048)', () => {
+  it('président en place et admin principal seulement', () => {
+    expect(canManagePresident({ is_president: true })).toBe(true)
+    expect(canManagePresident({ is_admin: true, is_protected_default: true })).toBe(true)
+    expect(canManagePresident({ is_admin: true })).toBe(false)
+    expect(canManagePresident({})).toBe(false)
   })
 })
