@@ -735,4 +735,17 @@ export async function scenarios(t) {
   await t.as(boss, 'select set_president($1, $2)', [GROUP, paulId])
   await t.as(boss, 'select set_president($1, null)', [GROUP])
   t.check('admin : retire le titre', (await presidents()).length === 0)
+
+  // 042 : « Enregistrer les réglages » envoie toutes ces colonnes d'un coup (GroupSettings)
+  await t.as(boss, `update groups set name = name, short_name = 'CFSC', max_matches_per_week = 2,
+      extra_matches = $2, match_weekday = match_weekday, default_kickoff = default_kickoff,
+      match_duration_min = match_duration_min, open_days_before = open_days_before,
+      default_open_time = default_open_time, mvp_vote_enabled = mvp_vote_enabled,
+      venue_name = venue_name, venue_address = venue_address, venue_lat = venue_lat, venue_lon = venue_lon,
+      logo_url = logo_url, video_share_url = null, contact_email = null where id = $1`,
+    [GROUP, JSON.stringify([{ weekday: 4, kickoff: '20:00', duration_min: 60, open_days_before: 3, open_time: '10:00', mvp_vote: true }])])
+  const [g42] = await t.admin('select short_name, max_matches_per_week, extra_matches from groups where id = $1', [GROUP])
+  t.check('admin : enregistre les réglages avec abréviation et match 2',
+    g42.short_name === 'CFSC' && g42.max_matches_per_week === 2 && g42.extra_matches.length === 1)
+  await t.admin(`update groups set max_matches_per_week = 1, extra_matches = '[]' where id = $1`, [GROUP])
 }
