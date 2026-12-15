@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '@/components/ui/Toast'
@@ -42,8 +42,9 @@ describe('Historique : maillots', () => {
   })
 
   it('signale un match nul ou un score manquant', () => {
-    show([entry('1', 2, 2), entry('2', null, null)])
+    show([entry('1', 2, 2), entry('2', null, null, { played_at: '2026-12-02T18:30:00Z' })])
     expect(screen.getByText('Match nul')).toBeTruthy()
+    fireEvent.click(screen.getByRole('heading', { name: /2 décembre 2026/ }))
     expect(screen.getByText('Score non saisi')).toBeTruthy()
   })
 
@@ -82,5 +83,42 @@ describe('Historique : carte de match', () => {
     const actions = screen.getByRole('button', { name: 'Voir cette semaine' })
     const videos = screen.getByRole('button', { name: /Vidéos du match/ })
     expect(actions.compareDocumentPosition(videos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe('Historique : replier et chercher par date', () => {
+  const three = () => [
+    entry('1', 5, 3, { played_at: '2026-12-09T18:30:00Z' }),
+    entry('2', 1, 4, { played_at: '2026-12-02T18:30:00Z' }),
+    entry('3', null, null, { played_at: '2026-11-25T18:30:00Z' }),
+  ]
+
+  it('déplie le dernier match, replie les autres avec le score en petit', () => {
+    show(three())
+    const toggles = screen.getAllByRole('button', { expanded: true })
+      .concat(screen.getAllByRole('button', { expanded: false }))
+      .filter((b) => b.querySelector('h2'))
+    expect(toggles).toHaveLength(3)
+    expect(screen.getAllByRole('button', { name: 'Voir cette semaine' })).toHaveLength(1)
+    expect(screen.getByLabelText('Score : Turquoises 1, Noirs 4')).toBeTruthy()
+    fireEvent.click(screen.getByRole('heading', { name: /2 décembre 2026/ }))
+    expect(screen.getAllByRole('button', { name: 'Voir cette semaine' })).toHaveLength(2)
+    fireEvent.click(screen.getByRole('heading', { name: /9 décembre 2026/ }))
+    expect(screen.getAllByRole('button', { name: 'Voir cette semaine' })).toHaveLength(1)
+  })
+
+  it('filtre les matchs par date et s’efface', () => {
+    show(three())
+    const input = screen.getByLabelText('Chercher un match par date')
+    fireEvent.change(input, { target: { value: '2026-11-25' } })
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent))
+      .toEqual(expect.arrayContaining([expect.stringMatching(/25 novembre 2026/)]))
+    expect(screen.queryByRole('heading', { name: /9 décembre 2026/ })).toBeNull()
+    expect(screen.getByText('Score non saisi')).toBeTruthy() // déplié
+    fireEvent.change(input, { target: { value: '2026-11-18' } })
+    expect(screen.getByText('Aucun match le 18 novembre.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Effacer' }))
+    expect(screen.getByRole('heading', { name: /9 décembre 2026/ })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /25 novembre 2026/ })).toBeTruthy()
   })
 })

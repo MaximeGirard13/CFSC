@@ -1,4 +1,4 @@
-import { Pencil, Trophy, Users } from 'lucide-react'
+import { ChevronDown, Pencil, Trophy, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Badge, Button, Card, Photo } from '@/components/ui/basics'
@@ -14,9 +14,12 @@ import { MatchVideos } from './MatchVideos'
 import { MvpSection } from './MvpSection'
 import { ScoreInputs, toScore } from './ScoreInputs'
 
-export function HistoryCard({ entry, api }: { entry: HistoryRow; api: ReturnType<typeof useHistory> }) {
+export function HistoryCard({ entry, api, defaultOpen = true }: {
+  entry: HistoryRow; api: ReturnType<typeof useHistory>; defaultOpen?: boolean
+}) {
   const { me, week, timezone, group } = useApp()
   const navigate = useNavigate()
+  const [open, setOpen] = useState(defaultOpen)
   const [editing, setEditing] = useState(false)
   const [editingTeams, setEditingTeams] = useState(false)
   const [score, setScore] = useState({
@@ -40,39 +43,67 @@ export function HistoryCard({ entry, api }: { entry: HistoryRow; api: ReturnType
     void navigate('/compos')
   }
 
+  const bodyId = `match-${entry.id}`
   return (
-    <Card title={<span className="first-letter:uppercase">{formatLongDate(entry.played_at, timezone)}</span>}>
-      <Matchup entry={entry} mvpIds={mvpIds} />
-      <p className="mt-2 text-xs text-slate-400">
-        « {entry.title} » par {entry.author_name}
-        {entry.voters.length > 0 && ` · Votes : ${entry.voters.map((v) => v.name).join(', ')}`}
-      </p>
+    <Card>
+      {/* Toute la carte se replie sous la date, pour gagner de la place */}
+      <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}
+        className="-mx-2 -my-1 flex w-[calc(100%+1rem)] items-center gap-2 rounded-xl px-2 py-1 text-left hover:bg-slate-800/50">
+        <h2 className="min-w-0 flex-1 truncate text-base font-bold first-letter:uppercase">
+          {formatLongDate(entry.played_at, timezone)}
+        </h2>
+        {!open && <MiniScore entry={entry} />}
+        <ChevronDown aria-hidden
+          className={`size-5 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div id={bodyId} className="mt-3">
+          <Matchup entry={entry} mvpIds={mvpIds} />
+          <p className="mt-2 text-xs text-slate-400">
+            « {entry.title} » par {entry.author_name}
+            {entry.voters.length > 0 && ` · Votes : ${entry.voters.map((v) => v.name).join(', ')}`}
+          </p>
 
-      <MvpSection entry={entry} api={api} />
-      {editing && (
-        <div className="mt-3 space-y-2">
-          <ScoreInputs value={score} onChange={setScore} />
-          <Button small disabled={busy} onClick={() => void save()}>Enregistrer le score</Button>
+          <MvpSection entry={entry} api={api} />
+          {editing && (
+            <div className="mt-3 space-y-2">
+              <ScoreInputs value={score} onChange={setScore} />
+              <Button small disabled={busy} onClick={() => void save()}>Enregistrer le score</Button>
+            </div>
+          )}
+          <div className="mt-3 flex gap-2">
+            <Button small variant="secondary" onClick={reload}>Voir cette semaine</Button>
+            {me.is_admin && (
+              <>
+                <Button small variant="ghost" onClick={() => setEditing(!editing)}>
+                  <Pencil className="size-4" /> Score
+                </Button>
+                <Button small variant="ghost" onClick={() => setEditingTeams(true)}>
+                  <Users className="size-4" /> Équipes
+                </Button>
+              </>
+            )}
+          </div>
+          {editingTeams && <HistoryTeamsEditor entry={entry} api={api} onClose={() => setEditingTeams(false)} />}
+
+          {/* Vidéos sous le score et les actions */}
+          <MatchVideos matchId={entry.match_id} playedAt={entry.played_at} api={api} />
         </div>
       )}
-      <div className="mt-3 flex gap-2">
-        <Button small variant="secondary" onClick={reload}>Voir cette semaine</Button>
-        {me.is_admin && (
-          <>
-            <Button small variant="ghost" onClick={() => setEditing(!editing)}>
-              <Pencil className="size-4" /> Score
-            </Button>
-            <Button small variant="ghost" onClick={() => setEditingTeams(true)}>
-              <Users className="size-4" /> Équipes
-            </Button>
-          </>
-        )}
-      </div>
-      {editingTeams && <HistoryTeamsEditor entry={entry} api={api} onClose={() => setEditingTeams(false)} />}
-
-      {/* Vidéos sous le score et les actions */}
-      <MatchVideos matchId={entry.match_id} playedAt={entry.played_at} api={api} />
     </Card>
+  )
+}
+
+/** Score en petit, à côté de la date quand la carte est repliée */
+function MiniScore({ entry }: { entry: HistoryRow }) {
+  if (entry.score_turquoise === null || entry.score_noire === null) return null
+  return (
+    <span aria-label={`Score : Turquoises ${entry.score_turquoise}, Noirs ${entry.score_noire}`}
+      className="flex shrink-0 items-center gap-1 text-sm font-bold tabular-nums">
+      <Jersey tone="turquoise" className="size-4" /> {entry.score_turquoise}
+      <span aria-hidden className="text-slate-600">–</span>
+      {entry.score_noire} <Jersey tone="noire" className="size-4" />
+    </span>
   )
 }
 
