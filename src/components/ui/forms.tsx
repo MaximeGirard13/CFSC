@@ -22,7 +22,7 @@ export const Input = ({ className = '', ...props }: InputHTMLAttributes<HTMLInpu
 )
 
 export const Select = (props: SelectHTMLAttributes<HTMLSelectElement>) => (
-  <select {...props} className={inputClass} />
+  <select {...props} className={`${inputClass} pr-10`} />
 )
 
 export const PositionSelect = (props: SelectHTMLAttributes<HTMLSelectElement>) => (
