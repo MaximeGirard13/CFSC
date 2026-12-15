@@ -88,3 +88,9 @@ export function pastLineupsFor(
       }]
     })
 }
+
+/** Même répartition avec les mêmes maillots (ordre des joueurs ignoré) : c'est la même compo */
+export const sameLineup = (a: Teams, b: Teams) => {
+  const key = (team: SlotKey[]) => [...team].sort().join(',')
+  return key(a.turquoise) === key(b.turquoise) && key(a.noire) === key(b.noire)
+}

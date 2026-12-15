@@ -1,11 +1,11 @@
 import { DndContext, type DragEndEvent } from '@dnd-kit/core'
-import { ArrowLeftRight } from 'lucide-react'
+import { ArrowLeftRight, Info } from 'lucide-react'
 import { useState } from 'react'
 import { Button, Card } from '@/components/ui/basics'
 import { Input } from '@/components/ui/forms'
 import { useAction, useToast } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
-import { MAX_COMPOSITIONS_PER_MEMBER, initialTeams, invertColors, swap, type Teams } from '@/domain/lineup'
+import { MAX_COMPOSITIONS_PER_MEMBER, initialTeams, invertColors, sameLineup, swap, type Teams } from '@/domain/lineup'
 import type { SlotKey } from '@/domain/selection'
 import { TeamColumn, useTeamSensors } from './TeamColumn'
 
@@ -14,10 +14,12 @@ type Props = {
   /** Propositions encore possibles pour un membre ; null pour un admin (sans limite) */
   remaining?: number | null
   onPropose: (teams: Teams, title: string) => Promise<{ duplicate: boolean }>
+  /** Compos déjà proposées pour ce match : proposer la même répartition revient à voter pour elle */
+  existing?: { title: string; teams: Teams; voterIds: string[] }[]
 }
 
-export function LineupEditor({ starters, remaining = null, onPropose }: Props) {
-  const { roster } = useApp()
+export function LineupEditor({ starters, remaining = null, onPropose, existing = [] }: Props) {
+  const { me, roster } = useApp()
   const [teams, setTeams] = useState(() =>
     initialTeams(starters, (key) => roster.byId.get(key)?.position ?? 'Polyvalent'),
   )
@@ -42,10 +44,16 @@ export function LineupEditor({ starters, remaining = null, onPropose }: Props) {
     setPicked(null)
   }
 
+  const same = existing.find((c) => sameLineup(c.teams, teams))
+  const flipped = same ? undefined : existing.find((c) => sameLineup(c.teams, invertColors(teams)))
+  const alreadyVoted = same?.voterIds.includes(me.id) ?? false
+
   const propose = () =>
     run(async () => {
       const { duplicate } = await onPropose(teams, title)
-      toast(duplicate ? 'Cette répartition existait déjà : ton vote a été ajouté' : 'Compo proposée')
+      toast(duplicate
+        ? `Cette répartition existait déjà${same ? ` (« ${same.title} »)` : ''} : ton vote y a été ajouté, pas de nouvelle compo`
+        : 'Compo proposée')
       setTitle('')
     })
 
@@ -56,19 +64,45 @@ export function LineupEditor({ starters, remaining = null, onPropose }: Props) {
           <ArrowLeftRight className="size-4" /> Inverser les couleurs
         </Button>
       }>
-      <p className="mb-2 text-xs text-slate-400">Glisse un joueur sur un autre, ou touche-les l’un après l’autre.</p>
+      <p className="mb-2 text-xs text-slate-400">
+        Glisse un joueur sur un autre, ou touche-les l’un après l’autre. Si ta répartition a déjà été proposée,
+        « Proposer » ajoute ton vote à cette compo au lieu d’en créer une nouvelle.
+      </p>
       <DndContext sensors={sensors} onDragEnd={drop}>
         <div className="grid grid-cols-2 gap-2">
           <TeamColumn name="Turquoises" tone="turquoise" keys={teams.turquoise} picked={picked} onPick={pick} />
           <TeamColumn name="Noirs" tone="noire" keys={teams.noire} picked={picked} onPick={pick} />
         </div>
       </DndContext>
+      {same && (
+        <p role="status" className="mt-3 flex gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/10 p-2 text-xs text-sky-200">
+          <Info className="mt-px size-4 shrink-0" />
+          <span>
+            Cette répartition existe déjà : « {same.title} » ({same.voterIds.length} vote{same.voterIds.length > 1 ? 's' : ''}).{' '}
+            {alreadyVoted ? 'Tu as déjà voté pour elle.' : 'Valider ajoutera ton vote à cette compo, sans en créer une nouvelle.'}
+          </span>
+        </p>
+      )}
+      {flipped && (
+        <p role="status" className="mt-3 flex gap-1.5 rounded-xl border border-slate-600 bg-slate-800/60 p-2 text-xs text-slate-300">
+          <Info className="mt-px size-4 shrink-0" />
+          <span>
+            Les mêmes équipes existent avec les maillots inversés : « {flipped.title} ». Tu peux voter pour elle,
+            ou proposer cette version-ci comme une nouvelle compo.
+          </span>
+        </p>
+      )}
       <div className="mt-3 flex gap-2">
-        <Input aria-label="Titre de la compo" placeholder="Titre (facultatif)" maxLength={60}
-          value={title} onChange={(e) => setTitle(e.target.value)} />
-        <Button disabled={busy || remaining === 0} onClick={propose}>Proposer</Button>
+        {!same && (
+          <Input aria-label="Titre de la compo" placeholder="Titre (facultatif)" maxLength={60}
+            value={title} onChange={(e) => setTitle(e.target.value)} />
+        )}
+        <Button className={same ? 'w-full' : undefined} disabled={busy || alreadyVoted || (!same && remaining === 0)}
+          onClick={propose}>
+          {same ? (alreadyVoted ? 'Déjà voté' : 'Voter pour cette compo') : 'Proposer'}
+        </Button>
       </div>
-      {remaining === 0 ? (
+      {same ? null : remaining === 0 ? (
         <p className="mt-2 text-xs text-amber-300">
           Tu as déjà proposé {MAX_COMPOSITIONS_PER_MEMBER} compos : supprimes-en une pour en proposer une autre.
           Tu peux toujours voter pour celles des autres.
