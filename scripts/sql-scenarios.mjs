@@ -736,7 +736,17 @@ export async function scenarios(t) {
   t.check('membre retiré : perd le titre', (await presidents()).length === 0)
   await t.as(boss, 'select set_president($1, $2)', [GROUP, paulId])
   await t.as(boss, 'select set_president($1, null)', [GROUP])
-  t.check('admin : retire le titre', (await presidents()).length === 0)
+  t.check('admin principal : retire le titre', (await presidents()).length === 0)
+
+  // 048 : un administrateur ordinaire ne touche plus au titre (seuls le président et l’admin principal)
+  await t.admin('update players set is_admin = true where id = $1', [paulId])
+  await t.rejects('admin ordinaire : ne peut pas se désigner président', paul, 'select set_president($1, $2)', [GROUP, paulId])
+  await t.as(boss, 'select set_president($1, $2)', [GROUP, bossId])
+  await t.rejects('admin ordinaire : ne peut pas retirer le titre', paul, 'select set_president($1, null)', [GROUP])
+  await t.rejects('admin ordinaire : ne peut pas transmettre le titre', paul, 'select set_president($1, $2)', [GROUP, memberId])
+  t.check('admin ordinaire : titre inchangé', (await presidents()).join() === bossId)
+  await t.as(boss, 'select set_president($1, null)', [GROUP])
+  await t.admin('update players set is_admin = false where id = $1', [paulId])
 
   // 042 : « Enregistrer les réglages » envoie toutes ces colonnes d'un coup (GroupSettings)
   await t.as(boss, `update groups set name = name, short_name = 'CFSC', max_matches_per_week = 2,

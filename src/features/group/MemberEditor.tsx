@@ -5,14 +5,14 @@ import { Field, Input, PositionSelect, Toggle } from '@/components/ui/forms'
 import { Modal } from '@/components/ui/Modal'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
-import { findPresident, presidentTitle } from '@/domain/president'
+import { canManagePresident, findPresident, presidentTitle } from '@/domain/president'
 import { removeAvatarFile } from '@/lib/avatars'
 import { supabase, unwrap } from '@/lib/supabase'
 import type { DirectoryRow, PlayerPosition } from '@/types/database.types'
 
 /** Création / modification d'une fiche par un administrateur */
 export function MemberEditor({ playerId, onClose }: { playerId: string | null; onClose: () => void }) {
-  const { group, roster, refreshSession } = useApp()
+  const { group, me, roster, refreshSession } = useApp()
   const player: DirectoryRow | undefined = playerId ? roster.byId.get(playerId) : undefined
   const [form, setForm] = useState({
     first_name: player?.first_name ?? '',
@@ -34,7 +34,8 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
   const title = presidentTitle(group)
   const president = findPresident(roster.players)
   // Colonne absente tant que la migration 041 n'est pas lancée : on n'affiche pas l'option
-  const presidentReady = roster.players.some((p) => 'is_president' in p)
+  // et seuls le président et l'administrateur principal peuvent changer le titre (048)
+  const presidentReady = roster.players.some((p) => 'is_president' in p) && canManagePresident(me)
 
   const done = async (ok: boolean) => {
     if (!ok) return
