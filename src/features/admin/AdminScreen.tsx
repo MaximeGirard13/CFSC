@@ -10,8 +10,8 @@ import { MatchAdmin } from './MatchAdmin'
 const tabs = [
   { id: 'members', label: 'Membres' },
   { id: 'match', label: 'Match & dispos' },
-  { id: 'gdpr', label: 'RGPD' },
   { id: 'settings', label: 'Réglages' },
+  { id: 'gdpr', label: 'RGPD' },
 ] as const
 
 type Tab = (typeof tabs)[number]['id']
