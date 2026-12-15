@@ -245,6 +245,11 @@ export async function scenarios(t) {
   t.check('compo système : la reproposer = voter pour elle', dupSystem.r.duplicate && dupSystem.r.id === system[0].id)
   await t.as(boss, 'delete from compositions where id = $1', [system[0].id])
   t.check('compo système : supprimée, elle ne revient pas', (await t.as(member, suggest, [again.id]))[0].n === 0)
+  const restore = 'select suggest_past_compositions($1, true) as n'
+  await t.rejects('compo système : seul un admin la réaffiche', member, restore, [again.id])
+  t.check('compo système : réaffichée par un admin', (await t.as(boss, restore, [again.id]))[0].n === 1 &&
+    (await t.admin('select 1 from compositions where match_id = $1 and is_system', [again.id])).length === 1)
+  t.check('compo système : pas de doublon en la réaffichant', (await t.as(boss, restore, [again.id]))[0].n === 0)
   await t.admin('delete from notifications_feed where match_id = $1', [again.id])
   await t.admin('delete from matches where id in ($1, $2)', [again.id, older.id])
 

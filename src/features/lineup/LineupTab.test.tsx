@@ -40,6 +40,7 @@ function mockHooks(compositions: Composition[], starters = ten) {
     compositions,
     propose: vi.fn(async () => ({ duplicate: false })),
     suggestPast: vi.fn(async () => 0),
+    restorePast: vi.fn(async () => 1),
     toggleVote: vi.fn(async () => {}),
     setFinal: vi.fn(async () => {}),
     unsetFinal: vi.fn(async () => {}),
@@ -347,6 +348,23 @@ describe('Compos : compo déjà jouée avec les mêmes 10', () => {
     await user.click(within(replay).getByRole('button', { name: 'Voter' }))
     expect(api.propose).toHaveBeenCalledWith(
       { turquoise: ten.slice(5), noire: ten.slice(0, 5) }, 'Compo du 02/12/2026')
+  })
+
+  it('compo du système supprimée : l’admin peut la réafficher, pas un membre', async () => {
+    hooks.archived = [archive()]
+    const api = mockHooks([])
+    renderTab()
+    const restore = await screen.findByRole('button', { name: 'Réafficher la compo déjà jouée' })
+    await user.click(restore)
+    expect(api.restorePast).toHaveBeenCalledOnce()
+    expect(await screen.findByText('Compo du système réaffichée')).toBeTruthy()
+    cleanup()
+
+    asMember()
+    mockHooks([])
+    renderTab()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(screen.queryByRole('button', { name: /Réafficher/ })).toBeNull()
   })
 
   it('rien à ajouter après la compo définitive', async () => {

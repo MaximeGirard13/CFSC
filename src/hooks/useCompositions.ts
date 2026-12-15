@@ -39,6 +39,8 @@ export function useCompositions(matchId: string | undefined, playerId: string) {
       }))),
     /** Ajoute les compos déjà jouées avec les mêmes 10, au nom du système (une fois par liste des 10) */
     suggestPast: () => then(unwrap(supabase.rpc('suggest_past_compositions', { p_match_id: matchId! }))),
+    /** Admin : recrée les compos du système supprimées (migration 032) */
+    restorePast: () => then(unwrap(supabase.rpc('suggest_past_compositions', { p_match_id: matchId!, p_force: true }))),
     toggleVote: (c: Composition) =>
       then(unwrap(
         c.voterIds.includes(playerId)

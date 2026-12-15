@@ -1,4 +1,6 @@
-import { EmptyState, Spinner } from '@/components/ui/basics'
+import { RotateCcw } from 'lucide-react'
+import { Button, EmptyState, Spinner } from '@/components/ui/basics'
+import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { useEffect, useRef, useState } from 'react'
 import { MAX_COMPOSITIONS_PER_MEMBER, pastLineupsFor, teamsSignature } from '@/domain/lineup'
@@ -36,18 +38,21 @@ function MatchLineups({ match }: { match: MatchRow }) {
   // Le serveur les ajoute au nom du système, une fois par liste des 10. Si la mise à jour de la base
   // (migration 031) n'est pas encore passée, on les montre quand même : voter les propose.
   const [failed, setFailed] = useState(false)
+  // Liste des 10 pour laquelle le serveur a répondu : ce qui manque encore a été supprimé par un admin
+  const [answered, setAnswered] = useState<string | null>(null)
   const asked = useRef(new Set<string>())
   const startersKey = [...starters].sort().join()
   const suggest = compositions.suggestPast
   useEffect(() => {
     if (!ready || !missing.length || asked.current.has(startersKey)) return
     asked.current.add(startersKey)
-    suggest().catch(() => setFailed(true))
+    suggest().then(() => setAnswered(startersKey), () => setFailed(true))
   }, [ready, missing.length, startersKey, suggest])
 
   if (!ready) return <Spinner />
   const mine = compositions.compositions.filter((c) => c.author_player_id === me.id).length
   const replays = failed ? missing : []
+  const deleted = !failed && answered === startersKey ? missing : []
   const remaining = me.is_admin ? null : Math.max(0, MAX_COMPOSITIONS_PER_MEMBER - mine)
 
   return (
@@ -70,8 +75,25 @@ function MatchLineups({ match }: { match: MatchRow }) {
           Il faut que les 10 soient publiés pour composer les équipes ({starters.length}/10 pour l’instant).
         </EmptyState>
       )}
+      {me.is_admin && deleted.length > 0 && (
+        <RestorePast count={deleted.length} onRestore={compositions.restorePast} />
+      )}
       <CompositionList match={match} starters={starters} api={compositions} replays={replays} playedBefore={playedBefore}
         locked={locked} played={isPlayed(match, week.now)} />
     </>
+  )
+}
+
+/** Petit bouton admin : recrée les compos du système supprimées pour ces 10 */
+function RestorePast({ count, onRestore }: { count: number; onRestore: () => Promise<number> }) {
+  const { busy, run } = useAction()
+  return (
+    <div className="flex justify-end">
+      <Button small variant="ghost" disabled={busy}
+        onClick={() => void run(onRestore, count > 1 ? 'Compos du système réaffichées' : 'Compo du système réaffichée')}>
+        <RotateCcw className="size-4" />
+        Réafficher {count > 1 ? `les ${count} compos déjà jouées` : 'la compo déjà jouée'}
+      </Button>
+    </div>
   )
 }

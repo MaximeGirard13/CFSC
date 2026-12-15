@@ -67,6 +67,7 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
             {votes === 0 ? 'Personne n’a encore voté pour elle.'
               : `${votes} vote${votes > 1 ? 's' : ''} ser${votes > 1 ? 'ont' : 'a'} perdu${votes > 1 ? 's' : ''}.`}
             {c.is_final && ' C’est la compo définitive : les votes seront rouverts.'}
+            {c.is_system && ' Un bouton « Réafficher » permettra de la remettre (sans ses votes).'}
           </p>
         </>
       ),
