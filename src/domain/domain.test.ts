@@ -179,3 +179,12 @@ describe('formatShortDateWithYear', () => {
     expect(formatShortDateWithYear('2027-01-06T18:30:00Z', 'Europe/Paris', now)).toBe('mer. 6 janv.')
   })
 })
+
+describe('Bandeau : plage de la semaine', () => {
+  it('du lundi au dimanche, en abrégé', async () => {
+    const { formatWeekRange } = await import('./weeks')
+    expect(formatWeekRange('2026-12-14', '2026-12-20')).toBe('14 au 20 déc. 2026')
+    expect(formatWeekRange('2026-11-30', '2026-12-06')).toBe('30 nov. au 6 déc. 2026')
+    expect(formatWeekRange('2026-12-28', '2027-01-03')).toBe('28 déc. 2026 au 3 janv. 2027')
+  })
+})

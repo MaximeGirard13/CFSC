@@ -40,14 +40,17 @@ export function MatchAdmin() {
         <EmptyState>Ce match a commencé ou est passé : date et heure sont verrouillées.</EmptyState>
       )}
       {match && !isLocked(match, now) && (
+        <RescheduleForm key={`r-${match.id}-${match.scheduled_at}`} match={match} />
+      )}
+      {/* Matchs annulés : « Date et heure du match » avec le bouton Rétablir */}
+      <CancelledMatches />
+      {match && !isLocked(match, now) && (
         <>
-          <RescheduleForm key={`r-${match.id}-${match.scheduled_at}`} match={match} />
           <AvailabilitySettings key={`a-${match.id}`} match={match} />
           {/* Sans la migration 040, la colonne mvp_vote n'existe pas encore */}
           {'mvp_vote' in match && <MvpMatchSetting key={`v-${match.id}-${String(match.mvp_vote)}`} match={match} />}
         </>
       )}
-      <CancelledMatches />
       {canAdd && (
         <Button variant="secondary" className="w-full" disabled={busy} onClick={addMatch}>
           <CalendarPlus className="size-4" />

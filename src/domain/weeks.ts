@@ -86,6 +86,19 @@ export const formatTime = (instant: string, timezone: string) =>
 export const formatDay = (day: DayKey) =>
   format(`${day}T12:00:00Z`, 'UTC', { day: 'numeric', month: 'long' })
 
+/** Plage d'une semaine, du lundi au dimanche : « 14 au 20 déc. 2026 », « 28 déc. 2026 au 3 janv. 2027 » */
+export function formatWeekRange(monday: DayKey, sunday: DayKey): string {
+  const [y1, m1] = monday.split('-')
+  const [y2, m2] = sunday.split('-')
+  const day = (d: DayKey) => Number(d.split('-')[2])
+  const monthYear = (d: DayKey) => format(`${d}T12:00:00Z`, 'UTC', { month: 'short', year: 'numeric' })
+  if (y1 !== y2) return `${day(monday)} ${monthYear(monday)} au ${day(sunday)} ${monthYear(sunday)}`
+  if (m1 !== m2) {
+    return `${day(monday)} ${format(`${monday}T12:00:00Z`, 'UTC', { month: 'short' })} au ${day(sunday)} ${monthYear(sunday)}`
+  }
+  return `${day(monday)} au ${day(sunday)} ${monthYear(sunday)}`
+}
+
 /** Fin du vote pour l'homme du match : minuit le soir du match, heure du groupe */
 export const mvpVoteDeadline = (scheduledAt: string, timezone: string) =>
   new Date(toInstant(addDays(localParts(scheduledAt, timezone).day, 1), '00:00', timezone))
