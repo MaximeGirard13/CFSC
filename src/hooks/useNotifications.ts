@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { notificationPath } from '@/domain/notificationPath'
+import { isAlwaysSent, notificationPath } from '@/domain/notificationPath'
 import { formatLongDate, formatTime } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import { showNotification } from '@/services/notifier'
@@ -29,6 +29,9 @@ export function missingStarters(starters: unknown, capacity = 10) {
 
 export function describeNotification(n: NotificationRow, timezone: string) {
   const when = (iso?: string) => (iso ? `${formatLongDate(iso, timezone)} à ${formatTime(iso, timezone)}` : '')
+  if (n.type === 'member_left') {
+    return { title: 'Départ d’un membre', body: `${n.payload.name ?? 'Un membre'} a quitté le groupe.` }
+  }
   if (n.type === 'group_deletion') {
     if (n.payload.cancelled) {
       return { title: 'Suppression du groupe annulée', body: `${n.payload.group_name ?? 'Le groupe'} continue, tout redevient normal.` }
@@ -82,7 +85,7 @@ export function useNotifications(me: PlayerRow, timezone: string, logoUrl?: stri
     if (!query.data) return
     if (seen.current) {
       for (const n of query.data.filter((item) => !seen.current!.has(item.id))) {
-        if (!pushEnabledHere() && (n.type === 'group_deletion' || (me.notification_prefs[n.type]?.push ?? true))) {
+        if (!pushEnabledHere() && (isAlwaysSent(n.type) || (me.notification_prefs[n.type]?.push ?? true))) {
           const { title, body } = describeNotification(n, timezone)
           void showNotification(title, body, n.id, notificationPath(n.type, n.match_id), logoUrl)
         }

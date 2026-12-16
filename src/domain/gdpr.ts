@@ -16,6 +16,18 @@ export function deletionBlocker(target: Member, members: Member[]): string | nul
   return null
 }
 
+/** Motif empêchant de quitter le groupe (mêmes règles que leave_group, migration 055), ou null */
+export function leaveBlocker(me: Member, members: Member[]): string | null {
+  if (me.is_protected_default) {
+    return 'Tu es l’administrateur principal : tu ne peux pas quitter ce groupe. Pour t’en séparer, utilise « Supprimer le groupe » plus bas.'
+  }
+  if (me.is_president) return PRESIDENT_MUST_TRANSFER
+  if (me.is_admin && !members.some((m) => m.is_admin && m.id !== me.id)) {
+    return 'Tu es le dernier administrateur : nomme d’abord un autre administrateur (Administration › Membres).'
+  }
+  return null
+}
+
 export function maskEmail(email: string) {
   const [user = '', domain = ''] = email.split('@')
   return `${user.slice(0, 2)}•••@${domain}`

@@ -1012,4 +1012,71 @@ export async function scenarios(t) {
     (await t.admin('select 1 from auth.users where id = $1', [duo])).length === 1
     && Boolean(await playerOf(duo)))
   t.check('après 30 jours : contact de l’éditeur inchangé (054)', (await contact()) === 'five.cfsc@gmail.com')
+
+  // 055 : quitter un groupe (même effacement que le droit à l'oubli, admins prévenus)
+  const [{ gid: dep }] = await t.as(boss, `select create_group('Groupe Départ') as gid`)
+  const [{ invite_code: depCode }] = await t.admin('select invite_code from groups where id = $1', [dep])
+  const pidIn = async (uid, gid) => (await t.admin(
+    'select id from players where user_id = $1 and group_id = $2', [uid, gid]))[0]?.id
+  const pres2 = await signUp('president-depart@example.com')
+  const duo2 = await signUp('deux-groupes-depart@example.com')
+  const solo2 = await signUp('seul-groupe-depart@example.com')
+  const late2 = await signUp('dernier-depart@example.com')
+  await t.as(pres2, joinBye, [depCode, 'Prez'])
+  await t.as(duo2, joinBye, [mainCode, 'Duodeux'])
+  await t.as(duo2, joinBye, [depCode, 'Duodeux'])
+  await t.as(solo2, joinBye, [depCode, 'Solo'])
+  await t.as(late2, joinBye, [depCode, 'Tardif'])
+  const bossDep = await pidIn(boss, dep)
+  const pres2Pid = await pidIn(pres2, dep)
+  const duo2Pid = await pidIn(duo2, dep)
+  const solo2Pid = await pidIn(solo2, dep)
+  await t.as(boss, 'select set_president($1, $2)', [dep, pres2Pid])
+  await t.as(boss, 'update players set is_admin = true where id = $1', [duo2Pid])
+
+  await t.rejects('quitter : refusé à l’administrateur principal', boss, 'select leave_group($1)', [GROUP])
+  await t.rejects('quitter : refusé au président (titre à transmettre)', pres2, 'select leave_group($1)', [dep])
+  await t.rejects('quitter : refusé hors du groupe', stranger, 'select leave_group($1)', [dep])
+
+  const [{ wd }] = await t.admin(`select (date_trunc('week', now())::date + 2 + 119) as wd`)
+  await t.as(boss, 'select ensure_week_matches($1, $2)', [dep, wd])
+  const [{ id: depMatch }] = await t.admin('select id from matches where group_id = $1 order by scheduled_at limit 1', [dep])
+  await t.admin(`insert into availabilities (match_id, player_id, status) values ($1, $2, 'available')`, [depMatch, solo2Pid])
+  const [{ id: depSel }] = await t.admin(
+    'insert into weekly_selections (match_id, locked_at) values ($1, now()) returning id', [depMatch])
+  await t.admin(`insert into selection_entries (selection_id, slot_type, rank, player_id)
+    values ($1, 'starter', 1, $2), ($1, 'substitute', 1, $3)`, [depSel, solo2Pid, duo2Pid])
+
+  await t.as(solo2, 'select leave_group($1)', [dep])
+  const [leaverRow] = await t.admin('select first_name, deleted_at, user_id from players where id = $1', [solo2Pid])
+  t.check('quitter : fiche anonymisée (historique « Joueur anonymisé »)',
+    leaverRow.first_name === 'Joueur anonymisé' && leaverRow.deleted_at !== null && leaverRow.user_id === null)
+  t.check('quitter : dispos effacées', (await t.admin(
+    'select 1 from availabilities where player_id = $1', [solo2Pid])).length === 0)
+  const depEntries = await t.admin('select player_id, slot_type, rank from selection_entries where selection_id = $1', [depSel])
+  t.check('quitter : retiré des 10 même verrouillés, remplaçant promu', depEntries.length === 1
+    && depEntries[0].player_id === duo2Pid && depEntries[0].slot_type === 'starter' && depEntries[0].rank === 1)
+  t.check('quitter son seul groupe : compte de connexion supprimé',
+    (await t.admin('select 1 from auth.users where id = $1', [solo2])).length === 0)
+  const [left] = await t.admin(
+    `select payload, recipient_ids from notifications_feed where group_id = $1 and type = 'member_left'`, [dep])
+  t.check('quitter : les admins sont prévenus (et eux seuls)', left?.payload.name === 'Solo'
+    && left.recipient_ids.length === 2 && left.recipient_ids.includes(bossDep) && left.recipient_ids.includes(duo2Pid))
+  t.check('quitter : un simple membre ne voit pas la notification', (await t.as(late2,
+    `select 1 from notifications_feed where type = 'member_left'`)).length === 0)
+  t.check('quitter : un admin voit la notification', (await t.as(boss,
+    `select 1 from notifications_feed where group_id = $1 and type = 'member_left'`, [dep])).length === 1)
+
+  await t.as(duo2, 'select leave_group($1)', [dep])
+  t.check('quitter un groupe sur deux : compte gardé, autre groupe intact',
+    (await t.admin('select 1 from auth.users where id = $1', [duo2])).length === 1
+    && Boolean(await pidIn(duo2, GROUP)) && !(await pidIn(duo2, dep)))
+  await t.rejects('quitter : refusé au dernier administrateur', boss, 'select leave_group($1)', [dep])
+  await t.rejects('retrait : un admin ne se retire pas lui-même (il quitte le groupe)', boss,
+    `select remove_player($1, 'départ')`, [bossDep])
+
+  await t.as(pres2, `select request_group_deletion($1, 'Groupe Départ')`, [dep])
+  await t.as(late2, 'select leave_group($1)', [dep])
+  t.check('quitter : possible pendant le gel d’une suppression de groupe', !(await pidIn(late2, dep))
+    && (await t.admin('select 1 from auth.users where id = $1', [late2])).length === 0)
 }

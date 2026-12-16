@@ -74,6 +74,8 @@ export type FakeApp = {
   week: { match: MatchRow | null; now: Date }
   timezone: string
   refreshSession: () => Promise<void>
+  groups: GroupRow[]
+  selectGroup: (id: string) => void
 }
 
 let current: FakeApp
@@ -84,6 +86,7 @@ export function setApp(overrides: Partial<FakeApp> = {}): FakeApp {
     me: me(), group, roster: roster([]),
     week: { match: match(), now: new Date('2026-12-14T10:00:00Z') },
     timezone: TZ, refreshSession: async () => {},
+    groups: [overrides.group ?? group], selectGroup: () => {},
     ...overrides,
   }
   return current
