@@ -1170,9 +1170,32 @@ export async function scenarios(t) {
   t.check('profil commun : les préférences de notification restent propres au groupe',
     (await fiche(profPid1)).notification_prefs.selection_published.push === false
     && (await fiche(profPid2)).notification_prefs.selection_published?.push !== false)
-  await t.as(boss, `update players set nickname = 'Donné par l’admin' where id = $1`, [profPid1])
-  t.check('profil commun : une modification par un admin reste dans son groupe',
-    (await fiche(profPid2)).nickname === null)
+  // 059 : une modification par un admin s'applique aussi partout
+  const adm1 = await signUp('admin-un-seul-groupe@example.com')
+  await t.as(adm1, 'select join_group($1, $2, $3, null, null, \'Milieu\', true, null)', [await codeOf(pr1), 'Admin', 'Local'])
+  await t.as(boss, 'update players set is_admin = true where id = $1', [await pidIn(adm1, pr1)])
+  await t.as(adm1, 'select update_profile($1, $2)', [profPid1, JSON.stringify({
+    nickname: 'Donné par l’admin', position: 'Défenseur', is_long_absent: true })])
+  f2 = await fiche(profPid2)
+  t.check('profil commun : une modification par un admin s’applique à tous les groupes du membre',
+    f2.nickname === 'Donné par l’admin' && f2.position === 'Défenseur' && f2.is_long_absent)
+  await t.rejects('profil commun : un admin ne modifie pas le téléphone d’un membre', adm1,
+    'select update_profile($1, $2)', [profPid1, JSON.stringify({ phone: '0700000000' })])
+  await t.rejects('profil commun : un admin ne modifie pas les consentements d’un membre', adm1,
+    'select update_profile($1, $2)', [profPid1, JSON.stringify({ share_contact_with_group: true })])
+  await t.rejects('profil commun : un admin ne déclare pas de blessure', adm1,
+    'select update_profile($1, $2)', [profPid1, JSON.stringify({ is_injured: true })])
+  await t.rejects('profil commun : un admin passe par une fiche de son propre groupe', adm1,
+    'select update_profile($1, $2)', [profPid2, JSON.stringify({ nickname: 'Hors groupe' })])
+  await t.as(prof, 'select update_my_profile($1, $2)', [profPid1, JSON.stringify({ is_injured: true, is_long_absent: false })])
+  await t.as(adm1, 'select update_profile($1, $2)', [profPid1, JSON.stringify({ is_injured: false, nickname: null })])
+  f2 = await fiche(profPid2)
+  t.check('profil commun : un admin peut retirer une blessure, partout', !f2.is_injured && f2.nickname === null)
+  await t.as(boss, 'select bulk_create_players($1, $2)', [pr1, ['Sans Compte']])
+  const [{ id: noAccount }] = await t.admin(`select id from players where group_id = $1 and first_name = 'Sans Compte'`, [pr1])
+  await t.as(adm1, 'select update_profile($1, $2)', [noAccount, JSON.stringify({ nickname: 'Solo' })])
+  t.check('profil commun : fiche sans compte, seule cette fiche change',
+    (await t.admin(`select count(*)::int as n from players where nickname = 'Solo'`))[0].n === 1)
 
   // Rattrapage : on recrée des fiches divergentes puis on rejoue la partie 3 de la migration
   await t.admin(`update players set nickname = null, phone = null, birth_date = '1990-01-02',
