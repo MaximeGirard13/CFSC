@@ -6,7 +6,7 @@ import { useApp } from '@/context/AppContext'
 import { canEditEditorContact, isContactEmail } from '@/domain/contact'
 import { matchSlots, MAX_MATCHES_PER_WEEK } from '@/domain/matchSlots'
 import { MAX_DAYS_BEFORE } from '@/domain/opening'
-import { refreshEditorContact, useEditorContact } from '@/hooks/useEditorContact'
+import { refreshEditorContact, useEditorContact, useIsAppEditor } from '@/hooks/useEditorContact'
 import { AddressAutocomplete } from '@/features/route-weather/AddressAutocomplete'
 import { supabase, unwrap } from '@/lib/supabase'
 import type { MatchSlot } from '@/types/database.types'
@@ -17,8 +17,8 @@ const WEEKDAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', '
 export function GroupSettings() {
   const { group, me, refreshSession } = useApp()
   // 054 : adresse universelle (toute l'appli, tous les groupes) ; seul l'éditeur (administrateur principal)
-  // la modifie, les autres admins la voient en lecture seule
-  const contactEditable = canEditEditorContact(me)
+  // la modifie, depuis n'importe lequel de ses groupes ; les autres admins la voient en lecture seule
+  const contactEditable = useIsAppEditor(canEditEditorContact(me))
   const currentContact = useEditorContact()
   // null = pas touché : on affiche l'adresse en vigueur, chargée en arrière-plan
   const [contactDraft, setContactDraft] = useState<string | null>(null)

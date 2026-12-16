@@ -704,6 +704,8 @@ export async function scenarios(t) {
     `select 1 from information_schema.columns where table_name = 'groups' and column_name = 'contact_email'`)).length === 0)
   await t.rejects('contact éditeur : refusé à un membre', member, setContact, ['pirate@example.com'])
   await t.rejects('contact éditeur : refusé à l’admin d’un autre groupe', newbie2, setContact, ['lions@example.com'])
+  t.check('contact éditeur : l’admin d’un autre groupe n’est pas l’éditeur',
+    (await t.as(newbie2, 'select is_app_editor() as e'))[0].e === false)
   t.check('contact éditeur : refusé sans connexion', await (async () => {
     await t.db.exec('set role anon')
     try { await t.db.query(setContact, ['anonyme@example.com']); return false } catch { return true }
@@ -941,6 +943,11 @@ export async function scenarios(t) {
   // 052 : suppression d'un groupe avec délai de 30 jours annulable
   const [{ gid: bye }] = await t.as(boss, `select create_group('Groupe Adieu') as gid`)
   const [{ invite_code: byeCode }] = await t.admin('select invite_code from groups where id = $1', [bye])
+  t.check('éditeur : reconnu aussi dans un groupe qu’il a créé (admin ordinaire)', (await t.admin(
+    'select is_protected_default from players where group_id = $1 and user_id = $2', [bye, boss]))[0].is_protected_default === false
+    && (await t.as(boss, 'select is_app_editor() as e'))[0].e === true)
+  await t.as(boss, 'select set_editor_contact_email($1)', ['five.cfsc@gmail.com'])
+  t.check('éditeur : peut changer le contact depuis n’importe quel groupe', true)
   const joinBye = 'select join_group($1, $2, null, null, null, \'Milieu\', true, null) as gid'
   const duo = await signUp('deux-groupes@example.com')
   const [{ invite_code: mainCode }] = await t.admin('select invite_code from groups where id = $1', [GROUP])

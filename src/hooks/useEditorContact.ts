@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { supabase } from '@/lib/supabase'
 
 // Adresse publique de l'éditeur, partagée par toute l'appli (pied de page, mentions légales, compte).
@@ -36,4 +36,21 @@ export function useEditorContact() {
     if (!pending) void refreshEditorContact()
   }, [])
   return useSyncExternalStore(subscribe, () => email)
+}
+
+/**
+ * L'utilisateur connecté est-il l'éditeur (administrateur principal) ? Vrai dans TOUS ses groupes,
+ * même ceux où il n'est qu'un admin ordinaire (migration 054, is_app_editor()).
+ * `fallback` = règle locale au groupe, utilisée pendant le chargement ou si la migration 054 manque.
+ */
+export function useIsAppEditor(fallback: boolean) {
+  const [editor, setEditor] = useState<boolean | null>(null)
+  useEffect(() => {
+    let alive = true
+    Promise.resolve(supabase.rpc('is_app_editor'))
+      .then(({ data, error }) => { if (alive && !error) setEditor(Boolean(data)) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
+  return editor ?? fallback
 }

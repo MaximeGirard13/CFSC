@@ -12,7 +12,9 @@ vi.mock('./GroupLogo', () => ({ GroupLogo: () => null }))
 vi.mock('@/hooks/useEditorContact', () => ({
   refreshEditorContact: async () => {},
   useEditorContact: () => 'five.cfsc@gmail.com',
+  useIsAppEditor: (fallback: boolean) => editor.value ?? fallback,
 }))
+const editor = vi.hoisted(() => ({ value: undefined as boolean | undefined }))
 
 const db = vi.hoisted(() => ({ update: vi.fn(), rpc: vi.fn() }))
 vi.mock('@/lib/supabase', () => ({
@@ -41,6 +43,7 @@ const group = {
 
 const user = userEvent.setup()
 beforeEach(() => {
+  editor.value = undefined
   db.update.mockClear()
   db.rpc.mockClear()
 })
@@ -90,5 +93,19 @@ describe('Contact de l’éditeur universel, réservé à l’admin principal (0
     expect(db.update).toHaveBeenCalledTimes(1)
     expect(db.update.mock.calls[0]?.[1]).not.toHaveProperty('contact_email')
     expect(db.rpc).not.toHaveBeenCalled()
+  })
+
+  it('éditeur dans un autre groupe où il est admin ordinaire : toujours modifiable (054)', () => {
+    editor.value = true
+    setApp({ me: me({ is_admin: true, is_protected_default: false }), group })
+    render(<GroupSettings />)
+    expect((screen.getByPlaceholderText('contact@exemple.fr') as HTMLInputElement).value).toBe('five.cfsc@gmail.com')
+  })
+
+  it('admin principal d’un groupe mais pas l’éditeur selon le serveur : lecture seule', () => {
+    editor.value = false
+    setApp({ me: me({ is_admin: true, is_protected_default: true }), group })
+    render(<GroupSettings />)
+    expect(screen.queryByPlaceholderText('contact@exemple.fr')).toBeNull()
   })
 })
