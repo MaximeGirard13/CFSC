@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NotificationCenter } from '@/components/layout/NotificationCenter'
 import { me, setApp, TZ } from '@/test/mockApp'
 import type { NotificationRow, NotificationType } from '@/types/database.types'
-import { describeNotification, NOTIFICATION_LABELS, useNotifications } from './useNotifications'
+import { describeNotification, isWanted, NOTIFICATION_LABELS, useNotifications } from './useNotifications'
 
 vi.mock('@/context/AppContext', () => import('@/test/mockApp'))
 
@@ -75,8 +75,18 @@ describe('describeNotification', () => {
 
   it('a un libellé de préférence pour chaque type', () => {
     expect(Object.keys(NOTIFICATION_LABELS).sort()).toEqual(
-      ['availability_opened', 'composition_final', 'match_rescheduled', 'member_joined', 'selection_published'],
+      ['availability_opened', 'composition_final', 'composition_revote', 'match_rescheduled', 'member_joined',
+        'member_left', 'profile_edited', 'selection_published'],
     )
+  })
+
+  it('chaque notification se coupe dans Mon compte, sauf la suppression du groupe (062)', () => {
+    const off = Object.fromEntries(Object.keys(NOTIFICATION_LABELS).map((k) => [k, { push: false, email: false }]))
+    for (const type of Object.keys(NOTIFICATION_LABELS)) {
+      expect(isWanted(off, type as never)).toBe(false)
+      expect(isWanted({}, type as never)).toBe(true)
+    }
+    expect(isWanted(off, 'group_deletion')).toBe(true)
   })
 })
 

@@ -69,11 +69,13 @@ function MatchSelection({ match }: { match: MatchRow }) {
               ))}
             </ul>
             <p>
-              {n > 1 ? `Les ${n} compos sont gardées` : 'La compo est gardée'}{final ? ', compo définitive comprise' : ''} :
-              chaque entrant prend la place exacte du sortant (même équipe, même position).
-              Les votes {swaps.length > 1 ? 'des sortants' : 'du sortant'} sont retirés, ceux des autres restent.
+              {n > 1 ? `Les ${n} compos sont gardées` : 'La compo est gardée'} : chaque entrant prend la place exacte
+              du sortant (même équipe, même position). Tous les votes repartent de zéro.
             </p>
-            {final && <p className="mt-1">La compo définitive est toujours là : les 10 se reverrouillent tout seuls.</p>}
+            {final && <p className="mt-1">La compo définitive est annulée : elle redevient une compo proposée.</p>}
+            <p className="mt-1">
+              Quand tu refermes le cadenas, les joueurs du match sont invités à voter à nouveau.
+            </p>
           </>
         ),
         confirmLabel: 'Publier le remplacement',

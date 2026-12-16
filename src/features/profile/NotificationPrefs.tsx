@@ -26,6 +26,14 @@ export function NotificationPrefs() {
           Les notifications se règlent groupe par groupe : les choix ci-dessous ne valent que pour le groupe
           {group.name ? ` « ${group.name} »` : ''}. Pour un autre groupe, ouvre-le puis reviens ici.
         </p>
+        <p className="mt-1">
+          Une notification coupée n’arrive plus sur ton téléphone et n’apparaît plus dans la cloche. Toutes sont
+          activées au départ.
+        </p>
+        <p className="mt-1">
+          Seule exception : l’annonce de la suppression du groupe (ou de son annulation) est toujours envoyée.
+          C’est une information obligatoire : elle te laisse le temps d’exporter tes données avant l’effacement.
+        </p>
       </HelpToggle>
       <PushToggle />
       <p className="mt-2 text-xs text-slate-400">

@@ -1,13 +1,13 @@
 import type { ConfigurableNotification, NotificationType } from '@/types/database.types'
 
-/** Notifications toujours envoyées, sans réglage pour les couper (suppression du groupe, départ d'un membre,
- * fiche modifiée par un admin) */
+/** Notification toujours envoyée, sans réglage pour la couper : la suppression du groupe (information obligatoire) */
 export const isAlwaysSent = (type: NotificationType): type is Exclude<NotificationType, ConfigurableNotification> =>
-  type === 'group_deletion' || type === 'member_left' || type === 'profile_edited'
+  type === 'group_deletion'
 
 /** Onglet à ouvrir quand on touche une notification (même table dans la fonction send-push) */
 const PATHS: Record<NotificationType, string> = {
   composition_final: '/compos',
+  composition_revote: '/compos',
   selection_published: '/les-10',
   availability_opened: '/dispos',
   match_rescheduled: '/',

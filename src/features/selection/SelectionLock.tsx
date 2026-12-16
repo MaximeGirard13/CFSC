@@ -63,9 +63,14 @@ export function SelectionLock({ locked, canToggle, dirty, busy, fullTeam, onTogg
           </p>
           <p>
             S’il faut remplacer quelqu’un, un admin ouvre le cadenas, met le remplaçant à la place, puis publie.
-            Les compos sont gardées, compo définitive comprise : le nouveau joueur prend la place exacte de celui
-            qui sort (même équipe, même position) et les votes du joueur sortant sont retirés. Si une compo
-            définitive existe, le cadenas se referme tout seul à la publication.
+            Les compos sont gardées : le nouveau joueur prend la place exacte de celui qui sort (même équipe,
+            même position). La compo définitive est annulée (elle redevient une compo proposée) et tous les votes
+            repartent de zéro.
+          </p>
+          <p>
+            Quand l’admin referme le cadenas, les joueurs du match (titulaires et remplaçants) reçoivent une
+            notification pour voter à nouveau. Le cadenas se referme aussi tout seul au choix d’une nouvelle compo
+            définitive.
           </p>
           <p>
             Jusqu’à {MAX_REPLACEMENTS} remplacements à la fois. Au-delà, ou s’il n’y a plus 10 titulaires, c’est
