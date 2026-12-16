@@ -1426,6 +1426,39 @@ export async function scenarios(t) {
     && (await t.admin('select 1 from auth.users where id = $1', [wiper])).length === 0
     && (await t.admin(`select 1 from players where group_id in ($1, $2) and first_name = 'Joueur anonymisé'`, [del1, del2])).length === 2)
 
+  // 066 : reprise d'une fiche pré-créée, on garde ce que l'admin avait rempli
+  const [{ gid: rp1 }] = await t.as(boss, `select create_group('Groupe Reprise Un') as gid`)
+  const [{ gid: rp2 }] = await t.as(boss, `select create_group('Groupe Reprise Deux') as gid`)
+  const preset = async (gid, first) => (await t.admin(
+    `insert into players (group_id, first_name, last_name, nickname, birth_date, position)
+     values ($1, $2, 'Préparé', 'Surnom admin', '1990-05-04', 'Gardien') returning id`, [gid, first]))[0].id
+  await preset(rp1, 'Neuf')
+  const [listed] = await t.as(prof, 'select * from list_claimable_players($1) where first_name = $2',
+    [await codeOf(rp1), 'Neuf'])
+  t.check('066 : la liste dit ce que l’admin a déjà rempli, sans le dévoiler', listed.has_last_name
+    && listed.has_birth_date && listed.position === 'Gardien' && listed.nickname === 'Surnom admin'
+    && !('last_name' in listed) && !('birth_date' in listed))
+  const claimant = await signUp('reprise-neuve@example.com')
+  await t.as(claimant, 'select join_group($1, $2, null, null, null, \'Milieu\', true, $3)', [await codeOf(rp1), 'Neuf', listed.id])
+  let kept = await fiche(listed.id)
+  t.check('066 : compte neuf, la fiche reprise garde nom, surnom, naissance et poste', kept.user_id === claimant
+    && kept.first_name === 'Neuf' && kept.last_name === 'Préparé' && kept.nickname === 'Surnom admin'
+    && String(kept.birth_date).length > 0 && kept.position === 'Gardien')
+
+  const veteran = await signUp('reprise-ancien@example.com')
+  await t.as(veteran, 'select join_group($1, $2, $3, null, null, \'Attaquant\', true, null)', [await codeOf(rp2), 'Ancien', 'Profil'])
+  const vetPid2 = await pidIn(veteran, rp2)
+  const vetFiche = await preset(rp1, 'Ancien bis')
+  await t.as(veteran, 'select join_group($1, $2, null, null, null, \'Milieu\', true, $3)', [await codeOf(rp1), 'Ancien bis', vetFiche])
+  kept = await fiche(vetFiche)
+  t.check('066 : compte déjà renseigné, son profil l’emporte sur les champs remplis', kept.first_name === 'Ancien'
+    && kept.last_name === 'Profil' && kept.position === 'Attaquant')
+  t.check('066 : un champ vide du profil n’efface pas la fiche reprise', kept.nickname === 'Surnom admin'
+    && kept.birth_date !== null)
+  const vetOther = await fiche(vetPid2)
+  t.check('066 : ce que la fiche apporte complète le profil dans les autres groupes',
+    vetOther.nickname === 'Surnom admin' && vetOther.birth_date !== null && vetOther.last_name === 'Profil')
+
   // 064 : registre des migrations, lisible par un membre connecté seulement
   const [{ v }] = await t.as(boss, 'select schema_version() as v')
   t.check('064 : registre des migrations à jour', v >= 64)

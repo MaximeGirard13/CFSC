@@ -9,7 +9,10 @@ import { clearInviteCode, parseInviteCode } from './invite'
 export type JoinInitial = {
   firstName: string; lastName: string; nickname: string; birthDate: string; position: PlayerPosition
 }
-type Claimable = { id: string; first_name: string; nickname: string | null }
+type Claimable = {
+  id: string; first_name: string; nickname: string | null; position: PlayerPosition
+  has_last_name: boolean; has_birth_date: boolean
+}
 
 type Props = {
   initial: JoinInitial
@@ -29,6 +32,9 @@ export function JoinGroupForm({ initial, initialCode, memberGroupIds = [], onJoi
 
   // Le champ accepte le code seul ou le lien d'invitation complet collé
   const code = parseInviteCode(form.code)
+  // Fiche préparée par l'admin : ce qu'il a rempli est gardé, on ne demande que ce qui manque
+  const claim = claimable.find((p) => p.id === form.claimId) ?? null
+  const hasProfile = memberGroupIds.length > 0
   useEffect(() => {
     set({ claimId: '' })
     setClaimable([])
@@ -44,9 +50,11 @@ export function JoinGroupForm({ initial, initialCode, memberGroupIds = [], onJoi
     void run(async () => {
       const groupId = await unwrap(
         supabase.rpc('join_group', {
-          p_invite_code: code, p_first_name: form.firstName, p_last_name: form.lastName.trim() || null,
-          p_nickname: form.nickname.trim() || null, p_birth_date: form.birthDate || null,
-          p_position: form.position, p_consent: form.consent, p_claim_player_id: form.claimId || null,
+          p_invite_code: code, p_first_name: claim?.first_name ?? form.firstName,
+          p_last_name: claim?.has_last_name ? null : form.lastName.trim() || null,
+          p_nickname: claim?.nickname ? null : form.nickname.trim() || null,
+          p_birth_date: claim?.has_birth_date ? null : form.birthDate || null,
+          p_position: claim?.position ?? form.position, p_consent: form.consent, p_claim_player_id: form.claimId || null,
         }),
       )
       clearInviteCode()
@@ -70,22 +78,33 @@ export function JoinGroupForm({ initial, initialCode, memberGroupIds = [], onJoi
           </Select>
         </Field>
       )}
-      <Field label="Prénom">
-        <Input required maxLength={60} value={form.firstName} onChange={(e) => set({ firstName: e.target.value })} />
-      </Field>
-      <Field label="Nom de famille">
-        <Input required maxLength={60} autoComplete="family-name" value={form.lastName}
-          onChange={(e) => set({ lastName: e.target.value })} />
-      </Field>
-      <Field label="Surnom (facultatif)">
-        <Input maxLength={40} value={form.nickname} onChange={(e) => set({ nickname: e.target.value })} />
-      </Field>
-      <Field label="Date de naissance (facultative)">
-        <Input type="date" value={form.birthDate} onChange={(e) => set({ birthDate: e.target.value })} />
-      </Field>
-      <Field label="Poste">
-        <PositionSelect value={form.position} onChange={(e) => set({ position: e.target.value as PlayerPosition })} />
-      </Field>
+      {claim && <ClaimSummary claim={claim} hasProfile={hasProfile} />}
+      {!claim && (
+        <Field label="Prénom">
+          <Input required maxLength={60} value={form.firstName} onChange={(e) => set({ firstName: e.target.value })} />
+        </Field>
+      )}
+      {!claim?.has_last_name && (
+        <Field label="Nom de famille">
+          <Input required maxLength={60} autoComplete="family-name" value={form.lastName}
+            onChange={(e) => set({ lastName: e.target.value })} />
+        </Field>
+      )}
+      {!claim?.nickname && (
+        <Field label="Surnom (facultatif)">
+          <Input maxLength={40} value={form.nickname} onChange={(e) => set({ nickname: e.target.value })} />
+        </Field>
+      )}
+      {!claim?.has_birth_date && (
+        <Field label="Date de naissance (facultative)">
+          <Input type="date" value={form.birthDate} onChange={(e) => set({ birthDate: e.target.value })} />
+        </Field>
+      )}
+      {!claim && (
+        <Field label="Poste">
+          <PositionSelect value={form.position} onChange={(e) => set({ position: e.target.value as PlayerPosition })} />
+        </Field>
+      )}
       <label className="flex gap-3 text-sm text-slate-300">
         <input type="checkbox" required checked={form.consent} className="mt-1 size-5 accent-emerald-500"
           onChange={(e) => set({ consent: e.target.checked })} />
@@ -96,5 +115,24 @@ export function JoinGroupForm({ initial, initialCode, memberGroupIds = [], onJoi
       </label>
       <Button type="submit" disabled={busy} className="w-full">Rejoindre le groupe</Button>
     </form>
+  )
+}
+
+/** Ce que l'admin a déjà rempli sur la fiche reprise (nom et date de naissance ne sont pas dévoilés) */
+function ClaimSummary({ claim, hasProfile }: { claim: Claimable; hasProfile: boolean }) {
+  const kept = [
+    `prénom ${claim.first_name}`,
+    claim.nickname && `surnom « ${claim.nickname} »`,
+    claim.has_last_name && 'nom de famille',
+    claim.has_birth_date && 'date de naissance',
+    `poste ${claim.position}`,
+  ].filter(Boolean).join(', ')
+  return (
+    <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-slate-200">
+      {hasProfile
+        ? `Ton profil actuel est gardé. Ce que l’admin a rempli sur cette fiche (${kept}) complète les champs vides.`
+        : `Déjà rempli par l’admin et gardé : ${kept}.`}
+      {' '}Tu pourras tout modifier ensuite dans Mon compte.
+    </p>
   )
 }

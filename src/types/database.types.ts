@@ -200,7 +200,8 @@ export type Database = {
         p_claim_player_id: string | null
       }, string>
       list_claimable_players: Fn<
-        { p_invite_code: string }, { id: string; first_name: string; nickname: string | null }[]
+        { p_invite_code: string },
+        { id: string; first_name: string; nickname: string | null; position: PlayerPosition; has_last_name: boolean; has_birth_date: boolean }[]
       >
       create_group: Fn<{ p_name: string }, string>
       save_push_subscription: Fn<{
