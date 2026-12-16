@@ -116,11 +116,27 @@ describe('Sélection des 10 : admin', () => {
     expect(api.publish).toHaveBeenCalledWith({ starters: ids.slice(0, 10), substitutes: ['p11'] })
   })
 
-  it('prévient que changer un des 10 efface les compos proposées', async () => {
+  it('remplacer un des 10 garde les compos : le nouveau prend la place du sortant', async () => {
+    compositions.current = [{ is_final: true }, { is_final: false }]
+    const published = { starters: ids.slice(0, 10), substitutes: [] }
+    const swap = mockSelection({ published, publishedAt: '2026-12-14T09:00:00Z',
+      saved: { starters: [...ids.slice(0, 9), 'p11'], substitutes: [] }, savedAt: '2026-12-14T10:00:00Z' })
+    render(<SelectionTab />)
+    await user.click(screen.getByRole('button', { name: 'Publier' }))
+    const swapDialog = await screen.findByRole('alertdialog')
+    expect(swapDialog.textContent).toMatch(/P11 remplace P10/)
+    expect(swapDialog.textContent).toMatch(/Les 2 compos sont gardées, compo définitive comprise/)
+    expect(swapDialog.textContent).toMatch(/se reverrouillent tout seuls/)
+    await user.click(within(swapDialog).getByRole('button', { name: 'Publier le remplacement' }))
+    expect(swap.publish).toHaveBeenCalledOnce()
+    cleanup()
+  })
+
+  it('prévient qu’une autre équipe (pas un simple remplacement) efface les compos', async () => {
     compositions.current = [{ is_final: true }, { is_final: false }]
     const published = { starters: ids.slice(0, 10), substitutes: [] }
     const api = mockSelection({ published, publishedAt: '2026-12-14T09:00:00Z',
-      saved: { starters: [...ids.slice(0, 9), 'p11'], substitutes: [] }, savedAt: '2026-12-14T10:00:00Z' })
+      saved: { starters: ids.slice(0, 9), substitutes: [] }, savedAt: '2026-12-14T10:00:00Z' })
     render(<SelectionTab />)
     await user.click(screen.getByRole('button', { name: 'Publier' }))
     const dialog = await screen.findByRole('alertdialog')
@@ -304,6 +320,13 @@ describe('Cadenas des 10', () => {
     expect(within(subsCard()).queryByRole('button')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Déverrouiller' }))
     expect(api.setLocked).toHaveBeenCalledWith(false)
+  })
+
+  it('admin : verrouillage seulement avec 10 titulaires publiés', () => {
+    mockSelection({ published: { starters: ids.slice(0, 9), substitutes: [] }, publishedAt: '2026-12-14T09:00:00Z' })
+    render(<SelectionTab />)
+    expect((screen.getByRole('button', { name: 'Verrouiller' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('Il faut 10 titulaires publiés pour verrouiller.')).toBeTruthy()
   })
 
   it('admin : pas de cadenas tant que les 10 ne sont pas publiés', () => {

@@ -5,6 +5,7 @@ import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { absenceOn, effectiveStatus } from '@/domain/availability'
 import { selectionMessage, whatsappUrl } from '@/domain/whatsapp'
+import { MAX_REPLACEMENTS, MAX_STARTERS, replacements } from '@/domain/selection'
 import { isLocked, localParts } from '@/domain/weeks'
 import { useAvailabilities } from '@/hooks/useAvailabilities'
 import { useCompositions } from '@/hooks/useCompositions'
@@ -53,18 +54,39 @@ function MatchSelection({ match }: { match: MatchRow }) {
   }
 
   const publish = async () => {
-    // Changer un des 10 efface les compos proposées (côté serveur, migration 033)
-    const before = [...selection.published.starters].sort().join()
-    const changed = Boolean(selection.publishedAt) && before !== [...draft.starters].sort().join()
-    if (changed && compositions.length > 0) {
-      const n = compositions.length
-      const final = compositions.some((c) => c.is_final)
+    // Les 10 changent : remplacement (1 à 4, compos gardées) ou autre équipe (compos effacées), migration 061
+    const swaps = selection.publishedAt ? replacements(selection.published.starters, draft.starters) : []
+    const n = compositions.length
+    const final = compositions.some((c) => c.is_final)
+    if (swaps && swaps.length > 0 && n > 0) {
+      if (!(await confirm({
+        title: swaps.length > 1 ? 'Remplacer ces joueurs dans les compos ?' : 'Remplacer ce joueur dans les compos ?',
+        message: (
+          <>
+            <ul className="mb-2 space-y-0.5">
+              {swaps.map((s) => (
+                <li key={s.out}><strong>{roster.nameOf(s.in)}</strong> remplace <strong>{roster.nameOf(s.out)}</strong></li>
+              ))}
+            </ul>
+            <p>
+              {n > 1 ? `Les ${n} compos sont gardées` : 'La compo est gardée'}{final ? ', compo définitive comprise' : ''} :
+              chaque entrant prend la place exacte du sortant (même équipe, même position).
+              Les votes {swaps.length > 1 ? 'des sortants' : 'du sortant'} sont retirés, ceux des autres restent.
+            </p>
+            {final && <p className="mt-1">La compo définitive est toujours là : les 10 se reverrouillent tout seuls.</p>}
+          </>
+        ),
+        confirmLabel: 'Publier le remplacement',
+      }))) return
+    }
+    if (!swaps && n > 0) {
       if (!(await confirm({
         title: 'Effacer les compos proposées ?',
         message: (
           <>
             <p>
-              Les 10 changent : {n > 1 ? `les ${n} compos proposées seront effacées` : 'la compo proposée sera effacée'},
+              Ce n’est plus un simple remplacement (plus de {MAX_REPLACEMENTS} changements, ou pas 10 titulaires) :{' '}
+              {n > 1 ? `les ${n} compos proposées seront effacées` : 'la compo proposée sera effacée'},
               avec leurs votes{final ? ', compo définitive comprise' : ''}.
             </p>
             <p className="mt-1">Si ces 10 ont déjà joué ensemble, leur compo de l’Historique sera reproposée par le système.</p>
@@ -108,7 +130,8 @@ function MatchSelection({ match }: { match: MatchRow }) {
           <StartersGrid draft={draft} editable={editable} apply={apply} statusOf={statusOf} locked={frozen}
             notice={(
               <SelectionLock locked={frozen} dirty={dirty} busy={busy} onToggle={() => void toggleLock()}
-                canToggle={me.is_admin && !locked && Boolean(selection.publishedAt)} />
+                canToggle={me.is_admin && !locked && Boolean(selection.publishedAt)}
+                fullTeam={selection.published.starters.length === MAX_STARTERS} />
             )}
             actions={editable && (
               <DraftBar dirty={dirty} savedAt={selection.savedAt} published={Boolean(selection.publishedAt)}

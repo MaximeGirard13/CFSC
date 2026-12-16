@@ -1,6 +1,7 @@
 import { ChevronDown, Info, Lock, LockOpen } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/basics'
+import { MAX_REPLACEMENTS } from '@/domain/selection'
 
 type Props = {
   locked: boolean
@@ -9,11 +10,13 @@ type Props = {
   /** Changements non enregistrés : on enregistre ou on annule avant de poser le cadenas */
   dirty: boolean
   busy: boolean
+  /** 10 titulaires publiés : sinon on ne peut pas verrouiller (migration 061) */
+  fullTeam: boolean
   onToggle: () => void
 }
 
 /** Cadenas des 10 (migration 050) : bouton pour les admins, explication repliée pour tout le monde */
-export function SelectionLock({ locked, canToggle, dirty, busy, onToggle }: Props) {
+export function SelectionLock({ locked, canToggle, dirty, busy, fullTeam, onToggle }: Props) {
   const [help, setHelp] = useState(false)
   if (!locked && !canToggle) return null
 
@@ -30,7 +33,7 @@ export function SelectionLock({ locked, canToggle, dirty, busy, onToggle }: Prop
           </p>
         )}
         {canToggle && (
-          <Button small variant="secondary" disabled={busy || (!locked && dirty)} onClick={onToggle}>
+          <Button small variant="secondary" disabled={busy || (!locked && (dirty || !fullTeam))} onClick={onToggle}>
             {locked ? <LockOpen className="size-4" /> : <Lock className="size-4" />}
             {locked ? 'Déverrouiller' : 'Verrouiller'}
           </Button>
@@ -38,6 +41,9 @@ export function SelectionLock({ locked, canToggle, dirty, busy, onToggle }: Prop
       </div>
       {canToggle && !locked && dirty && (
         <p className="text-xs text-amber-200">Enregistre ou annule tes changements avant de verrouiller.</p>
+      )}
+      {canToggle && !locked && !dirty && !fullTeam && (
+        <p className="text-xs text-amber-200">Il faut 10 titulaires publiés pour verrouiller.</p>
       )}
       <button type="button" aria-expanded={help} aria-controls="aide-cadenas" onClick={() => setHelp((h) => !h)}
         className="inline-flex items-center gap-1 text-xs font-semibold text-sky-300">
@@ -48,16 +54,22 @@ export function SelectionLock({ locked, canToggle, dirty, busy, onToggle }: Prop
         <div id="aide-cadenas" className="space-y-1 text-xs text-slate-400">
           <p>
             Le cadenas fige la liste des 10 et des remplaçants. Il se ferme tout seul dès qu’un admin choisit la
-            compo définitive. Les admins peuvent aussi le fermer ou l’ouvrir à la main, à tout moment.
+            compo définitive. Un admin peut aussi le fermer à la main dès que 10 titulaires sont publiés, et
+            l’ouvrir tant que le match n’a pas commencé.
           </p>
           <p>
-            Tant qu’il est fermé, personne ne peut changer, republier ni mettre en brouillon les 10. Les compos
-            proposées et la compo définitive restent donc en place. Un joueur qui se déclare blessé ou absent
-            pour une longue durée reste aussi dans la liste.
+            Tant qu’il est fermé, personne ne peut changer, republier ni mettre en brouillon les 10. Un joueur qui
+            se déclare blessé ou absent pour une longue durée reste aussi dans la liste.
           </p>
           <p>
-            Chacun peut toujours modifier sa dispo. S’il faut remplacer quelqu’un, un admin ouvre le cadenas,
-            fait le changement, publie, puis le referme.
+            S’il faut remplacer quelqu’un, un admin ouvre le cadenas, met le remplaçant à la place, puis publie.
+            Les compos sont gardées, compo définitive comprise : le nouveau joueur prend la place exacte de celui
+            qui sort (même équipe, même position) et les votes du joueur sortant sont retirés. Si une compo
+            définitive existe, le cadenas se referme tout seul à la publication.
+          </p>
+          <p>
+            Jusqu’à {MAX_REPLACEMENTS} remplacements à la fois. Au-delà, ou s’il n’y a plus 10 titulaires, c’est
+            une autre équipe : les compos sont effacées.
           </p>
         </div>
       )}
