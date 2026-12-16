@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/basics'
 import { Field, Input, PositionSelect, Select } from '@/components/ui/forms'
-import { useAction } from '@/components/ui/Toast'
+import { useAction, useToast } from '@/components/ui/Toast'
 import { supabase, unwrap } from '@/lib/supabase'
 import type { PlayerPosition } from '@/types/database.types'
-import { clearInviteCode } from './invite'
+import { clearInviteCode, parseInviteCode } from './invite'
 
 export type JoinInitial = {
   firstName: string; lastName: string; nickname: string; birthDate: string; position: PlayerPosition
@@ -14,18 +14,21 @@ type Claimable = { id: string; first_name: string; nickname: string | null }
 type Props = {
   initial: JoinInitial
   initialCode: string
+  /** Groupes dont la personne fait déjà partie (message adapté si elle « rejoint » l'un d'eux) */
+  memberGroupIds?: string[]
   onJoined: (groupId: string) => Promise<void>
 }
 
 /** Rejoindre un groupe avec son code d'invitation (inscription directe, sans validation) */
-export function JoinGroupForm({ initial, initialCode, onJoined }: Props) {
+export function JoinGroupForm({ initial, initialCode, memberGroupIds = [], onJoined }: Props) {
   const [form, setForm] = useState({ ...initial, code: initialCode, claimId: '', consent: false })
   const [claimable, setClaimable] = useState<Claimable[]>([])
   const { busy, run } = useAction()
+  const toast = useToast()
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
 
-  // Fiches créées d'avance par l'admin (import rapide) que la personne peut reprendre
-  const code = form.code.trim()
+  // Le champ accepte le code seul ou le lien d'invitation complet collé
+  const code = parseInviteCode(form.code)
   useEffect(() => {
     set({ claimId: '' })
     setClaimable([])
@@ -48,13 +51,14 @@ export function JoinGroupForm({ initial, initialCode, onJoined }: Props) {
       )
       clearInviteCode()
       await onJoined(groupId)
-    }, 'Bienvenue dans le groupe !')
+      toast(memberGroupIds.includes(groupId) ? 'Tu fais déjà partie de ce groupe : il est ouvert' : 'Bienvenue dans le groupe !')
+    })
   }
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="Code d’invitation" hint="Rempli automatiquement si tu as suivi le lien d’invitation.">
-        <Input required value={form.code} onChange={(e) => set({ code: e.target.value })} />
+      <Field label="Code d’invitation" hint="Colle le lien d’invitation ou juste le code (rempli automatiquement si tu as suivi le lien).">
+        <Input required autoCapitalize="none" autoCorrect="off" spellCheck={false} value={form.code} onChange={(e) => set({ code: e.target.value })} />
       </Field>
       {claimable.length > 0 && (
         <Field label="Tu es déjà dans la liste ?" hint="L’admin a déjà créé ta fiche : reprends-la pour garder ton historique.">
