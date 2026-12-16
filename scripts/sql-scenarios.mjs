@@ -405,6 +405,26 @@ export async function scenarios(t) {
   await t.as(boss, 'select set_selection_lock($1, true)', [again.id])
   t.check('061 : cadenas refermé à la main avec 10 titulaires', await isLocked(again.id))
   await unlock(again.id)
+  // 063 : titulaire blessé sans remplaçant (9 titulaires), puis un 10e ajouté = remplacement, compos gardées
+  const noSub = ten.map(swapKey).map(map2)
+  await publishAgain(noSub)
+  const hurt = noSub.find((k, i) => i > 0 && !k.startsWith('guest:') && ![bossId, memberId].includes(k))
+  const compoBefore = await t.admin('select id, team_turquoise, team_noire from compositions where match_id = $1 order by id', [again.id])
+  await t.admin('update players set is_injured = true where id = $1', [hurt])
+  const [{ n: nine }] = await t.admin(`select count(*)::int as n from selection_entries e join weekly_selections w on w.id = e.selection_id
+    where w.match_id = $1 and e.slot_type = 'starter'`, [again.id])
+  t.check('063 : blessé sans remplaçant, 9 titulaires et compos intactes', nine === 9 &&
+    (await t.admin('select 1 from compositions where match_id = $1', [again.id])).length === compoBefore.length)
+  const tenth = out // sorti au 1er remplacement, de nouveau libre
+  await publishAgain([...noSub.filter((k) => k !== hurt), tenth])
+  const compoAfter = await t.admin('select id, team_turquoise, team_noire from compositions where match_id = $1 order by id', [again.id])
+  const map3 = (k) => (k === hurt ? tenth : k)
+  t.check('063 : le 10e ajouté prend la place exacte du blessé, compos gardées',
+    compoAfter.length >= compoBefore.length && compoBefore.every((c) => {
+      const a = compoAfter.find((x) => x.id === c.id)
+      return a && a.team_turquoise.join() === c.team_turquoise.map(map3).join() && a.team_noire.join() === c.team_noire.map(map3).join()
+    }))
+  await t.admin('update players set is_injured = false where id = $1', [hurt])
   await publishAgain(ten.slice(0, 9))
   await t.rejects('061 : pas de cadenas avec 9 titulaires', boss, 'select set_selection_lock($1, true)', [again.id])
   t.check('10 changés (9 titulaires) : compos effacées, définitive comprise, avec leurs votes', (await compos()).length === 0 &&

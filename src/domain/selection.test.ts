@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { removePlayer, replacements } from './selection'
+import { removePlayer, replacements, startersBefore } from './selection'
 
 const ten = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']
 
@@ -22,5 +22,13 @@ describe('replacements (061)', () => {
     expect(replacements(ten, [...ten.slice(0, 5), 'v', 'w', 'x', 'y', 'z'])).toBeNull()
     expect(replacements(ten, ten.slice(0, 9))).toBeNull()
     expect(replacements(ten.slice(0, 9), [...ten.slice(0, 9), 'x'])).toBeNull()
+  })
+})
+
+describe('startersBefore (063)', () => {
+  it('ajoute le joueur retiré sans remplaçant, encore présent dans les compos', () => {
+    const nine = ten.slice(0, 9)
+    expect(replacements(startersBefore(nine, ten), [...nine, 'x'])).toEqual([{ out: 'j', in: 'x' }])
+    expect(startersBefore(nine, undefined)).toEqual(nine)
   })
 })
