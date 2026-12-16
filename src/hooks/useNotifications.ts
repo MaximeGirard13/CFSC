@@ -12,7 +12,7 @@ export const NOTIFICATION_LABELS: Record<ConfigurableNotification, string> = {
   selection_published: 'Les 10 sont publiés',
   composition_final: 'Compo définitive enregistrée',
   availability_opened: 'Les dispos sont ouvertes (et rappels)',
-  composition_revote: 'Les 10 ont changé : vote à nouveau pour la compo',
+  composition_revote: 'Compos ouvertes (10 verrouillés) ou à revoter',
   profile_edited: 'Un admin a modifié ma fiche',
   member_joined: 'Nouveau membre dans le groupe',
   member_left: 'Départ d’un membre',
@@ -25,6 +25,12 @@ export const ADMIN_ONLY_NOTIFICATIONS: ConfigurableNotification[] = ['member_joi
 /** Réglage de Mon compte (activé par défaut) ; la suppression du groupe passe toujours */
 export const isWanted = (prefs: PlayerRow['notification_prefs'], type: NotificationType) =>
   isAlwaysSent(type) || (prefs[type]?.push ?? true)
+
+/** Premier verrouillage des 10 : les compos s'ouvrent (migration 065, même texte dans send-push) */
+export const COMPOS_OPENED_TEXT = {
+  title: 'Les compos sont ouvertes',
+  body: 'Les 10 sont verrouillés : propose ta compo ou vote dans l’onglet Compos !',
+}
 
 export const REVOTE_TEXT = {
   title: 'Vote à nouveau pour la compo',
@@ -44,13 +50,26 @@ export function describeArchiveReminder(payload: { mvp?: unknown }) {
 export const isRestored = (p: { old?: string; new?: string; cancelled?: boolean }) =>
   !p.cancelled && Boolean(p.old && p.new) && new Date(p.old!).getTime() === new Date(p.new!).getTime()
 
-/** « Il manque X joueur(s) » sous 10 titulaires, sinon invitation à proposer des compos ; vide pour un payload ancien */
+/** « Il manque X joueur(s) » sous 10 titulaires ; à 10, les compos ouvriront au verrouillage (065) ; vide pour un payload ancien */
 export function missingStarters(starters: unknown, capacity = 10) {
   if (typeof starters !== 'number') return ''
   const left = capacity - starters
   return left > 0
     ? ` Il manque ${left} joueur${left > 1 ? 's' : ''} pour atteindre ${capacity}.`
-    : ' Pense à proposer ta compo dans l’onglet Compos !'
+    : ' Les compos ouvriront quand un admin aura verrouillé les 10.'
+}
+
+/** « Les 10 sont publiés », ou publiés et verrouillés en une fois (065) ; même texte dans send-push */
+export function describeSelectionPublished(payload: { starters?: unknown; locked?: unknown; revote?: unknown }) {
+  if (payload.locked === true) {
+    return {
+      title: 'Les 10 sont publiés et verrouillés',
+      body: payload.revote === true
+        ? 'Les 10 ont changé : les votes repartent de zéro. Vote à nouveau dans l’onglet Compos !'
+        : 'Va voir si tu es dans la liste ! Les compos sont ouvertes : propose ta compo ou vote dans l’onglet Compos.',
+    }
+  }
+  return { title: 'Les 10 sont publiés', body: `Va voir si tu es dans la liste !${missingStarters(payload.starters)}` }
 }
 
 /** « Un admin a modifié ta fiche » avec les champs modifiés (même texte dans send-push) */
@@ -69,7 +88,7 @@ export function describeNotification(n: NotificationRow, timezone: string) {
     return { title: 'Nouveau membre', body: `${n.payload.name ?? 'Quelqu’un'} a rejoint le groupe.` }
   }
   if (n.type === 'profile_edited') return describeProfileEdit(n.payload)
-  if (n.type === 'composition_revote') return REVOTE_TEXT
+  if (n.type === 'composition_revote') return n.payload.opened === true ? COMPOS_OPENED_TEXT : REVOTE_TEXT
   if (n.type === 'archive_reminder') return describeArchiveReminder(n.payload)
   if (n.type === 'member_left') {
     return { title: 'Départ d’un membre', body: `${n.payload.name ?? 'Un membre'} a quitté le groupe.` }
@@ -98,9 +117,7 @@ export function describeNotification(n: NotificationRow, timezone: string) {
       body: `Dis si tu viens au match du ${when(n.payload.scheduled_at)}.`,
     }
   }
-  if (n.type === 'selection_published') {
-    return { title: 'Les 10 sont publiés', body: `Va voir si tu es dans la liste !${missingStarters(n.payload.starters)}` }
-  }
+  if (n.type === 'selection_published') return describeSelectionPublished(n.payload)
   return { title: 'Compo définitive', body: `« ${n.payload.title ?? ''} » a été retenue.` }
 }
 

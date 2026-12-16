@@ -83,6 +83,9 @@ export function LineupEditor({ starters, remaining = null, onPropose, existing =
       </button>
       {help && (
         <p id="aide-compo" className="mb-2 text-xs text-slate-400">
+          Les compos sont ouvertes parce qu’un admin a verrouillé les 10. S’il les rouvre pour remplacer un
+          joueur, les compos restent (le nouveau prend sa place) mais les votes repartent de zéro, et tu seras
+          prévenu quand ils seront de nouveau verrouillés.
           Glisse un joueur sur un autre, ou touche-les l’un après l’autre. Une nouvelle compo démarre à 0 vote,
           y compris le tien. Si ta répartition a déjà été proposée, tu votes pour elle au lieu d’en créer une nouvelle.
           Une fois la compo définitive choisie, un admin pourra encore inverser les couleurs des maillots.

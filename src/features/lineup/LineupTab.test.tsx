@@ -33,8 +33,9 @@ function compo(id: string, over: Partial<Composition> = {}): Composition {
   }
 }
 
-function mockHooks(compositions: Composition[], starters = ten) {
-  hooks.selection = { loading: false, published: { starters, substitutes: [] } }
+function mockHooks(compositions: Composition[], starters = ten,
+  lockedAt: string | null = starters.length === 10 ? '2026-12-14T09:00:00Z' : null) {
+  hooks.selection = { loading: false, published: { starters, substitutes: [] }, lockedAt }
   const api = {
     loading: false,
     compositions,
@@ -77,8 +78,18 @@ describe('Compos : avant la compo définitive', () => {
   it('ouvre l’éditeur seulement quand les 10 sont publiés', () => {
     mockHooks([], ten.slice(0, 8))
     renderTab()
-    expect(screen.getByText(/Il faut que les 10 soient publiés .*8\/10/)).toBeTruthy()
+    expect(screen.getByText(/complets et verrouillés .*8\/10/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Proposer' })).toBeNull()
+  })
+
+  it('065 : 10 publiés mais pas verrouillés, compos visibles sans vote ni définitive', () => {
+    mockHooks([compo('a')], ten, null)
+    renderTab()
+    expect(screen.getByText(/Les compos s’ouvrent quand un admin verrouille les 10/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Proposer' })).toBeNull()
+    const c = within(card('Compo a'))
+    expect(c.queryByRole('button', { name: /Voter/ })).toBeNull()
+    expect(c.queryByRole('button', { name: /Compo définitive/ })).toBeNull()
   })
 
   it('montre le maillot de chaque équipe dans l’éditeur et sur les compos', () => {

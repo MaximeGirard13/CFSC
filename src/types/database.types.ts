@@ -138,6 +138,10 @@ export type NotificationRow = {
     admin?: string; fields?: string[]
     /** Rappel d'archivage (064) : vote de l'homme du match activé pour ce match */
     mvp?: boolean
+    /** Les 10 publiés et verrouillés en une fois, après un remplacement ou non (065) */
+    locked?: boolean; revote?: boolean
+    /** Premier verrouillage des 10 : les compos sont ouvertes (065) */
+    opened?: boolean
   }
   recipient_ids: string[] | null
   created_at: string
@@ -220,6 +224,8 @@ export type Database = {
       publish_selection: Fn<{
         p_match_id: string
         p_entries: { slot_type: SlotType; player_id: string | null; guest_name: string | null }[]
+        /** Publier et verrouiller en une fois (migration 065, 10 titulaires) */
+        p_lock?: boolean
       }, null>
       save_selection_draft: Fn<{ p_match_id: string; p_entries: DraftEntry[] }, null>
       discard_selection_draft: Fn<{ p_match_id: string }, null>

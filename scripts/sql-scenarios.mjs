@@ -182,6 +182,9 @@ export async function scenarios(t) {
 
   const teams = [ids.slice(0, 5), ids.slice(5, 10)].map((x) => JSON.stringify(x))
   const propose = 'select propose_composition($1, $2, $3) as r'
+  // 065 : les compos s'ouvrent au verrouillage des 10
+  await t.rejects('065 : pas de compo tant que les 10 ne sont pas verrouillés', member, propose, [match.id, ...teams])
+  await t.as(boss, 'select set_selection_lock($1, true)', [match.id])
   const [first] = await t.as(member, propose, [match.id, ...teams])
   const [second] = await t.as(boss, propose, [match.id, ...teams])
   t.check('anti-doublon : même compo = vote', second.r.duplicate && second.r.id === first.r.id)
@@ -215,8 +218,7 @@ export async function scenarios(t) {
   // 051 : la compo définitive verrouille les 10 ; on rouvre pour la suite des scénarios
   const isLocked = async (mid) => (await t.admin('select locked_at from weekly_selections where match_id = $1', [mid]))[0]?.locked_at != null
   const unlock = (mid) => t.as(boss, 'select set_selection_lock($1, false)', [mid])
-  t.check('compo définitive : les 10 se verrouillent tout seuls', await isLocked(match.id))
-  await unlock(match.id)
+  t.check('compo définitive : les 10 restent verrouillés', await isLocked(match.id))
 
   // Compo définitive : votes et propositions fermés, annulable par un admin
   const removeVote = 'delete from composition_votes where composition_id = $1 and player_id = $2 returning 1'
@@ -297,7 +299,8 @@ export async function scenarios(t) {
     !fixed.noire.some((p) => p.key === ids[5]) && fixed.score_turquoise === 5)
   t.check('votes du joueur retiré supprimés', (await t.admin('select * from mvp_votes')).length === 0)
   t.check('notifications créées', types.join() ===
-    'availability_opened,match_rescheduled,selection_published,composition_final'.split(',').sort().join())
+    // 065 : « compos ouvertes » au verrouillage ; le fil ne garde que les 5 dernières (l'ouverture des dispos est sortie)
+    'composition_revote,match_rescheduled,selection_published,composition_final'.split(',').sort().join())
 
   // Mêmes 10 qu'un match archivé : sa compo est proposée par le système, une seule fois
   await t.admin('update players set is_injured = false where id = $1', [starter])
@@ -332,6 +335,16 @@ export async function scenarios(t) {
   t.check('compo système : ne compte pas dans la limite de 3', (await t.admin(
     'select count(*)::int as n from compositions where match_id = $1 and author_player_id is not null', [again.id]))[0].n === 0)
   t.check('compo système : une seule fois', (await t.as(boss, suggest, [again.id]))[0].n === 0)
+  await t.rejects('065 : compo système visible, mais vote fermé tant que les 10 ne sont pas verrouillés', member,
+    'insert into composition_votes (composition_id, player_id) values ($1, $2)', [system[0].id, memberId])
+  await t.as(boss, 'select set_selection_lock($1, true)', [again.id])
+  const opened = await t.admin(`select recipient_ids from notifications_feed where match_id = $1 and type = 'composition_revote' and payload->>'opened' = 'true'`, [again.id])
+  t.check('065 : 1er verrouillage, les joueurs du match sont prévenus que les compos sont ouvertes',
+    opened.length === 1 && opened[0].recipient_ids.includes(memberId))
+  await unlock(again.id)
+  await t.as(boss, 'select set_selection_lock($1, true)', [again.id])
+  t.check('065 : reverrouiller les mêmes 10 ne renvoie pas l’annonce',
+    (await t.admin(`select 1 from notifications_feed where match_id = $1 and payload->>'opened' = 'true'`, [again.id])).length === 1)
   const [dupSystem] = await t.as(member, propose, [again.id, ...pastTeams.map((x) => JSON.stringify(x))])
   t.check('compo système : la reproposer = voter pour elle', dupSystem.r.duplicate && dupSystem.r.id === system[0].id)
   await t.as(boss, 'delete from compositions where id = $1', [system[0].id])
@@ -348,10 +361,14 @@ export async function scenarios(t) {
   const swappedTeams = [[pastTeams[1][0], ...pastTeams[0].slice(1)], [pastTeams[0][0], ...pastTeams[1].slice(1)]]
   const [mineAgain] = await t.as(member, propose, [again.id, ...swappedTeams.map((x) => JSON.stringify(x))])
   await t.as(member, 'insert into composition_votes (composition_id, player_id) values ($1, $2)', [mineAgain.r.id, memberId])
+  await unlock(again.id)
   await publishAgain([...pastTeams[1], ...pastTeams[0]].reverse())
   t.check('republier les mêmes 10 : compos et votes gardés', (await compos()).length === 2 &&
     (await t.admin('select 1 from composition_votes v join compositions c on c.id = v.composition_id where c.match_id = $1', [again.id])).length === 1)
   const [systemNow] = (await compos()).filter((c) => c.is_system)
+  await t.rejects('065 : pas de compo définitive tant que les 10 ne sont pas verrouillés', boss,
+    'select set_final_composition($1)', [systemNow.id])
+  await t.as(boss, 'select set_selection_lock($1, true)', [again.id])
   await t.as(boss, 'select set_final_composition($1)', [systemNow.id])
   await unlock(again.id)
   const invert = 'select invert_final_composition($1)'
@@ -395,7 +412,8 @@ export async function scenarios(t) {
   t.check('062 : remplacement, tous les votes remis à zéro',
     (await voteOf(out)).length === 0 && (await voteOf(stayer)).length === 0)
   t.check('062 : après remplacement, les 10 restent ouverts', !(await isLocked(again.id)))
-  const revotes = () => t.admin(`select recipient_ids from notifications_feed where match_id = $1 and type = 'composition_revote'`, [again.id])
+  const revotes = () => t.admin(`select recipient_ids from notifications_feed where match_id = $1 and type = 'composition_revote'
+    and payload->>'opened' is null`, [again.id])
   t.check('062 : pas de demande de revote tant que le cadenas est ouvert', (await revotes()).length === 0)
   await t.as(boss, 'select set_selection_lock($1, true)', [again.id])
   const [revote] = await revotes()
@@ -441,12 +459,42 @@ export async function scenarios(t) {
       return a && a.team_turquoise.join() === c.team_turquoise.map(map3).join() && a.team_noire.join() === c.team_noire.map(map3).join()
     }))
   await t.admin('update players set is_injured = false where id = $1', [hurt])
-  await publishAgain(ten.slice(0, 9))
+  // 065 : publier les 10 incomplets garde les compos, la place du sortant attend le joueur ajouté
+  const curTen = [...noSub.filter((k) => k !== hurt), tenth]
+  const leftOut = curTen[9]
+  const keptBefore = await t.admin('select id, team_turquoise, team_noire from compositions where match_id = $1 order by id', [again.id])
+  await t.as(boss, 'select set_selection_lock($1, true)', [again.id])
+  await t.as(boss, 'select set_final_composition($1)', [keptBefore[0].id])
+  await unlock(again.id)
+  await publishAgain(curTen.slice(0, 9))
   await t.rejects('061 : pas de cadenas avec 9 titulaires', boss, 'select set_selection_lock($1, true)', [again.id])
-  t.check('10 changés (9 titulaires) : compos effacées, définitive comprise, avec leurs votes', (await compos()).length === 0 &&
-    (await t.admin('select 1 from composition_votes v join compositions c on c.id = v.composition_id where c.match_id = $1', [again.id])).length === 0)
-  await publishAgain(ten)
+  const keptAfter = await t.admin('select id, team_turquoise, team_noire, is_final from compositions where match_id = $1 order by id', [again.id])
+  t.check('065 : 9 titulaires publiés, compos gardées telles quelles', keptAfter.length === keptBefore.length &&
+    keptAfter.every((c, i) => c.id === keptBefore[i].id && c.team_turquoise.join() === keptBefore[i].team_turquoise.join() &&
+      c.team_noire.join() === keptBefore[i].team_noire.join()))
+  t.check('065 : 9 titulaires publiés, définitive annulée, votes à zéro, revote en attente', !keptAfter.some((c) => c.is_final) &&
+    (await t.admin('select 1 from composition_votes v join compositions c on c.id = v.composition_id where c.match_id = $1', [again.id])).length === 0 &&
+    (await t.admin('select revote_pending from weekly_selections where match_id = $1', [again.id]))[0].revote_pending === true)
+  await t.rejects('065 : pas de vote tant que les 10 ne sont pas verrouillés', member,
+    'insert into composition_votes (composition_id, player_id) values ($1, $2)', [keptAfter[0].id, memberId])
+  const filler = hurt // guéri, de nouveau libre
+  await publishAgain([...curTen.slice(0, 9), filler])
+  const filled = await t.admin('select id, team_turquoise, team_noire from compositions where match_id = $1 order by id', [again.id])
+  const map4 = (k) => (k === leftOut ? filler : k)
+  t.check('065 : le 10e ajouté reprend la place laissée vide dans chaque compo', filled.length === keptBefore.length &&
+    filled.every((c, i) => c.team_turquoise.join() === keptBefore[i].team_turquoise.map(map4).join() &&
+      c.team_noire.join() === keptBefore[i].team_noire.map(map4).join()))
+  // Publier et verrouiller en une fois : une seule notification, les compos s'ouvrent
+  const revotesBefore = (await t.admin(`select 1 from notifications_feed where match_id = $1 and type = 'composition_revote'`, [again.id])).length
+  await t.rejects('065 : publier et verrouiller demande 10 titulaires', boss, 'select publish_selection($1, $2, true)',
+    [again.id, JSON.stringify(ten.slice(0, 9).map(asEntry))])
+  await t.as(boss, 'select publish_selection($1, $2, true)', [again.id, JSON.stringify(ten.map(asEntry))])
+  const lockedFeed = await t.admin('select type, payload from notifications_feed where match_id = $1 order by created_at desc, id desc', [again.id])
+  t.check('065 : publier et verrouiller = verrouillé, une seule notification « publiés et verrouillés »',
+    (await isLocked(again.id)) && lockedFeed[0].type === 'selection_published' && lockedFeed[0].payload.locked === true &&
+    lockedFeed.filter((n) => n.type === 'composition_revote').length === revotesBefore)
   const [mine5] = await t.as(member, propose, [again.id, ...swappedTeams.map((x) => JSON.stringify(x))])
+  await unlock(again.id)
   await publishAgain([...ten.slice(0, 5), ...outsiders.slice(0, 5)])
   t.check('061 : 5 changements = autre équipe, compos effacées', Boolean(mine5) && (await compos()).length === 0)
   const [{ scheduled_at: againAt }] = await t.admin('select scheduled_at from matches where id = $1', [again.id])
@@ -460,6 +508,16 @@ export async function scenarios(t) {
   await publishAgain([...pastTeams[0], ...pastTeams[1]])
   const backAgain = await compos()
   t.check('retour aux 10 d’un match archivé : compo du système reproposée', backAgain.length === 1 && backAgain[0].is_system && !backAgain[0].is_final)
+  // 065 : publier une liste vide = vider les 10 (réinitialiser), sans notification
+  await t.admin('delete from notifications_feed where match_id = $1', [again.id])
+  await t.as(boss, 'select set_selection_lock($1, true)', [again.id])
+  await t.rejects('065 : vider les 10 verrouillés refusé', boss, 'select publish_selection($1, $2)', [again.id, '[]'])
+  await unlock(again.id)
+  await t.as(boss, 'select publish_selection($1, $2)', [again.id, '[]'])
+  t.check('065 : liste vide = 10 vidés (pas encore publiés), compos effacées, personne prévenu',
+    (await t.admin('select 1 from weekly_selections where match_id = $1', [again.id])).length === 0 &&
+    (await compos()).length === 0 &&
+    (await t.admin('select 1 from notifications_feed where match_id = $1', [again.id])).length === 0)
   await t.admin('delete from notifications_feed where match_id = $1', [again.id])
   await t.admin('delete from matches where id in ($1, $2)', [again.id, older.id])
 

@@ -42,7 +42,7 @@ const missingStarters = (starters: unknown, capacity = 10) => {
   const left = capacity - starters
   return left > 0
     ? ` Il manque ${left} joueur${left > 1 ? 's' : ''} pour atteindre ${capacity}.`
-    : ' Pense à proposer ta compo dans l’onglet Compos !'
+    : ' Les compos ouvriront quand un admin aura verrouillé les 10.'
 }
 
 /** Mêmes textes que dans l'appli (describeNotification) */
@@ -57,7 +57,13 @@ function describe(record: NotificationRecord, timeZone: string) {
           payload.mvp === true ? ' pour ouvrir le vote de l’homme du match, jusqu’à minuit' : ''}.`,
       }
     case 'composition_revote':
-      // Même texte que REVOTE_TEXT dans l'appli
+      // Mêmes textes que COMPOS_OPENED_TEXT et REVOTE_TEXT dans l'appli
+      if (payload.opened === true) {
+        return {
+          title: 'Les compos sont ouvertes',
+          body: 'Les 10 sont verrouillés : propose ta compo ou vote dans l’onglet Compos !',
+        }
+      }
       return {
         title: 'Vote à nouveau pour la compo',
         body: 'Les 10 ont changé après un remplacement : les votes repartent de zéro. Choisis ta compo dans l’onglet Compos !',
@@ -97,6 +103,15 @@ function describe(record: NotificationRecord, timeZone: string) {
       }
       return { title: 'Les dispos sont ouvertes', body: `Dis si tu viens au match du ${when(payload.scheduled_at, timeZone)}.` }
     case 'selection_published':
+      // Même texte que describeSelectionPublished dans l'appli
+      if (payload.locked === true) {
+        return {
+          title: 'Les 10 sont publiés et verrouillés',
+          body: payload.revote === true
+            ? 'Les 10 ont changé : les votes repartent de zéro. Vote à nouveau dans l’onglet Compos !'
+            : 'Va voir si tu es dans la liste ! Les compos sont ouvertes : propose ta compo ou vote dans l’onglet Compos.',
+        }
+      }
       return { title: 'Les 10 sont publiés', body: `Va voir si tu es dans la liste !${missingStarters(payload.starters)}` }
     default:
       return { title: 'Compo définitive', body: `« ${String(payload.title ?? '')} » a été retenue.` }

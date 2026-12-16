@@ -25,7 +25,7 @@ describe('Préférences de notification', () => {
     // Match, 10 publiés, compo définitive, dispos, revote, fiche modifiée
     expect(screen.getAllByRole('switch')).toHaveLength(6)
     expect(screen.getByRole('switch', { name: 'Un admin a modifié ma fiche' })).toBeTruthy()
-    expect(screen.getByRole('switch', { name: 'Les 10 ont changé : vote à nouveau pour la compo' })).toBeTruthy()
+    expect(screen.getByRole('switch', { name: 'Compos ouvertes (10 verrouillés) ou à revoter' })).toBeTruthy()
   })
 
   it('« Nouveau membre » et « Départ » : réglages montrés aux admins seulement, activés par défaut', () => {
