@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router'
 import { Tabs } from '@/components/ui/Tabs'
 import { MemberList } from '@/features/group/MemberList'
+import { DeleteGroupCard } from '@/features/profile/DeleteGroupCard'
 import { BulkImport } from './BulkImport'
 import { GdprDashboard } from './GdprDashboard'
 import { GroupSettings } from './GroupSettings'
@@ -39,7 +40,13 @@ export default function AdminScreen() {
       )}
       {tab === 'match' && <MatchAdmin />}
       {tab === 'gdpr' && <GdprDashboard />}
-      {tab === 'settings' && <GroupSettings />}
+      {tab === 'settings' && (
+        <>
+          <GroupSettings />
+          {/* Tout en bas : visible du seul administrateur principal (et du président s'il est admin) */}
+          <DeleteGroupCard />
+        </>
+      )}
     </>
   )
 }

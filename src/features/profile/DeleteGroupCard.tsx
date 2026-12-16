@@ -29,7 +29,7 @@ export function DeleteGroupCard() {
       if (ok) await refreshSession()
     }
     return (
-      <Card title="Supprimer le groupe">
+      <Card title="Zone de danger : supprimer le groupe">
         <p className="mb-3 text-sm text-rose-200">
           Suppression prévue le {formatLongDate(group.deletion_scheduled_for!, timezone)}. Tu peux encore l’annuler
           jusque-là : tout redeviendra normal.
@@ -61,7 +61,7 @@ export function DeleteGroupCard() {
   }
 
   return (
-    <Card title="Supprimer le groupe">
+    <Card title="Zone de danger : supprimer le groupe">
       <p className="mb-3 flex gap-2 text-sm text-slate-300">
         <Trash2 className="mt-0.5 size-4 shrink-0 text-rose-400" aria-hidden />
         Réservé au président et à l’administrateur principal. Le groupe est effacé 30 jours après la demande ;
