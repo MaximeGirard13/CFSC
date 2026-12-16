@@ -20,7 +20,9 @@ const ids = Array.from({ length: 12 }, (_, i) => `p${i + 1}`)
 const players = ids.map((id) => player(id))
 const user = userEvent.setup()
 
-function mockSelection(over: { published?: Draft; saved?: Draft | null; publishedAt?: string; savedAt?: string } = {}) {
+function mockSelection(over: {
+  published?: Draft; saved?: Draft | null; publishedAt?: string; savedAt?: string; lockedAt?: string | null
+} = {}) {
   const api = {
     loading: false,
     published: emptyDraft,
@@ -30,6 +32,8 @@ function mockSelection(over: { published?: Draft; saved?: Draft | null; publishe
     publish: vi.fn(async () => {}),
     saveDraft: vi.fn(async () => {}),
     discardDraft: vi.fn(async () => {}),
+    lockedAt: null,
+    setLocked: vi.fn(async () => {}),
     ...over,
   }
   selection.current = api
@@ -272,5 +276,54 @@ describe('Sélection des 10 : admin', () => {
     render(<SelectionTab />)
     expect(screen.queryByRole('button', { name: 'Retirer' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Publier' })).toBeNull()
+  })
+})
+
+describe('Cadenas des 10', () => {
+  const published = { starters: ids.slice(0, 10), substitutes: ['p11'] }
+
+  it('admin : verrouille les 10 publiés, avec une explication repliée', async () => {
+    const api = mockSelection({ published, publishedAt: '2026-12-14T09:00:00Z' })
+    render(<SelectionTab />)
+    expect(screen.queryByText(/fige la liste des 10/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: /À quoi sert le cadenas/ }))
+    expect(screen.getByText(/fige la liste des 10/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Verrouiller' }))
+    expect(api.setLocked).toHaveBeenCalledWith(true)
+  })
+
+  it('admin : verrouillé, plus aucun bouton d’édition mais déverrouillable', async () => {
+    const api = mockSelection({ published, publishedAt: '2026-12-14T09:00:00Z', lockedAt: '2026-12-15T09:00:00Z',
+      saved: { starters: ids.slice(0, 3), substitutes: [] }, savedAt: '2026-12-15T08:00:00Z' })
+    render(<SelectionTab />)
+    expect(screen.getByText('Les 10 sont verrouillés')).toBeTruthy()
+    // La version publiée est affichée, pas le brouillon
+    expect(within(startersCard()).getByText('10/10')).toBeTruthy()
+    expect(within(row(startersCard(), 'P1')).queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Publier' })).toBeNull()
+    expect(within(subsCard()).queryByRole('button')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Déverrouiller' }))
+    expect(api.setLocked).toHaveBeenCalledWith(false)
+  })
+
+  it('admin : pas de cadenas tant que les 10 ne sont pas publiés', () => {
+    mockSelection()
+    render(<SelectionTab />)
+    expect(screen.queryByRole('button', { name: 'Verrouiller' })).toBeNull()
+  })
+
+  it('membre : voit que les 10 sont verrouillés, sans bouton', () => {
+    setApp({ me: me({ is_admin: false }), roster: roster(players) })
+    mockSelection({ published, publishedAt: '2026-12-14T09:00:00Z', lockedAt: '2026-12-15T09:00:00Z' })
+    render(<SelectionTab />)
+    expect(screen.getByText('Les 10 sont verrouillés')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /errouiller/ })).toBeNull()
+  })
+
+  it('membre : rien sur le cadenas quand c’est ouvert', () => {
+    setApp({ me: me({ is_admin: false }), roster: roster(players) })
+    mockSelection({ published, publishedAt: '2026-12-14T09:00:00Z' })
+    render(<SelectionTab />)
+    expect(screen.queryByText(/cadenas/)).toBeNull()
   })
 })

@@ -1,18 +1,29 @@
 import type { ReactNode } from 'react'
-import { ArrowDown, X } from 'lucide-react'
+import { ArrowDown, Lock, X } from 'lucide-react'
 import { Badge, Card, Photo } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
 import { demote, isGuest, MAX_STARTERS, removePlayer } from '@/domain/selection'
 import type { SelectionProps } from './types'
 
-/** `actions` : encart de publication de l'admin, affiché au bas de la carte, sous la grille */
-export function StartersGrid({ draft, editable, apply, statusOf, actions }: SelectionProps & { actions?: ReactNode }) {
+/**
+ * `notice` : cadenas, en haut de la carte, au-dessus de la grille.
+ * `actions` : encart de publication de l'admin, affiché au bas de la carte, sous la grille.
+ */
+export function StartersGrid({ draft, editable, apply, statusOf, locked, notice, actions }: SelectionProps & {
+  locked?: boolean; notice?: ReactNode; actions?: ReactNode
+}) {
   const { me, roster } = useApp()
   const slots = Array.from({ length: MAX_STARTERS }, (_, i) => draft.starters[i])
   const iconButton = 'rounded-lg p-1.5 text-slate-400 hover:bg-slate-700'
 
   return (
-    <Card title="Les 10" action={<Badge tone={draft.starters.length === 10 ? 'emerald' : 'amber'}>{draft.starters.length}/10</Badge>}>
+    <Card title="Les 10" action={
+      <span className="flex items-center gap-2">
+        {locked && <Lock className="size-4 text-amber-300" aria-label="Verrouillés" />}
+        <Badge tone={draft.starters.length === 10 ? 'emerald' : 'amber'}>{draft.starters.length}/10</Badge>
+      </span>
+    }>
+      {notice}
       <ol className="grid grid-cols-2 gap-2">
         {slots.map((key, i) => (
           <li key={key ?? `empty-${i}`} className={`flex min-h-14 items-center gap-2 rounded-xl px-2 text-sm ${
