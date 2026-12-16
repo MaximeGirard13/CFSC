@@ -6,7 +6,6 @@ import { useApp } from '@/context/AppContext'
 import { removeAvatarFile } from '@/lib/avatars'
 import { squareJpeg } from '@/lib/images'
 import { supabase, unwrap } from '@/lib/supabase'
-import { displayName } from '@/hooks/usePlayers'
 
 /** Ma photo de profil : visible des membres du groupe uniquement (stockage privé) */
 export function ProfilePhoto() {
@@ -42,7 +41,7 @@ export function ProfilePhoto() {
   return (
     <Card title="Ma photo">
       <div className="flex items-center gap-4">
-        <Avatar size="lg" name={displayName(me)} src={roster.avatarOf(me.id)} president={me.is_president} />
+        <Avatar size="lg" {...roster.avatarInfo(me.id)} />
         <div className="flex flex-1 flex-col items-start gap-2">
           <input ref={input} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
           <Button small variant="secondary" disabled={busy} onClick={() => input.current?.click()}>

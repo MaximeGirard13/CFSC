@@ -1,6 +1,6 @@
 import { ArrowLeftRight, Bot, History, Star, ThumbsUp, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
-import { Badge, Button, Card, Photo } from '@/components/ui/basics'
+import { Badge, Button, Card, Avatar } from '@/components/ui/basics'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { Jersey } from '@/components/ui/Jersey'
 import { useAction } from '@/components/ui/Toast'
@@ -108,7 +108,7 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
             </li>
             {keys.map((key) => (
               <li key={key} className="flex items-center gap-1.5">
-                <Photo src={roster.photoOf(key)} president={roster.isPresident(key)} className="size-5" />
+                <Avatar {...roster.avatarInfo(key)} size="xs" />
                 <span className="truncate">{roster.nameOf(key)}</span>
               </li>
             ))}
