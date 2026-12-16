@@ -697,6 +697,22 @@ export async function scenarios(t) {
   await t.as(member, `update groups set contact_email = 'pirate@example.com' where id = $1`, [GROUP])
   t.check('contact éditeur : réservé aux admins', (await contact()) === 'contact@five.example')
   await t.rejects('contact éditeur : email invalide refusé', boss, `update groups set contact_email = 'pas un email' where id = $1`, [GROUP])
+  // 053 : seul l'éditeur (admin principal) change l'adresse ; les autres admins non, même via l'API
+  await t.admin(`insert into players (group_id, first_name, email, is_admin) values ($1, 'Coadmin', 'coadmin@example.com', true)`, [GROUP])
+  const coadmin = await signUp('coadmin@example.com')
+  const coadminId = await playerOf(coadmin)
+  await t.rejects('contact éditeur : admin ordinaire ne peut pas le changer', coadmin,
+    `update groups set contact_email = 'autre@five.example' where id = $1`, [GROUP])
+  await t.rejects('contact éditeur : admin ordinaire ne peut pas l’effacer', coadmin,
+    `update groups set contact_email = null where id = $1`, [GROUP])
+  await t.as(coadmin, `update groups set name = name, contact_email = 'contact@five.example' where id = $1`, [GROUP])
+  t.check('contact éditeur : admin ordinaire enregistre ses réglages sans toucher au contact',
+    (await contact()) === 'contact@five.example')
+  await t.admin('update players set is_admin = false where id = $1', [coadminId])
+  await t.as(boss, `update groups set contact_email = 'editeur@five.example' where id = $1`, [GROUP])
+  t.check('contact éditeur : l’admin principal le modifie', (await contact()) === 'editeur@five.example')
+  await t.admin(`update groups set contact_email = 'contact@five.example' where id = $1`, [GROUP])
+  t.check('contact éditeur : la maintenance serveur peut le corriger', (await contact()) === 'contact@five.example')
 
   // Annuler puis rétablir un match : dispos conservées, groupe prévenu des deux changements
   const [{ farWeek }] = await t.admin(`select (date_trunc('week', now())::date + 58) as "farWeek"`)
