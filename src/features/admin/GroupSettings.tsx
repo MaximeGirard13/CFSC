@@ -6,7 +6,7 @@ import { useApp } from '@/context/AppContext'
 import { canEditEditorContact, isContactEmail } from '@/domain/contact'
 import { matchSlots, MAX_MATCHES_PER_WEEK } from '@/domain/matchSlots'
 import { MAX_DAYS_BEFORE } from '@/domain/opening'
-import { refreshEditorContact } from '@/hooks/useEditorContact'
+import { refreshEditorContact, useEditorContact } from '@/hooks/useEditorContact'
 import { AddressAutocomplete } from '@/features/route-weather/AddressAutocomplete'
 import { supabase, unwrap } from '@/lib/supabase'
 import type { MatchSlot } from '@/types/database.types'
@@ -16,8 +16,13 @@ const WEEKDAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', '
 
 export function GroupSettings() {
   const { group, me, refreshSession } = useApp()
-  // 053 : seul l'éditeur (administrateur principal) modifie le contact ; les autres le voient en lecture seule
+  // 054 : adresse universelle (toute l'appli, tous les groupes) ; seul l'éditeur (administrateur principal)
+  // la modifie, les autres admins la voient en lecture seule
   const contactEditable = canEditEditorContact(me)
+  const currentContact = useEditorContact()
+  // null = pas touché : on affiche l'adresse en vigueur, chargée en arrière-plan
+  const [contactDraft, setContactDraft] = useState<string | null>(null)
+  const contactValue = contactDraft ?? currentContact ?? ''
   const [form, setForm] = useState({
     name: group.name,
     venue_name: group.venue_name,
@@ -32,7 +37,6 @@ export function GroupSettings() {
     default_open_time: group.default_open_time.slice(0, 5),
     mvp_vote_enabled: group.mvp_vote_enabled,
     video_share_url: group.video_share_url ?? '',
-    contact_email: group.contact_email ?? '',
     short_name: group.short_name ?? '',
   })
   // Matchs 2 et 3 : gardés même si le maximum baisse, pour les retrouver s'il remonte
@@ -65,16 +69,21 @@ export function GroupSettings() {
     event.preventDefault()
     void run(async () => {
       const video_share_url = form.video_share_url.trim() || null
-      const contact_email = form.contact_email.trim() || null
-      const { short_name, contact_email: _contact, ...rest } = form
-      // Contact envoyé par l'éditeur seul : les autres admins n'écrasent jamais une adresse changée entre-temps
-      const contact = contactEditable ? { contact_email } : {}
+      const { short_name, ...rest } = form
+      // Contact envoyé par l'éditeur seul, et seulement s'il l'a changé
+      const contact_email = contactDraft?.trim().toLowerCase() ?? ''
+      const contactChanged = contactEditable && contactDraft !== null && contact_email !== (currentContact ?? '')
       // Sans la migration 041, la colonne short_name n'existe pas encore : on ne l'envoie pas
       const abbr = 'short_name' in group ? { short_name: short_name.trim() || null } : {}
-      if (contactEditable && contact_email && !isContactEmail(contact_email)) throw new Error('Adresse email de contact invalide')
+      if (contactChanged && !contact_email) throw new Error('L’adresse de contact de l’éditeur est obligatoire')
+      if (contactChanged && !isContactEmail(contact_email)) throw new Error('Adresse email de contact invalide')
       // Sans la migration 038, la colonne extra_matches n'existe pas encore : on ne l'envoie pas
       const slots = 'extra_matches' in group ? { extra_matches: extra } : {}
-      await unwrap(supabase.from('groups').update({ ...rest, ...slots, ...abbr, ...contact, video_share_url }).eq('id', group.id))
+      await unwrap(supabase.from('groups').update({ ...rest, ...slots, ...abbr, video_share_url }).eq('id', group.id))
+      if (contactChanged) {
+        await unwrap(supabase.rpc('set_editor_contact_email', { p_email: contact_email }))
+        setContactDraft(null)
+      }
       await Promise.all([refreshSession(), refreshEditorContact()])
     }, 'Réglages enregistrés')
   }
@@ -132,11 +141,11 @@ export function GroupSettings() {
         {contactEditable ? (
           <>
             <Field label="Email de contact"
-              hint="Adresse PUBLIQUE : affichée dans les mentions légales, la charte, le pied de page et Mon compte, même pour les visiteurs non connectés. Utilise de préférence une adresse dédiée (alias), pas ton adresse personnelle.">
+              hint="Adresse PUBLIQUE et UNIQUE pour toute l’application : la changer la change pour tous les groupes (mentions légales, charte, pied de page, Mon compte, visiteurs non connectés). Utilise de préférence une adresse dédiée, pas ton adresse personnelle.">
               <Input type="email" inputMode="email" autoComplete="off" placeholder="contact@exemple.fr" maxLength={254}
-                value={form.contact_email} onChange={(e) => set({ contact_email: e.target.value })} />
+                value={contactValue} onChange={(e) => setContactDraft(e.target.value)} />
             </Field>
-            {!form.contact_email.trim() && (
+            {currentContact !== undefined && !contactValue.trim() && (
               <p className="mt-2 text-xs text-amber-300">
                 Aucune adresse renseignée : personne ne peut contacter l’éditeur. La loi (LCEN, RGPD) impose un moyen de contact direct.
               </p>
@@ -144,8 +153,9 @@ export function GroupSettings() {
           </>
         ) : (
           <Field label="Email de contact"
-            hint="Adresse publique (mentions légales, charte, pied de page, Mon compte). Seul l’éditeur peut modifier cette adresse.">
-            <Input type="text" readOnly disabled aria-label="Email de contact (lecture seule)" value={form.contact_email || 'Pas encore renseignée'} />
+            hint="Adresse publique, la même pour tous les groupes (mentions légales, charte, pied de page, Mon compte). Seul l’éditeur peut modifier cette adresse.">
+            <Input type="text" readOnly disabled aria-label="Email de contact (lecture seule)"
+              value={currentContact === undefined ? 'Chargement…' : currentContact || 'Pas encore renseignée'} />
           </Field>
         )}
       </Card>
