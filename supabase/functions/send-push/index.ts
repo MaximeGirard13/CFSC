@@ -15,7 +15,7 @@ type NotificationRecord = {
   id: string
   group_id: string
   match_id?: string | null
-  type: 'match_rescheduled' | 'selection_published' | 'composition_final' | 'availability_opened' | 'group_deletion' | 'member_left'
+  type: 'match_rescheduled' | 'selection_published' | 'composition_final' | 'availability_opened' | 'group_deletion' | 'member_left' | 'member_joined'
   payload: Record<string, unknown>
   /** Destinataires (ex. joueurs cochés en mode Sélection) ; absent = tout le groupe */
   recipient_ids?: string[] | null
@@ -49,6 +49,8 @@ const missingStarters = (starters: unknown, capacity = 10) => {
 function describe(record: NotificationRecord, timeZone: string) {
   const { payload } = record
   switch (record.type) {
+    case 'member_joined':
+      return { title: 'Nouveau membre', body: `${typeof payload.name === 'string' ? payload.name : 'Quelqu’un'} a rejoint le groupe.` }
     case 'member_left':
       return { title: 'Départ d’un membre', body: `${typeof payload.name === 'string' ? payload.name : 'Un membre'} a quitté le groupe.` }
     case 'group_deletion': {
@@ -87,6 +89,7 @@ const PATHS: Record<NotificationRecord['type'], string> = {
   match_rescheduled: '/',
   group_deletion: '/',
   member_left: '/admin',
+  member_joined: '/admin',
 }
 
 Deno.serve(async (request) => {

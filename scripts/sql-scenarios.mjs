@@ -1092,4 +1092,42 @@ export async function scenarios(t) {
   await t.as(late2, 'select leave_group($1)', [dep])
   t.check('quitter : possible pendant le gel d’une suppression de groupe', !(await pidIn(late2, dep))
     && (await t.admin('select 1 from auth.users where id = $1', [late2])).length === 0)
+  // 057 : les admins sont prévenus quand quelqu'un rejoint le groupe
+  const [{ gid: arr }] = await t.as(boss, `select create_group('Groupe Arrivées') as gid`)
+  const [{ invite_code: arrCode }] = await t.admin('select invite_code from groups where id = $1', [arr])
+  const joinedIn = async (gid) => t.admin(
+    `select payload, recipient_ids from notifications_feed where group_id = $1 and type = 'member_joined'
+     order by created_at, id`, [gid])
+  t.check('arrivée : la création du groupe ne prévient personne', (await joinedIn(arr)).length === 0)
+  const bossArr = await pidIn(boss, arr)
+  const arrival = await signUp('premier-arrivant@example.com')
+  await t.as(arrival, 'select join_group($1, $2, $3, null, null, \'Milieu\', true, null)', [arrCode, 'Paul', 'Martin'])
+  const firstPid = await pidIn(arrival, arr)
+  let feed = await joinedIn(arr)
+  t.check('arrivée par le lien : l’admin est prévenu avec le nom', feed.length === 1
+    && feed[0].payload.name === 'Paul Martin' && feed[0].recipient_ids.join() === bossArr)
+  t.check('arrivée : un simple membre ne voit pas la notification', (await t.as(arrival,
+    `select 1 from notifications_feed where type = 'member_joined'`)).length === 0)
+  t.check('arrivée : l’admin voit la notification', (await t.as(boss,
+    `select 1 from notifications_feed where group_id = $1 and type = 'member_joined'`, [arr])).length === 1)
+
+  await t.as(boss, 'update players set is_admin = true where id = $1', [firstPid])
+  await t.as(boss, 'select bulk_create_players($1, $2)', [arr, ['Fiche']])
+  t.check('arrivée : une fiche créée sans compte ne prévient personne', (await joinedIn(arr)).length === 1)
+  const [{ id: fichePid }] = await t.admin(`select id from players where group_id = $1 and first_name = 'Fiche'`, [arr])
+  const claimer = await signUp('reprend-sa-fiche@example.com')
+  await t.as(claimer, 'select join_group($1, $2, null, null, null, \'Milieu\', true, $3)', [arrCode, 'Fiche', fichePid])
+  feed = await joinedIn(arr)
+  const lastJoin = feed[feed.length - 1]
+  t.check('arrivée en reprenant une fiche : tous les admins prévenus, pas l’arrivant', feed.length === 2
+    && lastJoin.payload.name === 'Fiche' && lastJoin.recipient_ids.length === 2
+    && lastJoin.recipient_ids.includes(bossArr) && lastJoin.recipient_ids.includes(firstPid))
+  await t.as(claimer, 'select join_group($1, $2, null, null, null, \'Milieu\', true, null)', [arrCode, 'Fiche'])
+  t.check('arrivée : rouvrir un groupe dont on fait partie ne prévient pas', (await joinedIn(arr)).length === 2)
+
+  await t.as(boss, `select request_group_deletion($1, 'Groupe Arrivées')`, [arr])
+  await t.admin(`insert into players (group_id, first_name) values ($1, 'Gelé')`, [arr])
+  const frozenUser = await signUp('arrive-pendant-gel@example.com')
+  await t.admin(`update players set user_id = $1 where group_id = $2 and first_name = 'Gelé'`, [frozenUser, arr])
+  t.check('arrivée : groupe gelé par une suppression, pas de notification', (await joinedIn(arr)).length === 2)
 }

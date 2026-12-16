@@ -68,9 +68,14 @@ describe('describeNotification', () => {
       body: expect.stringMatching(/^Tu n’as pas encore dit si tu viens au match du .*16 décembre.* à 19:30\.$/),
     })
   })
+  it('décrit l’arrivée d’un membre', () => {
+    expect(describeNotification({ type: 'member_joined', payload: { name: 'Paul Martin' } } as unknown as NotificationRow, TZ))
+      .toEqual({ title: 'Nouveau membre', body: 'Paul Martin a rejoint le groupe.' })
+  })
+
   it('a un libellé de préférence pour chaque type', () => {
     expect(Object.keys(NOTIFICATION_LABELS).sort()).toEqual(
-      ['availability_opened', 'composition_final', 'match_rescheduled', 'selection_published'],
+      ['availability_opened', 'composition_final', 'match_rescheduled', 'member_joined', 'selection_published'],
     )
   })
 })

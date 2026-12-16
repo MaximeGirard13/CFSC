@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setApp } from '@/test/mockApp'
+import { me, setApp } from '@/test/mockApp'
 import { NotificationPrefs } from './NotificationPrefs'
 
 vi.mock('@/context/AppContext', () => import('@/test/mockApp'))
@@ -23,6 +23,16 @@ describe('Préférences de notification', () => {
     expect(screen.queryByText(/email/i)).toBeNull()
     expect(screen.queryByText('Notification sur l’appareil')).toBeNull()
     expect(screen.getAllByRole('switch')).toHaveLength(4)
+  })
+
+  it('« Nouveau membre » : réglage montré aux admins seulement, activé par défaut', () => {
+    render(<NotificationPrefs />)
+    expect(screen.queryByText('Nouveau membre dans le groupe')).toBeNull()
+    cleanup()
+    setApp({ me: { ...me(), is_admin: true } })
+    render(<NotificationPrefs />)
+    expect(screen.getAllByRole('switch')).toHaveLength(5)
+    expect(screen.getByRole('switch', { name: 'Nouveau membre dans le groupe' }).getAttribute('aria-checked')).toBe('true')
   })
 
   it('coupe la notification sur l’appareil pour un seul type', async () => {

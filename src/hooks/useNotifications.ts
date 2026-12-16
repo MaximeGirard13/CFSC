@@ -12,7 +12,11 @@ export const NOTIFICATION_LABELS: Record<ConfigurableNotification, string> = {
   selection_published: 'Les 10 sont publiés',
   composition_final: 'Compo définitive enregistrée',
   availability_opened: 'Les dispos sont ouvertes (et rappels)',
+  member_joined: 'Nouveau membre dans le groupe',
 }
+
+/** Notifications réservées aux administrateurs : leur réglage n'est montré qu'à eux */
+export const ADMIN_ONLY_NOTIFICATIONS: ConfigurableNotification[] = ['member_joined']
 
 /** Un match annulé puis rétabli garde sa date : seul le statut « annulé » a changé */
 export const isRestored = (p: { old?: string; new?: string; cancelled?: boolean }) =>
@@ -29,6 +33,9 @@ export function missingStarters(starters: unknown, capacity = 10) {
 
 export function describeNotification(n: NotificationRow, timezone: string) {
   const when = (iso?: string) => (iso ? `${formatLongDate(iso, timezone)} à ${formatTime(iso, timezone)}` : '')
+  if (n.type === 'member_joined') {
+    return { title: 'Nouveau membre', body: `${n.payload.name ?? 'Quelqu’un'} a rejoint le groupe.` }
+  }
   if (n.type === 'member_left') {
     return { title: 'Départ d’un membre', body: `${n.payload.name ?? 'Un membre'} a quitté le groupe.` }
   }
