@@ -48,6 +48,10 @@ export default function ProfileScreen() {
               Restent propres à chaque groupe : les notifications, ton rôle (admin, président), tes disponibilités,
               tes sélections et tes votes.
             </p>
+            <p>
+              Un administrateur qui corrige ta fiche (prénom, nom, surnom, poste, date de naissance, absence) la
+              corrige aussi dans tous tes groupes.
+            </p>
           </HelpToggle>
           <ProfileForm />
           <PresidentCard />

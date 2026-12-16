@@ -2,9 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/basics'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { Field, Input, PositionSelect, Toggle } from '@/components/ui/forms'
+import { HelpToggle } from '@/components/ui/HelpToggle'
 import { Modal } from '@/components/ui/Modal'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
+import { splitProfilePatch } from '@/domain/profile'
 import { canManagePresident, findPresident, presidentTitle } from '@/domain/president'
 import { removeAvatarFile } from '@/lib/avatars'
 import { supabase, unwrap } from '@/lib/supabase'
@@ -55,11 +57,14 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
       long_absent_until: form.long_absent_until || null,
     }
     await done(await run(async () => {
-      await unwrap(
-        player
-          ? supabase.from('players').update(values).eq('id', player.id)
-          : supabase.from('players').insert({ ...values, group_id: group.id }),
-      )
+      if (player) {
+        // Profil commun : prénom, nom, surnom, poste, naissance, absence s'appliquent dans tous ses groupes
+        const { profile, group: local } = splitProfilePatch(values)
+        await unwrap(supabase.rpc('update_profile', { p_player_id: player.id, p_profile: profile }))
+        await unwrap(supabase.from('players').update(local).eq('id', player.id))
+      } else {
+        await unwrap(supabase.from('players').insert({ ...values, group_id: group.id }))
+      }
       // Le titre ne passe que par la fonction dédiée (une seule personne, contrôlée par la base)
       // Obligatoire (049) : on ne peut que le donner à quelqu'un, jamais le retirer
       if (player && is_president && !player.is_president) {
@@ -84,6 +89,15 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
   return (
     <Modal title={player ? `Modifier ${player.first_name}` : 'Nouveau joueur'} onClose={onClose}>
       <form onSubmit={save} className="space-y-3">
+        {player && (
+          <HelpToggle label="Fiche commune à tous ses groupes">
+            <p>
+              Le profil d’un membre est le même dans tous ses groupes : prénom, nom, surnom, poste, date de naissance
+              et absence longue durée modifiés ici changent partout. L’email de connexion et le rôle d’administrateur
+              restent propres à ce groupe.
+            </p>
+          </HelpToggle>
+        )}
         <Field label="Prénom">
           <Input required maxLength={60} value={form.first_name} onChange={(e) => set({ first_name: e.target.value })} />
         </Field>

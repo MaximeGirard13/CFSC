@@ -229,6 +229,7 @@ export type Database = {
       anonymize_player: Fn<{ p_player_id: string }, null>
       leave_group: Fn<{ p_group_id: string }, null>
       update_my_profile: Fn<{ p_player_id: string; p_profile: Partial<PlayerRow> }, null>
+      update_profile: Fn<{ p_player_id: string; p_profile: Partial<PlayerRow> }, null>
       account_deletion_blocker: Fn<Record<string, never>, string | null>
       delete_my_account: Fn<Record<string, never>, null>
       export_my_data: Fn<Record<string, never>, Record<string, unknown>>
