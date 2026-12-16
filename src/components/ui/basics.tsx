@@ -1,4 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { UserRound } from 'lucide-react'
+import { avatarHue } from '@/domain/initials'
 
 const variants = {
   primary: 'bg-emerald-500 text-slate-950 hover:bg-emerald-400',
@@ -57,7 +59,14 @@ export function Badge({ tone = 'slate', children }: { tone?: Tone; children: Rea
   )
 }
 
-const avatarSizes = { sm: 'size-9 text-sm', lg: 'size-20 text-2xl' } as const
+/** Diamètre de la pastille et taille des initiales */
+const avatarSizes = {
+  xs: 'size-5 text-[8px]',
+  sm: 'size-6 text-[10px]',
+  md: 'size-9 text-sm',
+  lg: 'size-20 text-2xl',
+} as const
+export type AvatarSize = keyof typeof avatarSizes
 
 /** Petite couronne dorée posée en haut à droite de la photo du président */
 function Crown({ className }: { className: string }) {
@@ -91,29 +100,31 @@ function WithCrown({ president, size, children }: { president?: boolean; size: s
   )
 }
 
-export function Avatar({ name, src, size = 'sm', president }: {
-  name: string; src?: string; size?: keyof typeof avatarSizes; president?: boolean
+/**
+ * Pastille d'un joueur : sa photo s'il en a mis une, sinon ses initiales sur une couleur
+ * propre au joueur (toujours la même), sinon une silhouette neutre (anonymisé, ancien joueur).
+ */
+export function Avatar({ src, initials, seed = '', president, size = 'md' }: {
+  src?: string; initials?: string | null; seed?: string; president?: boolean; size?: AvatarSize
 }) {
   const box = `${avatarSizes[size]} shrink-0 rounded-full`
+  const hue = avatarHue(seed)
   return (
     <WithCrown president={president} size={avatarSizes[size]}>
       {src
         ? <img src={src} alt="" className={`${box} object-cover`} />
-        : (
-          <span aria-hidden className={`${box} grid place-items-center bg-slate-800 font-bold text-cyan-300`}>
-            {name.slice(0, 2).toUpperCase()}
-          </span>
-        )}
-    </WithCrown>
-  )
-}
-
-/** Mini photo à côté d'un nom : n'affiche rien si le joueur n'en a pas ajouté */
-export function Photo({ src, className = 'size-6', president }: { src?: string; className?: string; president?: boolean }) {
-  if (!src) return null
-  return (
-    <WithCrown president={president} size={className}>
-      <img src={src} alt="" className={`${className} shrink-0 rounded-full object-cover`} />
+        : initials
+          ? (
+            <span aria-hidden data-avatar="initiales" style={{ backgroundColor: `hsl(${hue} 50% 30%)`, boxShadow: `inset 0 0 0 1px hsl(${hue} 60% 45%)` }}
+              className={`${box} grid place-items-center leading-none font-bold tracking-tight text-white select-none`}>
+              {initials}
+            </span>
+          )
+          : (
+            <span aria-hidden data-avatar="neutre" className={`${box} grid place-items-center bg-slate-700 text-slate-400`}>
+              <UserRound className="size-3/5" />
+            </span>
+          )}
     </WithCrown>
   )
 }

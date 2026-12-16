@@ -1,7 +1,7 @@
 import { ChevronDown, Pencil, Trophy, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Badge, Button, Card, Photo } from '@/components/ui/basics'
+import { Badge, Button, Card, Avatar } from '@/components/ui/basics'
 import { Jersey } from '@/components/ui/Jersey'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
@@ -161,7 +161,7 @@ function TeamList({ side, team, won, mvpIds }: { side: Side; team: SnapshotItem[
       <ul className="space-y-1">
         {team.map((p) => (
           <li key={p.key} className={`flex items-center gap-1.5 ${p.key === me.id ? 'font-bold text-emerald-300' : ''}`}>
-            <Photo src={roster.photoOf(p.key)} president={roster.isPresident(p.key)} className="size-5" />
+            <Avatar {...roster.avatarInfo(p.key)} size="xs" />
             <span className="truncate">{p.name}</span>
             {mvpIds.includes(p.key) && <Trophy aria-label="Homme du match" className="size-3.5 shrink-0 text-amber-300" />}
           </li>

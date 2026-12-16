@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { avatarIdentity } from '@/domain/initials'
 import { guestName, isGuest, type SlotKey } from '@/domain/selection'
 import { supabase, unwrap } from '@/lib/supabase'
 import { useAvatarUrls } from './useAvatarUrls'
@@ -29,6 +30,9 @@ export function usePlayers(groupId: string) {
   /** Vrai si ce sélectionné est le président (couronne sur sa photo) */
   const isPresident = (key: SlotKey) => !isGuest(key) && Boolean(byId.get(key)?.is_president)
 
+  /** Pastille d'un joueur ou invité : photo, sinon initiales, sinon neutre (+ couronne) */
+  const avatarInfo = (key: SlotKey) => avatarIdentity(key, byId.get(key), photoOf(key))
+
   /** Nom affiché d'un sélectionné (joueur ou invité) */
   const nameOf = (key: SlotKey) => {
     if (isGuest(key)) return `${guestName(key)} (invité)`
@@ -36,5 +40,5 @@ export function usePlayers(groupId: string) {
     return player ? displayName(player) : 'Ancien joueur'
   }
 
-  return { ...query, players, byId, nameOf, avatarOf, photoOf, isPresident }
+  return { ...query, players, byId, nameOf, avatarOf, photoOf, isPresident, avatarInfo }
 }
