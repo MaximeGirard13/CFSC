@@ -264,7 +264,8 @@ describe('Compos : compo définitive choisie', () => {
     expect(screen.getByText(/La compo définitive est choisie/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Proposer' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Voter|Voté/ })).toBeNull()
-    expect(within(card('Compo a')).getByText('Compo définitive')).toBeTruthy()
+    expect(within(card('Compo a')).getByText('Composition définitive')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Autres compos proposées (1)' })).toBeTruthy()
     // Une seule compo définitive : plus de bouton pour en choisir une autre
     expect(within(card('Compo b')).queryByRole('button', { name: /Compo définitive/ })).toBeNull()
   })

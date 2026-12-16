@@ -22,11 +22,14 @@ export function Button({
   return <button type="button" {...props} className={`${buttonClass(variant, small)} ${className}`} />
 }
 
-export function Card({ title, subtitle, action, children, className = '' }: {
+export function Card({ title, subtitle, action, eyebrow, children, className = '' }: {
   title?: ReactNode; subtitle?: ReactNode; action?: ReactNode; children: ReactNode; className?: string
+  /** Bandeau au-dessus du titre (ex. « Composition définitive ») */
+  eyebrow?: ReactNode
 }) {
   return (
     <section className={`rounded-2xl border border-slate-800 bg-slate-900 p-4 ${className}`}>
+      {eyebrow}
       {(title || action) && (
         <header className="mb-3 flex items-center justify-between gap-2">
           <div>

@@ -84,10 +84,21 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
   }
 
   return (
-    <Card title={c.title} className={c.is_final ? 'border-amber-500' : ''}
+    <Card title={c.title}
+      // Compo définitive : bordure et halo dorés, léger fond doré en haut de la carte
+      className={c.is_final
+        ? 'border-amber-400/70! bg-linear-to-b from-amber-500/15 via-slate-900 to-slate-900 shadow-lg shadow-amber-500/10 ring-1 ring-amber-400/30'
+        : ''}
+      eyebrow={c.is_final && (
+        <div className="-mx-4 -mt-4 mb-3 flex items-center gap-2 rounded-t-2xl border-b border-amber-400/30 bg-amber-500/15 px-4 py-2">
+          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-amber-400 text-slate-950">
+            <Star className="size-3.5 fill-current" />
+          </span>
+          <span className="text-sm font-black uppercase tracking-wide text-amber-200">Composition définitive</span>
+        </div>
+      )}
       action={<Badge tone="emerald">{c.voterIds.length} vote{c.voterIds.length > 1 ? 's' : ''}</Badge>}>
       <div className="mb-2 flex flex-wrap gap-1">
-        {c.is_final && <Badge tone="amber"><Star className="size-3" /> Compo définitive</Badge>}
         {changed && <Badge tone="rose">Joueurs modifiés</Badge>}
         {(c.is_system || virtual) && <Badge tone="slate"><Bot className="size-3" /> Proposée par le système</Badge>}
         {playedBefore && (
