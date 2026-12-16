@@ -1,6 +1,12 @@
 const KEY = 'fdm.invite'
 
-export const saveInviteCode = (code: string) => localStorage.setItem(KEY, code)
+/** Prévient l'appli déjà ouverte qu'un lien d'invitation vient d'être suivi */
+export const INVITE_EVENT = 'fdm:invite'
+
+export const saveInviteCode = (code: string) => {
+  localStorage.setItem(KEY, code)
+  window.dispatchEvent(new Event(INVITE_EVENT))
+}
 export const readInviteCode = () => localStorage.getItem(KEY)
 export const clearInviteCode = () => localStorage.removeItem(KEY)
 
