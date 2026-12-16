@@ -18,6 +18,13 @@ const PATHS_BY_TITLE = {
 const ID = /^[0-9a-f-]{36}$/i
 
 function notificationUrl(data) {
+  const url = tabUrl(data)
+  // Groupe de la notification : l'appli l'ouvre même si un autre groupe était affiché
+  if (typeof data.group !== 'string' || !ID.test(data.group)) return url
+  return `${url}${url.includes('?') ? '&' : '?'}group=${data.group}`
+}
+
+function tabUrl(data) {
   const path = typeof data.url === 'string' && data.url.startsWith('/') && data.url !== '/'
     ? data.url
     : PATHS_BY_TYPE[data.type] || PATHS_BY_TITLE[data.title] || '/'

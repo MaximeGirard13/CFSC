@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { supabase } from '@/lib/supabase'
+import { hasGroupLink } from './useGroupLink'
 import type { MatchRow } from '@/types/database.types'
 
 type Week = {
@@ -25,6 +26,8 @@ export function useMatchLink(week: Week) {
     const matchParam = params.get('match')
     const notifParam = params.get('notif')
     if (!matchParam && !notifParam) return
+    // Le groupe de la notification s'ouvre d'abord (useGroupLink), le match ensuite
+    if (hasGroupLink(search)) return
     if (week.loading) return
     let cancelled = false
 

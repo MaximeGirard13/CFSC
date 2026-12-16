@@ -15,6 +15,7 @@ import { GroupTab } from '@/features/group/GroupTab'
 import { SelectionTab } from '@/features/selection/SelectionTab'
 import { useAuth } from '@/hooks/useAuth'
 import { useCurrentGroup } from '@/hooks/useCurrentGroup'
+import { useGroupLink } from '@/hooks/useGroupLink'
 
 const LineupTab = lazy(() => import('@/features/lineup/LineupTab'))
 const HistoryTab = lazy(() => import('@/features/history/HistoryTab'))
@@ -31,6 +32,8 @@ function JoinRoute() {
 
 function Member({ userId, email }: { userId: string; email: string }) {
   const session = useCurrentGroup(userId)
+  // Notification d'un autre groupe touchée : on ouvre ce groupe
+  useGroupLink(session)
   if (session.loading) return <Spinner label="Ouverture du vestiaire…" />
   if (session.error && !session.data) {
     return (
