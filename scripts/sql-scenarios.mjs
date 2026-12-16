@@ -1046,13 +1046,26 @@ export async function scenarios(t) {
     'insert into weekly_selections (match_id, locked_at) values ($1, now()) returning id', [depMatch])
   await t.admin(`insert into selection_entries (selection_id, slot_type, rank, player_id)
     values ($1, 'starter', 1, $2), ($1, 'substitute', 1, $3)`, [depSel, solo2Pid, duo2Pid])
+  // Match passé : dispo et vote « homme du match » du partant, gardés (056)
+  const [{ id: pastMatch }] = await t.admin(`insert into matches (group_id, week_key, scheduled_at)
+    values ($1, date_trunc('week', now())::date - 26, date_trunc('week', now()) - interval '26 days' + interval '19 hours')
+    returning id`, [dep])
+  await t.admin(`insert into availabilities (match_id, player_id, status) values ($1, $2, 'available')`, [pastMatch, solo2Pid])
+  await t.admin('insert into mvp_votes (match_id, voter_player_id, voted_player_id) values ($1, $2, $3)',
+    [pastMatch, solo2Pid, duo2Pid])
 
   await t.as(solo2, 'select leave_group($1)', [dep])
   const [leaverRow] = await t.admin('select first_name, deleted_at, user_id from players where id = $1', [solo2Pid])
-  t.check('quitter : fiche anonymisée (historique « Joueur anonymisé »)',
-    leaverRow.first_name === 'Joueur anonymisé' && leaverRow.deleted_at !== null && leaverRow.user_id === null)
-  t.check('quitter : dispos effacées', (await t.admin(
-    'select 1 from availabilities where player_id = $1', [solo2Pid])).length === 0)
+  t.check('quitter : prénom gardé pour les matchs passés, contacts effacés',
+    leaverRow.first_name === 'Solo' && leaverRow.deleted_at !== null && leaverRow.user_id === null)
+  t.check('quitter : dispo à venir effacée, dispo passée gardée', (await t.admin(
+    'select match_id from availabilities where player_id = $1', [solo2Pid])).map((r) => r.match_id).join() === pastMatch)
+  t.check('quitter : vote « homme du match » passé gardé', (await t.admin(
+    'select 1 from mvp_votes where voter_player_id = $1', [solo2Pid])).length === 1)
+  t.check('quitter : le groupe voit encore le prénom de l’ancien joueur', (await t.as(late2,
+    'select first_name from former_players where id = $1', [solo2Pid]))[0]?.first_name === 'Solo')
+  t.check('anciens joueurs : invisibles hors du groupe', (await t.as(stranger,
+    'select 1 from former_players where id = $1', [solo2Pid])).length === 0)
   const depEntries = await t.admin('select player_id, slot_type, rank from selection_entries where selection_id = $1', [depSel])
   t.check('quitter : retiré des 10 même verrouillés, remplaçant promu', depEntries.length === 1
     && depEntries[0].player_id === duo2Pid && depEntries[0].slot_type === 'starter' && depEntries[0].rank === 1)

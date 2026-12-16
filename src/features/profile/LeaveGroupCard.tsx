@@ -9,8 +9,9 @@ import { removeAvatarFile } from '@/lib/avatars'
 import { supabase, unwrap } from '@/lib/supabase'
 
 /**
- * Quitter le groupe ouvert (migration 055). Même effacement que le droit à l'oubli, mais seulement pour ce
- * groupe : la personne passe ensuite sur son autre groupe, ou son compte est supprimé si c'était le dernier.
+ * Quitter le groupe ouvert (migrations 055-056) : le prénom et les votes restent pour les matchs passés,
+ * le reste de la fiche et l'à-venir sont effacés. La personne passe ensuite sur son autre groupe,
+ * ou son compte est supprimé si c'était le dernier.
  */
 export function LeaveGroupCard() {
   const { me, group, groups, roster, selectGroup, refreshSession } = useApp()
@@ -23,9 +24,9 @@ export function LeaveGroupCard() {
   const leave = async () => {
     if (!(await confirm({
       title: `Quitter « ${group.name} » ?`,
-      message: 'Tu ne verras plus rien de ce groupe. Tes dispos, tes votes et ta place dans Les 10 à venir sont '
-        + 'effacés, ainsi que ta fiche (contacts, adresse, photo). Dans l’historique des matchs, ton nom devient '
-        + '« Joueur anonymisé ». Les administrateurs sont prévenus.',
+      message: 'Tu ne verras plus rien de ce groupe. Tes dispos et ta place dans Les 10 à venir sont retirées, '
+        + 'tes contacts, ton adresse, ta photo, ton nom de famille et ton surnom effacés. Pour les matchs passés, '
+        + 'ton prénom et tes votes restent dans l’historique. Les administrateurs sont prévenus.',
       warning: next
         ? `Ton compte est gardé : tu passeras sur « ${next.name} ». Pour revenir, il faudra un nouveau lien d’invitation.`
         : 'C’est ton seul groupe : ton compte de connexion sera supprimé aussi. C’est irréversible.',

@@ -3,7 +3,7 @@ import { avatarIdentity } from '@/domain/initials'
 import { guestName, isGuest, type SlotKey } from '@/domain/selection'
 import { supabase, unwrap } from '@/lib/supabase'
 import { useAvatarUrls } from './useAvatarUrls'
-import type { DirectoryRow } from '@/types/database.types'
+import type { DirectoryRow, FormerPlayerRow } from '@/types/database.types'
 import { useRealtimeQuery } from './useRealtimeQuery'
 
 export const displayName = (p: Pick<DirectoryRow, 'first_name' | 'nickname'>) =>
@@ -15,6 +15,13 @@ export function usePlayers(groupId: string) {
     () => unwrap(supabase.from('players_directory').select('*').eq('group_id', groupId).order('first_name')),
     ['groups', 'players'],
   )
+  // Joueurs partis ou retirés : leur prénom reste affiché dans les matchs passés (migration 056)
+  const former = useRealtimeQuery<FormerPlayerRow[]>(
+    `former-players:${groupId}`,
+    () => unwrap(supabase.from('former_players').select('id, group_id, first_name').eq('group_id', groupId)),
+    ['players'],
+  )
+  const formerNames = useMemo(() => new Map((former.data ?? []).map((p) => [p.id, p.first_name])), [former.data])
   const players = useMemo(() => query.data ?? [], [query.data])
   const byId = useMemo(() => new Map(players.map((p) => [p.id, p])), [players])
   const avatarUrls = useAvatarUrls(useMemo(() => players.map((p) => p.avatar_path), [players]))
@@ -37,7 +44,7 @@ export function usePlayers(groupId: string) {
   const nameOf = (key: SlotKey) => {
     if (isGuest(key)) return `${guestName(key)} (invité)`
     const player = byId.get(key)
-    return player ? displayName(player) : 'Ancien joueur'
+    return player ? displayName(player) : formerNames.get(key) ?? 'Ancien joueur'
   }
 
   return { ...query, players, byId, nameOf, avatarOf, photoOf, isPresident, avatarInfo }

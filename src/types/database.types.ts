@@ -52,6 +52,8 @@ export type DirectoryRow = {
   is_president?: boolean
 }
 
+export type FormerPlayerRow = { id: string; group_id: string; first_name: string }
+
 export type PlayerRow = Omit<DirectoryRow, 'has_account'> & {
   user_id: string | null; phone: string | null
   home_address: string | null; home_lat: number | null; home_lon: number | null
@@ -164,7 +166,11 @@ export type Database = {
       footbar_connections: Table<FootbarConnectionRow>
       footbar_sessions: Table<FootbarSessionRow>
     }
-    Views: { players_directory: { Row: DirectoryRow; Relationships: [] } }
+    Views: {
+      players_directory: { Row: DirectoryRow; Relationships: [] }
+      /** Prénom des joueurs partis ou retirés, pour les matchs passés (migration 056) */
+      former_players: { Row: FormerPlayerRow; Relationships: [] }
+    }
     Functions: {
       claim_player_profile: Fn<Record<string, never>, null>
       editor_contact_email: Fn<Record<string, never>, string | null>
