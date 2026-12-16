@@ -1,7 +1,6 @@
 import { useSearchParams } from 'react-router'
 import { Tabs } from '@/components/ui/Tabs'
 import { MemberList } from '@/features/group/MemberList'
-import { BulkImport } from './BulkImport'
 import { GdprDashboard } from './GdprDashboard'
 import { GroupSettings } from './GroupSettings'
 import { InvitePanel } from './InvitePanel'
@@ -33,7 +32,6 @@ export default function AdminScreen() {
       {tab === 'members' && (
         <>
           <InvitePanel />
-          <BulkImport />
           <MemberList />
         </>
       )}
