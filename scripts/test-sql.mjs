@@ -37,6 +37,13 @@ for (const file of readdirSync(new URL(dir, import.meta.url)).sort()) {
     throw new Error(`${file}: ${e.message}`)
   })
 }
+// À partir de la 064, chaque migration s'inscrit dans le registre (l'appli prévient si la base est en retard)
+for (const file of readdirSync(new URL(dir, import.meta.url)).sort()) {
+  const n = Number(file.slice(0, 3))
+  if (n >= 64 && !read(dir + file).includes(`select private.record_migration(${n});`)) {
+    throw new Error(`${file} : ajoute « select private.record_migration(${n}); » à la fin`)
+  }
+}
 await db.exec(read('../supabase/seed.sql'))
 await db.exec(read('../supabase/seed.sql')) // idempotence
 

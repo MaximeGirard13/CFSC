@@ -16,10 +16,11 @@ export const NOTIFICATION_LABELS: Record<ConfigurableNotification, string> = {
   profile_edited: 'Un admin a modifié ma fiche',
   member_joined: 'Nouveau membre dans le groupe',
   member_left: 'Départ d’un membre',
+  archive_reminder: 'Match terminé : rappel pour l’archiver',
 }
 
 /** Notifications réservées aux administrateurs : leur réglage n'est montré qu'à eux */
-export const ADMIN_ONLY_NOTIFICATIONS: ConfigurableNotification[] = ['member_joined', 'member_left']
+export const ADMIN_ONLY_NOTIFICATIONS: ConfigurableNotification[] = ['member_joined', 'member_left', 'archive_reminder']
 
 /** Réglage de Mon compte (activé par défaut) ; la suppression du groupe passe toujours */
 export const isWanted = (prefs: PlayerRow['notification_prefs'], type: NotificationType) =>
@@ -28,6 +29,15 @@ export const isWanted = (prefs: PlayerRow['notification_prefs'], type: Notificat
 export const REVOTE_TEXT = {
   title: 'Vote à nouveau pour la compo',
   body: 'Les 10 ont changé après un remplacement : les votes repartent de zéro. Choisis ta compo dans l’onglet Compos !',
+}
+
+/** Rappel d'archivage (même texte dans send-push) : sans archivage, pas de vote de l'homme du match */
+export function describeArchiveReminder(payload: { mvp?: unknown }) {
+  return {
+    title: 'Match terminé : pense à l’archiver',
+    body: `Archive la compo et le score dans l’Historique (onglet Compos)${
+      payload.mvp === true ? ' pour ouvrir le vote de l’homme du match, jusqu’à minuit' : ''}.`,
+  }
 }
 
 /** Un match annulé puis rétabli garde sa date : seul le statut « annulé » a changé */
@@ -60,6 +70,7 @@ export function describeNotification(n: NotificationRow, timezone: string) {
   }
   if (n.type === 'profile_edited') return describeProfileEdit(n.payload)
   if (n.type === 'composition_revote') return REVOTE_TEXT
+  if (n.type === 'archive_reminder') return describeArchiveReminder(n.payload)
   if (n.type === 'member_left') {
     return { title: 'Départ d’un membre', body: `${n.payload.name ?? 'Un membre'} a quitté le groupe.` }
   }

@@ -35,9 +35,10 @@ describe('Préférences de notification', () => {
     cleanup()
     setApp({ me: { ...me(), is_admin: true } })
     render(<NotificationPrefs />)
-    expect(screen.getAllByRole('switch')).toHaveLength(8)
+    expect(screen.getAllByRole('switch')).toHaveLength(9)
     expect(screen.getByRole('switch', { name: 'Départ d’un membre' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('switch', { name: 'Nouveau membre dans le groupe' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('switch', { name: 'Match terminé : rappel pour l’archiver' }).getAttribute('aria-checked')).toBe('true')
   })
 
   it('coupe la notification sur l’appareil pour un seul type', async () => {

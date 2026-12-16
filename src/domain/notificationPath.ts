@@ -8,6 +8,7 @@ export const isAlwaysSent = (type: NotificationType): type is Exclude<Notificati
 const PATHS: Record<NotificationType, string> = {
   composition_final: '/compos',
   composition_revote: '/compos',
+  archive_reminder: '/compos',
   selection_published: '/les-10',
   availability_opened: '/dispos',
   match_rescheduled: '/',

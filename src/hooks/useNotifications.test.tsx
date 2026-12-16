@@ -73,10 +73,20 @@ describe('describeNotification', () => {
       .toEqual({ title: 'Nouveau membre', body: 'Paul Martin a rejoint le groupe.' })
   })
 
+  it('rappelle aux admins d’archiver, avec le vote de l’homme du match s’il est activé (064)', () => {
+    const reminder = (mvp: boolean) =>
+      describeNotification({ type: 'archive_reminder', payload: { mvp } } as unknown as NotificationRow, TZ)
+    expect(reminder(true)).toEqual({
+      title: 'Match terminé : pense à l’archiver',
+      body: 'Archive la compo et le score dans l’Historique (onglet Compos) pour ouvrir le vote de l’homme du match, jusqu’à minuit.',
+    })
+    expect(reminder(false).body).toBe('Archive la compo et le score dans l’Historique (onglet Compos).')
+  })
+
   it('a un libellé de préférence pour chaque type', () => {
     expect(Object.keys(NOTIFICATION_LABELS).sort()).toEqual(
-      ['availability_opened', 'composition_final', 'composition_revote', 'match_rescheduled', 'member_joined',
-        'member_left', 'profile_edited', 'selection_published'],
+      ['archive_reminder', 'availability_opened', 'composition_final', 'composition_revote', 'match_rescheduled',
+        'member_joined', 'member_left', 'profile_edited', 'selection_published'],
     )
   })
 
