@@ -13,7 +13,7 @@ export type WeatherSlot = {
 const VARIABLES = 'temperature_2m,apparent_temperature,precipitation_probability,wind_speed_10m,weather_code,is_day'
 const HALF_HOUR = 1800
 
-/** 8 créneaux de 30 min à partir du coup d'envoi (ex. 19h30 → 23h00) */
+/** 8 créneaux de 30 min à partir de l'heure donnée (fin du match, ex. 20h30 → minuit) */
 export function slotTimes(start: string) {
   const first = Math.round(new Date(start).getTime() / 1000 / 900) * 900
   return Array.from({ length: 8 }, (_, i) => first + i * HALF_HOUR)
@@ -29,7 +29,7 @@ export async function matchForecast(lat: number, lon: number, start: string, sig
     start_minutely_15: iso(times[0]!), end_minutely_15: iso(times.at(-1)!),
   })
   const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, { signal })
-  if (!response.ok) throw new Error('Prévisions pas encore disponibles pour cette date')
+  if (!response.ok) throw new Error('Prévisions indisponibles pour cette date')
   const data = ((await response.json()) as Response15).minutely_15
   if (!data) throw new Error('Prévisions indisponibles')
 

@@ -6,9 +6,12 @@ import { useEffect, useState } from 'react'
 import { Card, Spinner } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
 import { aperoNote } from '@/domain/aperoNote'
-import { formatShortDate, formatTime } from '@/domain/weeks'
+import { endTime, formatShortDate, formatTime } from '@/domain/weeks'
 import { errorMessage } from '@/lib/supabase'
 import { matchForecast, type WeatherSlot } from '@/services/weatherApi'
+import type { MatchRow } from '@/types/database.types'
+
+const unavailable = (start: string) => (new Date(start) > new Date() ? WEATHER_NOT_YET : WEATHER_NO_MORE)
 
 /** Codes météo WMO */
 function weatherIcon(code: number, isDay: boolean) {
@@ -22,31 +25,42 @@ function weatherIcon(code: number, isDay: boolean) {
   return CloudLightning
 }
 
-export function WeatherStrip({ kickoff }: { kickoff: string | undefined }) {
+/** Nombre de créneaux de 30 min affichés */
+const SLOT_COUNT = 8
+
+export const WEATHER_NOT_YET = 'Météo pas encore disponible pour ce match : les prévisions arrivent environ 2 semaines avant.'
+export const WEATHER_NO_MORE = 'Météo plus disponible pour ce match.'
+
+type Props = { match: Pick<MatchRow, 'scheduled_at' | 'duration_min'> | undefined }
+
+/** Météo du match choisi dans le bandeau, à partir de la fin du match (l'apéro) */
+export function WeatherStrip({ match }: Props) {
   const { group, timezone } = useApp()
   const [state, setState] = useState<{ slots?: WeatherSlot[]; error?: string }>({})
-  // Prévisions à partir du coup d'envoi du match (pendant le match puis l'apéro)
-  const start = kickoff
+  const start = match && new Date(endTime(match)).toISOString()
 
   useEffect(() => {
     setState({})
     if (!start) return
     const controller = new AbortController()
     matchForecast(group.venue_lat, group.venue_lon, start, controller.signal)
-      .then((slots) => setState({ slots }))
-      .catch((error) => !controller.signal.aborted && setState({ error: errorMessage(error) }))
+      .then((slots) => setState(slots.length < SLOT_COUNT ? { error: unavailable(start) } : { slots }))
+      .catch((error) => {
+        if (controller.signal.aborted) return
+        // Date hors de la période couverte par Open-Meteo : message clair plutôt que l'erreur brute
+        setState({ error: error instanceof TypeError ? errorMessage(error) : unavailable(start) })
+      })
     return () => controller.abort()
   }, [group.venue_lat, group.venue_lon, start])
 
   const note = state.slots && aperoNote(state.slots)
 
-  if (!kickoff) return <Card title="Météo">Aucun match à venir.</Card>
+  if (!match) return <Card title="Météo">Aucun match cette semaine.</Card>
 
   return (
-    <Card title={`Météo du ${formatShortDate(kickoff, timezone)}`}>
+    <Card title={`Météo du ${formatShortDate(match.scheduled_at, timezone)} après le match`}>
       {state.error && <p className="text-sm text-slate-400">{state.error}</p>}
       {!state.error && !state.slots && <Spinner />}
-      {state.slots?.length === 0 && <p className="text-sm text-slate-400">Prévisions pas encore disponibles.</p>}
       {note && <p className="mb-3 text-sm italic text-emerald-300">🍻 {note}</p>}
       <ul className="grid grid-cols-4 gap-2">
         {state.slots?.map((slot) => {
