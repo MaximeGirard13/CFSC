@@ -4,7 +4,7 @@ import { Button, Card, buttonClass } from '@/components/ui/basics'
 import { Toggle } from '@/components/ui/forms'
 import { useApp } from '@/context/AppContext'
 import { ARRIVAL_MARGIN_MIN, departureAdvice } from '@/domain/traffic'
-import { formatTime } from '@/domain/weeks'
+import { formatShortDate, formatTime } from '@/domain/weeks'
 import { useUpdateMe } from '@/features/profile/useUpdateMe'
 import { errorMessage } from '@/lib/supabase'
 import { drivingRoute, googleMapsUrl, wazeUrl, type Route } from '@/services/geoRoutingApi'
@@ -68,7 +68,7 @@ export function RouteCard({ kickoff }: { kickoff: string | undefined }) {
       {result.error && <p role="alert" className="mt-2 text-sm text-rose-300">{result.error}</p>}
       {advice && result.route && (
         <div className="mt-3 rounded-2xl bg-sky-500/10 p-4 text-center">
-          <p className="text-xs text-slate-300">Départ conseillé</p>
+          <p className="text-xs text-slate-300">Départ conseillé le {formatShortDate(kickoff!, timezone)}</p>
           <p className="text-4xl font-black text-sky-300">{formatTime(advice.departure, timezone)}</p>
           <p className="text-xs text-slate-400">
             {result.route.distanceKm.toFixed(1)} km · environ {advice.durationMin} min
