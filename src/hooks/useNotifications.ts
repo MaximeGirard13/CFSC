@@ -31,11 +31,22 @@ export function missingStarters(starters: unknown, capacity = 10) {
     : ' Pense à proposer ta compo dans l’onglet Compos !'
 }
 
+/** « Un admin a modifié ta fiche » avec les champs modifiés (même texte dans send-push) */
+export function describeProfileEdit(payload: { admin?: unknown; fields?: unknown }) {
+  const who = typeof payload.admin === 'string' && payload.admin ? payload.admin : 'Un administrateur'
+  const fields = Array.isArray(payload.fields) ? payload.fields.filter((f) => typeof f === 'string') : []
+  return {
+    title: 'Ta fiche a été modifiée',
+    body: `${who} a modifié ${fields.length ? `: ${fields.join(', ')}` : 'ta fiche'}. Ton profil est commun : c’est valable dans tous tes groupes.`,
+  }
+}
+
 export function describeNotification(n: NotificationRow, timezone: string) {
   const when = (iso?: string) => (iso ? `${formatLongDate(iso, timezone)} à ${formatTime(iso, timezone)}` : '')
   if (n.type === 'member_joined') {
     return { title: 'Nouveau membre', body: `${n.payload.name ?? 'Quelqu’un'} a rejoint le groupe.` }
   }
+  if (n.type === 'profile_edited') return describeProfileEdit(n.payload)
   if (n.type === 'member_left') {
     return { title: 'Départ d’un membre', body: `${n.payload.name ?? 'Un membre'} a quitté le groupe.` }
   }

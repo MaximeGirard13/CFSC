@@ -19,3 +19,14 @@ describe('Profil commun à tous les groupes', () => {
     expect(avatarStamp('bizarre.png')).toBe(0)
   })
 })
+
+describe('Notification « fiche modifiée par un admin »', async () => {
+  const { describeProfileEdit } = await import('@/hooks/useNotifications')
+  it('cite l’admin et les champs modifiés', () => {
+    expect(describeProfileEdit({ admin: 'Admin Local', fields: ['surnom', 'poste'] })).toEqual({
+      title: 'Ta fiche a été modifiée',
+      body: 'Admin Local a modifié : surnom, poste. Ton profil est commun : c’est valable dans tous tes groupes.',
+    })
+    expect(describeProfileEdit({}).body.startsWith('Un administrateur a modifié ta fiche.')).toBe(true)
+  })
+})
