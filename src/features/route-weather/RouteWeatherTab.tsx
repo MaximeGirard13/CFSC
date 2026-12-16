@@ -4,10 +4,10 @@ import { WeatherStrip } from './WeatherStrip'
 
 export default function RouteWeatherTab() {
   const { week } = useApp()
-  // Trajet : toujours le prochain match ; météo : le match choisi dans le bandeau
+  // Trajet et météo : le match choisi dans le bandeau
   return (
     <>
-      <RouteCard kickoff={week.nextMatch?.scheduled_at} />
+      <RouteCard kickoff={week.match?.scheduled_at} />
       <WeatherStrip match={week.match} />
     </>
   )
