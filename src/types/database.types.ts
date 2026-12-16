@@ -166,6 +166,7 @@ export type Database = {
       editor_contact_email: Fn<Record<string, never>, string | null>
       /** Adresse universelle de l'éditeur, réservée à l'administrateur principal (migration 054) */
       set_editor_contact_email: Fn<{ p_email: string }, string>
+      is_app_editor: Fn<Record<string, never>, boolean>
       join_group: Fn<{
         p_invite_code: string; p_first_name: string; p_last_name: string | null; p_nickname: string | null
         p_birth_date: string | null; p_position: PlayerPosition; p_consent: boolean
