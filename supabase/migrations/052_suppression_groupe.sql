@@ -84,7 +84,7 @@ grant execute on function public.request_group_deletion(uuid, text), public.canc
 
 -- 3. Gel : pendant le délai, les membres ne modifient plus rien dans le groupe.
 --    Exceptions : les tâches planifiées (sans utilisateur connecté) et l'effacement RGPD d'un joueur
---    (supprimer son compte, retirer un joueur), qui posent app.group_freeze_bypass.
+--    (anonymize_player, remove_player), qui posent app.group_freeze_bypass le temps de l'appel.
 create or replace function private.guard_group_frozen() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
@@ -136,10 +136,57 @@ drop trigger if exists players_group_frozen on public.players;
 create trigger players_group_frozen before insert on public.players
   for each row execute function private.guard_group_frozen();
 
--- Attention : un « create or replace » de ces fonctions efface ce réglage, il faudra le remettre.
-alter function public.anonymize_player(uuid) set app.group_freeze_bypass = 'on';
-alter function public.remove_player(uuid, text) set app.group_freeze_bypass = 'on';
-alter function private.anonymize_player_core(uuid) set app.group_freeze_bypass = 'on';
+-- Supprimer son compte ou retirer un joueur reste possible pendant le gel (reprise de 023,
+-- avec app.group_freeze_bypass posé le temps de l'appel ; Supabase refuse « alter function … set app.… »).
+create or replace function public.anonymize_player(p_player_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  p players;
+begin
+  select * into p from players where id = p_player_id;
+  if p.id is null or not (p.user_id = auth.uid() or is_admin(p.group_id)) then
+    raise exception 'Accès refusé';
+  end if;
+  if p.is_protected_default then raise exception 'L''administrateur principal ne peut pas être supprimé'; end if;
+  if p.is_admin and not exists (
+    select 1 from players where group_id = p.group_id and is_admin and deleted_at is null and id <> p.id
+  ) then
+    raise exception 'Impossible de supprimer le dernier administrateur';
+  end if;
+  perform set_config('app.group_freeze_bypass', 'on', true);
+  perform private.anonymize_player_core(p.id);
+  perform set_config('app.group_freeze_bypass', 'off', true);
+end
+$$;
+
+create or replace function public.remove_player(p_player_id uuid, p_reason text) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  p players;
+begin
+  select * into p from players where id = p_player_id and deleted_at is null;
+  if p.id is null or not is_admin(p.group_id) then raise exception 'Joueur introuvable'; end if;
+  if p.is_protected_default then raise exception 'L''administrateur principal est protégé'; end if;
+
+  perform set_config('app.group_freeze_bypass', 'on', true);
+  perform private.remove_from_future_selections(p.id, null, null);
+  delete from availabilities a using matches m
+    where a.match_id = m.id and a.player_id = p.id and m.scheduled_at > now();
+  delete from match_early_access where player_id = p.id;
+  delete from account_requests where player_id = p.id or (user_id = p.user_id and group_id = p.group_id);
+  update players set deleted_at = now(), deleted_reason = left(p_reason, 200), is_admin = false,
+    email = null, user_id = null, birth_date = null, phone = null, home_address = null,
+    home_lat = null, home_lon = null, is_injured = false, is_long_absent = false,
+    share_contact_with_group = false, allow_external_geocoding = false,
+    last_name = null, nickname = null
+  where id = p.id;
+  perform set_config('app.group_freeze_bypass', 'off', true);
+  perform private.log_audit(p.group_id, 'player_removed', p.id, jsonb_build_object('reason', left(p_reason, 200)));
+  if p.user_id is not null and not exists (select 1 from players where user_id = p.user_id) then
+    delete from auth.users where id = p.user_id;
+  end if;
+end
+$$;
 
 -- Plus d'annonce ni de rappel pendant le délai : seules les notifications de suppression partent
 create or replace function private.mute_frozen_group() returns trigger
