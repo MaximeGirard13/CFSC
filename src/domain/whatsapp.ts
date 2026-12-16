@@ -10,14 +10,15 @@ const header = ({ kickoff, timezone, venue, address }: Context) => [
 
 const numbered = (names: string[]) => names.map((name, i) => `${i + 1}. ${name}`)
 
-export function selectionMessage(context: Context, starters: string[], substitutes: string[]) {
+/** `locked` : les 10 sont verrouillés, les compos sont ouvertes (migration 065) */
+export function selectionMessage(context: Context, starters: string[], substitutes: string[], locked = false) {
   return [
     '⚽ *Les 10 du match*',
     ...header(context),
     '',
     ...numbered(starters),
-    // Les 10 au complet : place aux compos
-    ...(starters.length >= MAX_STARTERS ? ['', '👉 Proposez vos compos dans l’onglet *Compos* de l’appli !'] : []),
+    // Les 10 au complet et verrouillés : place aux compos
+    ...(locked && starters.length >= MAX_STARTERS ? ['', '👉 Proposez vos compos dans l’onglet *Compos* de l’appli !'] : []),
     ...(substitutes.length ? ['', '*Remplaçants*', ...numbered(substitutes)] : []),
   ].join('\n')
 }

@@ -43,7 +43,7 @@ export function SelectionLock({ locked, canToggle, dirty, busy, fullTeam, onTogg
         <p className="text-xs text-amber-200">Enregistre ou annule tes changements avant de verrouiller.</p>
       )}
       {canToggle && !locked && !dirty && !fullTeam && (
-        <p className="text-xs text-amber-200">Il faut 10 titulaires publiés pour verrouiller.</p>
+        <p className="text-xs text-amber-200">Il faut 10 titulaires publiés pour verrouiller et ouvrir les compos.</p>
       )}
       <button type="button" aria-expanded={help} aria-controls="aide-cadenas" onClick={() => setHelp((h) => !h)}
         className="inline-flex items-center gap-1 text-xs font-semibold text-sky-300">
@@ -53,9 +53,13 @@ export function SelectionLock({ locked, canToggle, dirty, busy, fullTeam, onTogg
       {help && (
         <div id="aide-cadenas" className="space-y-1 text-xs text-slate-400">
           <p>
-            Le cadenas fige la liste des 10 et des remplaçants. Il se ferme tout seul dès qu’un admin choisit la
-            compo définitive. Un admin peut aussi le fermer à la main dès que 10 titulaires sont publiés, et
-            l’ouvrir tant que le match n’a pas commencé.
+            Les 10 peuvent être publiés même s’il manque des joueurs. C’est le cadenas qui ouvre les compos :
+            tant qu’il est ouvert, on ne peut ni proposer, ni voter, ni choisir la compo définitive.
+          </p>
+          <p>
+            Un admin le ferme dès que 10 titulaires sont publiés : les joueurs du match sont prévenus que les
+            compos sont ouvertes. Il se ferme aussi tout seul au choix de la compo définitive, et peut être rouvert
+            tant que le match n’a pas commencé.
           </p>
           <p>
             Tant qu’il est fermé, personne ne peut changer, republier ni mettre en brouillon les 10. Un joueur qui
@@ -64,17 +68,17 @@ export function SelectionLock({ locked, canToggle, dirty, busy, fullTeam, onTogg
           <p>
             S’il faut remplacer quelqu’un, un admin ouvre le cadenas, met le remplaçant à la place, puis publie.
             Les compos sont gardées : le nouveau joueur prend la place exacte de celui qui sort (même équipe,
-            même position). La compo définitive est annulée (elle redevient une compo proposée) et tous les votes
-            repartent de zéro.
+            même position). S’il n’y a pas encore de remplaçant, on peut publier à 9 : sa place attend dans les
+            compos le joueur ajouté plus tard. La compo définitive est annulée (elle redevient une compo proposée)
+            et tous les votes repartent de zéro.
           </p>
           <p>
             Quand l’admin referme le cadenas, les joueurs du match (titulaires et remplaçants) reçoivent une
-            notification pour voter à nouveau. Le cadenas se referme aussi tout seul au choix d’une nouvelle compo
-            définitive.
+            notification pour voter à nouveau.
           </p>
           <p>
-            Jusqu’à {MAX_REPLACEMENTS} remplacements à la fois. Au-delà, ou s’il n’y a plus 10 titulaires, c’est
-            une autre équipe : les compos sont effacées.
+            Jusqu’à {MAX_REPLACEMENTS} joueurs changés ou retirés à la fois. Au-delà, c’est une autre équipe : les
+            compos sont effacées.
           </p>
         </div>
       )}

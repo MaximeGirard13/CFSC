@@ -18,10 +18,16 @@ describe('replacements (061)', () => {
     expect(replacements(ten, after)).toEqual([{ out: 'b', in: 'y' }, { out: 'h', in: 'x' }])
   })
 
-  it('5 changements ou une liste incomplète : autre équipe', () => {
+  it('5 changements, ou pas 10 avant : autre équipe', () => {
     expect(replacements(ten, [...ten.slice(0, 5), 'v', 'w', 'x', 'y', 'z'])).toBeNull()
-    expect(replacements(ten, ten.slice(0, 9))).toBeNull()
+    expect(replacements(ten, ten.slice(0, 5))).toBeNull()
     expect(replacements(ten.slice(0, 9), [...ten.slice(0, 9), 'x'])).toBeNull()
+  })
+
+  it('065 : liste publiée incomplète, les places des sortants restent dans les compos', () => {
+    expect(replacements(ten, ten.slice(0, 9))).toEqual([{ out: 'j', in: null }])
+    const after = [...ten.slice(0, 7), 'x']
+    expect(replacements(ten, after)).toEqual([{ out: 'h', in: 'x' }, { out: 'i', in: null }, { out: 'j', in: null }])
   })
 })
 

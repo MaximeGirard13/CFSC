@@ -37,8 +37,11 @@ export function useSelection(matchId: string | undefined) {
     await unwrap(request)
     await query.refresh()
   }
-  const publish = (draft: Draft) =>
-    run(supabase.rpc('publish_selection', { p_match_id: matchId!, p_entries: toEntries(draft) }))
+  /** `lock` : publier et verrouiller en une fois, les compos s'ouvrent (migration 065) */
+  const publish = (draft: Draft, lock = false) =>
+    run(supabase.rpc('publish_selection', {
+      p_match_id: matchId!, p_entries: toEntries(draft), ...(lock ? { p_lock: true } : {}),
+    }))
   const saveDraft = (draft: Draft) =>
     run(supabase.rpc('save_selection_draft', { p_match_id: matchId!, p_entries: toEntries(draft) }))
   const discardDraft = () => run(supabase.rpc('discard_selection_draft', { p_match_id: matchId! }))

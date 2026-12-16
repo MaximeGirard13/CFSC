@@ -23,9 +23,11 @@ function pastScore(past: PastLineup, turquoise: SlotKey[]) {
   return same ? `${t}-${n}` : `${n}-${t}`
 }
 
-export function CompositionCard({ match, composition: c, playedBefore, virtual, starters, api, locked, played }: {
+export function CompositionCard({ match, composition: c, playedBefore, virtual, starters, api, locked, open = true, played }: {
   match: MatchRow; composition: Composition; starters: SlotKey[]
   api: ReturnType<typeof useCompositions>; locked: boolean; played: boolean
+  /** Les 10 verrouillés : votes et compo définitive possibles (migration 065) */
+  open?: boolean
   /** Dernier match joué avec cette répartition (mêmes 10, maillots inversés compris) */
   playedBefore?: PastLineup
   /** Compo archivée pas encore enregistrée pour ce match : voter pour elle la propose */
@@ -133,7 +135,7 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
       {/* Actions en grille de 2 colonnes, mêmes largeurs ; la corbeille reste à droite */}
       <div className="mt-3 flex items-start gap-2">
         <div className="grid flex-1 grid-cols-2 gap-2 [&>*]:w-full [&>*]:text-center [&>*]:leading-tight">
-          {!locked && !hasFinal && (
+          {!locked && open && !hasFinal && (
             <Button small variant={voted ? 'primary' : 'secondary'} disabled={busy} aria-pressed={voted}
               onClick={() => void run(() => virtual
                 ? api.propose({ turquoise: c.team_turquoise, noire: c.team_noire }, c.title)
@@ -142,7 +144,7 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
             </Button>
           )}
           {!played && <WhatsAppShare image={image} logoUrl={group.logo_url} message={message} caption={caption} />}
-          {!virtual && me.is_admin && !locked && !hasFinal && !changed && (
+          {!virtual && me.is_admin && !locked && open && !hasFinal && !changed && (
             <Button small variant="secondary" disabled={busy}
               onClick={() => void run(() => api.setFinal(c.id), 'Compo définitive enregistrée : les votes sont fermés')}>
               <Star className="size-4" /> Compo définitive

@@ -114,7 +114,55 @@ describe('Sélection des 10 : admin', () => {
     expect(within(subsCard()).getByText('Remplaçants (1)')).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: 'Publier' }))
-    expect(api.publish).toHaveBeenCalledWith({ starters: ids.slice(0, 10), substitutes: ['p11'] })
+    expect(api.publish).toHaveBeenCalledWith({ starters: ids.slice(0, 10), substitutes: ['p11'] }, false)
+  })
+
+  it('065 : 10 titulaires dans le brouillon, « Publier et verrouiller » en une fois', async () => {
+    const api = mockSelection({ saved: { starters: ids.slice(0, 10), substitutes: [] }, savedAt: '2026-12-14T10:00:00Z' })
+    render(<SelectionTab />)
+    expect(screen.getByRole('list', { name: 'Étapes des 10' }).querySelector('[aria-current="step"]')?.textContent)
+      .toMatch(/Brouillon/)
+    await user.click(screen.getByRole('button', { name: 'Publier et verrouiller' }))
+    expect(api.publish).toHaveBeenCalledWith({ starters: ids.slice(0, 10), substitutes: [] }, true)
+  })
+
+  it('065 : « Tout retirer » puis « Vider les 10 » réinitialise la liste publiée', async () => {
+    compositions.current = [compo(false)]
+    const api = mockSelection({ published: { starters: ids.slice(0, 10), substitutes: ['p11'] }, publishedAt: '2026-12-14T09:00:00Z' })
+    render(<SelectionTab />)
+    await user.click(screen.getByRole('button', { name: 'Tout retirer' }))
+    expect(within(startersCard()).getByText('0/10')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Vider les 10' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent).toMatch(/Les 10 ne sont pas encore publiés/)
+    expect(dialog.textContent).toMatch(/La compo proposée est effacée/)
+    expect(dialog.textContent).toMatch(/Personne n’est prévenu/)
+    await user.click(within(dialog).getByRole('button', { name: 'Vider les 10' }))
+    expect(api.publish).toHaveBeenCalledWith({ starters: [], substitutes: [] })
+    compositions.current = []
+  })
+
+  it('065 : brouillon incomplet, publication possible mais pas de verrouillage', () => {
+    mockSelection({ saved: { starters: ids.slice(0, 7), substitutes: [] }, savedAt: '2026-12-14T10:00:00Z' })
+    render(<SelectionTab />)
+    expect((screen.getByRole('button', { name: 'Publier' }) as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Publier et verrouiller' })).toBeNull()
+  })
+
+  it('065 : publier les 10 incomplets garde les compos, la place du sortant attend un joueur', async () => {
+    compositions.current = [compo(true), compo(false)]
+    const api = mockSelection({ published: { starters: ids.slice(0, 10), substitutes: [] }, publishedAt: '2026-12-14T09:00:00Z',
+      saved: { starters: ids.slice(0, 9), substitutes: [] }, savedAt: '2026-12-14T10:00:00Z' })
+    render(<SelectionTab />)
+    await user.click(screen.getByRole('button', { name: 'Publier' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent).toMatch(/Publier les 10 incomplets/)
+    expect(dialog.textContent).toMatch(/P10 sort, sans remplaçant pour l’instant/)
+    expect(dialog.textContent).toMatch(/Les 2 compos sont gardées/)
+    expect(dialog.textContent).toMatch(/La compo définitive est annulée/)
+    await user.click(within(dialog).getByRole('button', { name: 'Publier' }))
+    expect(api.publish).toHaveBeenCalledWith({ starters: ids.slice(0, 9), substitutes: [] }, false)
+    compositions.current = []
   })
 
   it('remplacer un des 10 garde les compos : le nouveau prend la place du sortant', async () => {
@@ -151,7 +199,7 @@ describe('Sélection des 10 : admin', () => {
     compositions.current = [compo(true), compo(false)]
     const published = { starters: ids.slice(0, 10), substitutes: [] }
     const api = mockSelection({ published, publishedAt: '2026-12-14T09:00:00Z',
-      saved: { starters: ids.slice(0, 9), substitutes: [] }, savedAt: '2026-12-14T10:00:00Z' })
+      saved: { starters: ids.slice(0, 5), substitutes: [] }, savedAt: '2026-12-14T10:00:00Z' })
     render(<SelectionTab />)
     await user.click(screen.getByRole('button', { name: 'Publier' }))
     const dialog = await screen.findByRole('alertdialog')
@@ -286,7 +334,7 @@ describe('Sélection des 10 : admin', () => {
     render(<SelectionTab />)
     const status = within(startersCard()).getByText('Pas encore publié')
     // Grille des 10 → état du brouillon et boutons, dans la même carte
-    const grid = within(startersCard()).getByRole('list')
+    const grid = within(startersCard()).getAllByRole('list').find((l) => l.getAttribute('aria-label') !== 'Étapes des 10')!
     expect(grid.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(startersCard()).getByRole('button', { name: 'Publier' })).toBeTruthy()
     // Plus d'encart séparé entre les remplaçants et le reste de l'effectif
@@ -316,9 +364,9 @@ describe('Cadenas des 10', () => {
   it('admin : verrouille les 10 publiés, avec une explication repliée', async () => {
     const api = mockSelection({ published, publishedAt: '2026-12-14T09:00:00Z' })
     render(<SelectionTab />)
-    expect(screen.queryByText(/fige la liste des 10/)).toBeNull()
+    expect(screen.queryByText(/C’est le cadenas qui ouvre les compos/)).toBeNull()
     await user.click(screen.getByRole('button', { name: /À quoi sert le cadenas/ }))
-    expect(screen.getByText(/fige la liste des 10/)).toBeTruthy()
+    expect(screen.getByText(/C’est le cadenas qui ouvre les compos/)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Verrouiller' }))
     expect(api.setLocked).toHaveBeenCalledWith(true)
   })
@@ -341,7 +389,7 @@ describe('Cadenas des 10', () => {
     mockSelection({ published: { starters: ids.slice(0, 9), substitutes: [] }, publishedAt: '2026-12-14T09:00:00Z' })
     render(<SelectionTab />)
     expect((screen.getByRole('button', { name: 'Verrouiller' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText('Il faut 10 titulaires publiés pour verrouiller.')).toBeTruthy()
+    expect(screen.getByText('Il faut 10 titulaires publiés pour verrouiller et ouvrir les compos.')).toBeTruthy()
   })
 
   it('admin : pas de cadenas tant que les 10 ne sont pas publiés', () => {

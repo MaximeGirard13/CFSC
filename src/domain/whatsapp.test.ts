@@ -14,8 +14,12 @@ describe('message WhatsApp des 10', () => {
 })
 
 describe('message WhatsApp des 10 au complet', () => {
-  it('invite à proposer des compos, avant les remplaçants', () => {
-    const text = selectionMessage(context, names(10), ['R1'])
+  it('pas encore verrouillés : pas d’invitation aux compos', () => {
+    expect(selectionMessage(context, names(10), ['R1'])).not.toContain('Proposez vos compos')
+  })
+
+  it('verrouillés : invite à proposer des compos, avant les remplaçants', () => {
+    const text = selectionMessage(context, names(10), ['R1'], true)
     expect(text).toContain('10. J10\n\n👉 Proposez vos compos dans l’onglet *Compos* de l’appli !\n\n*Remplaçants*')
   })
 })

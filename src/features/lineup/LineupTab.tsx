@@ -25,6 +25,8 @@ function MatchLineups({ match }: { match: MatchRow }) {
   const compositions = useCompositions(match.id, me.id)
   const archived = usePastLineups(group.id)
   const locked = isLocked(match, week.now)
+  // Les compos s'ouvrent quand un admin verrouille les 10 (migration 065)
+  const open = Boolean(selection.lockedAt)
   const starters = selection.published.starters
   const hasFinal = compositions.compositions.some((c) => c.is_final)
   const ready = !selection.loading && !compositions.loading
@@ -63,7 +65,7 @@ function MatchLineups({ match }: { match: MatchRow }) {
           {me.is_admin && ' Tu peux l’annuler pour les rouvrir.'}
         </p>
       )}
-      {!locked && !hasFinal && starters.length === MAX_STARTERS && (
+      {!locked && !hasFinal && open && (
         <LineupEditor key={starters.join()} starters={starters} remaining={remaining}
           onPropose={compositions.propose}
           onVote={(id) => compositions.toggleVote(compositions.compositions.find((c) => c.id === id)!)}
@@ -71,16 +73,19 @@ function MatchLineups({ match }: { match: MatchRow }) {
             id: c.id, title: c.title, teams: { turquoise: c.team_turquoise, noire: c.team_noire }, voterIds: c.voterIds,
           }))} />
       )}
-      {!locked && starters.length < MAX_STARTERS && (
+      {!locked && !open && (
         <EmptyState>
-          Il faut que les 10 soient publiés pour composer les équipes ({starters.length}/10 pour l’instant).
+          {starters.length < MAX_STARTERS
+            ? `Les compos s’ouvrent quand les 10 sont complets et verrouillés (${starters.length}/10 pour l’instant).`
+            : 'Les compos s’ouvrent quand un admin verrouille les 10.'}
+          {me.is_admin && ' Le cadenas est dans l’onglet Les 10.'}
         </EmptyState>
       )}
       {me.is_admin && deleted.length > 0 && (
         <RestorePast count={deleted.length} onRestore={compositions.restorePast} />
       )}
       <CompositionList match={match} starters={starters} api={compositions} replays={replays} playedBefore={playedBefore}
-        locked={locked} played={isPlayed(match, week.now)} />
+        locked={locked} open={open} played={isPlayed(match, week.now)} />
     </>
   )
 }

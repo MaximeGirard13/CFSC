@@ -99,20 +99,23 @@ export const sameDraft = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stri
 /** Au-delà, c'est une autre équipe : les compos sont effacées (migration 061) */
 export const MAX_REPLACEMENTS = 4
 
-export type Replacement = { out: SlotKey; in: SlotKey }
+/** `in` vide : titulaire retiré sans remplaçant, sa place l'attend dans les compos (migration 065) */
+export type Replacement = { out: SlotKey; in: SlotKey | null }
 
 /**
- * Remplacements entre deux listes de 10 titulaires (même règle que publish_selection, migration 061) :
- * le sortant le plus haut dans la liste est remplacé par l'entrant le plus haut, etc.
- * `null` si ce n'est pas un remplacement (pas 10 avant et après, ou plus de 4 changements) ;
- * tableau vide si les mêmes 10 sont gardés.
+ * Remplacements depuis une liste de 10 titulaires (même règle que publish_selection, migrations 061 et 065) :
+ * le sortant le plus haut dans la liste est remplacé par l'entrant le plus haut, etc. ; les sortants en trop
+ * (liste publiée incomplète) gardent leur place dans les compos en attendant un joueur.
+ * `null` si ce n'est pas un remplacement (pas 10 avant, plus de 4 sortants ou plus d'entrants que de sortants) ;
+ * tableau vide si les mêmes titulaires sont gardés.
  */
 export function replacements(before: SlotKey[], after: SlotKey[]): Replacement[] | null {
   const outgoing = before.filter((k) => !after.includes(k))
   const incoming = after.filter((k) => !before.includes(k))
   if (outgoing.length === 0 && incoming.length === 0) return []
-  if (before.length !== MAX_STARTERS || after.length !== MAX_STARTERS || outgoing.length > MAX_REPLACEMENTS) return null
-  return outgoing.map((out, i) => ({ out, in: incoming[i]! }))
+  if (before.length !== MAX_STARTERS || outgoing.length === 0 || outgoing.length > MAX_REPLACEMENTS ||
+      incoming.length > outgoing.length) return null
+  return outgoing.map((out, i) => ({ out, in: incoming[i] ?? null }))
 }
 
 /**
