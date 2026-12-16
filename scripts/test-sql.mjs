@@ -3,6 +3,16 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { scenarios } from './sql-scenarios.mjs'
 
+// Horloge figée : les scénarios dépendent du jour et de l'heure (ouverture des dispos, semaine en cours,
+// coup d'envoi du mercredi…). On démarre donc toujours au même instant, quel que soit le jour réel :
+// un mardi matin à Paris, loin du match. L'horloge avance ensuite normalement (décalage fixe).
+// SQL_TEST_NOW=<date ISO> permet de rejouer les scénarios à un autre instant.
+const FIXED_NOW = Date.parse(process.env.SQL_TEST_NOW ?? '2026-12-15T09:00:00+01:00')
+if (Number.isNaN(FIXED_NOW)) throw new Error(`SQL_TEST_NOW invalide : ${process.env.SQL_TEST_NOW}`)
+const realNow = Date.now
+const offset = FIXED_NOW - realNow()
+Date.now = () => realNow() + offset // PGlite (WASM) lit l'heure via Date.now : now() suit ce décalage
+
 const db = new PGlite()
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
