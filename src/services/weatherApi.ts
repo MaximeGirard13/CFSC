@@ -13,7 +13,7 @@ export type WeatherSlot = {
 const VARIABLES = 'temperature_2m,apparent_temperature,precipitation_probability,wind_speed_10m,weather_code,is_day'
 const HALF_HOUR = 1800
 
-/** 8 créneaux de 30 min à partir de l'heure donnée (20h30 → minuit) */
+/** 8 créneaux de 30 min à partir du coup d'envoi (ex. 19h30 → 23h00) */
 export function slotTimes(start: string) {
   const first = Math.round(new Date(start).getTime() / 1000 / 900) * 900
   return Array.from({ length: 8 }, (_, i) => first + i * HALF_HOUR)
