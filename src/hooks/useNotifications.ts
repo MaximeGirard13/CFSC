@@ -4,10 +4,10 @@ import { formatLongDate, formatTime } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import { showNotification } from '@/services/notifier'
 import { claimPushSubscription, pushEnabledHere } from '@/services/push'
-import type { NotificationRow, NotificationType, PlayerRow } from '@/types/database.types'
+import type { ConfigurableNotification, NotificationRow, PlayerRow } from '@/types/database.types'
 import { useRealtimeQuery } from './useRealtimeQuery'
 
-export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
+export const NOTIFICATION_LABELS: Record<ConfigurableNotification, string> = {
   match_rescheduled: 'Match décalé, annulé ou rétabli',
   selection_published: 'Les 10 sont publiés',
   composition_final: 'Compo définitive enregistrée',
@@ -29,6 +29,15 @@ export function missingStarters(starters: unknown, capacity = 10) {
 
 export function describeNotification(n: NotificationRow, timezone: string) {
   const when = (iso?: string) => (iso ? `${formatLongDate(iso, timezone)} à ${formatTime(iso, timezone)}` : '')
+  if (n.type === 'group_deletion') {
+    if (n.payload.cancelled) {
+      return { title: 'Suppression du groupe annulée', body: `${n.payload.group_name ?? 'Le groupe'} continue, tout redevient normal.` }
+    }
+    return {
+      title: 'Le groupe va être supprimé',
+      body: `${n.payload.group_name ?? 'Le groupe'} sera effacé le ${n.payload.scheduled_for ? formatLongDate(n.payload.scheduled_for, timezone) : ''}. Exporte tes données d’ici là si tu veux les garder (Mon compte › Données & RGPD).`,
+    }
+  }
   if (n.type === 'match_rescheduled') {
     if (n.payload.cancelled) return { title: 'Match annulé', body: `Le match du ${when(n.payload.old)} est annulé.` }
     // Annulation annulée : même date avant et après
@@ -73,7 +82,7 @@ export function useNotifications(me: PlayerRow, timezone: string, logoUrl?: stri
     if (!query.data) return
     if (seen.current) {
       for (const n of query.data.filter((item) => !seen.current!.has(item.id))) {
-        if (!pushEnabledHere() && (me.notification_prefs[n.type]?.push ?? true)) {
+        if (!pushEnabledHere() && (n.type === 'group_deletion' || (me.notification_prefs[n.type]?.push ?? true))) {
           const { title, body } = describeNotification(n, timezone)
           void showNotification(title, body, n.id, notificationPath(n.type, n.match_id), logoUrl)
         }

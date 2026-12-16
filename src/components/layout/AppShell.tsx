@@ -7,6 +7,7 @@ import { PushInvite } from '@/features/profile/PushInvite'
 import { useMatchLink } from '@/hooks/useMatchLink'
 import { BottomNav } from './BottomNav'
 import { Copyright } from './Copyright'
+import { GroupDeletionBanner } from './GroupDeletionBanner'
 import { Header } from './Header'
 
 export function AppShell() {
@@ -39,6 +40,7 @@ export function AppShell() {
     <>
       <Header />
       <main className="mx-auto max-w-lg space-y-4 px-3 pt-4 pb-28">
+        <GroupDeletionBanner />
         {/* Mon compte a déjà l'interrupteur des notifications */}
         {pathname !== '/compte' && <PushInvite />}
         {error && <p role="alert" className="rounded-xl bg-rose-500/15 p-3 text-sm text-rose-200">{error}</p>}

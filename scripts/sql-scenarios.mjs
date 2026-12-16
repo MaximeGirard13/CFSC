@@ -904,4 +904,71 @@ export async function scenarios(t) {
   t.check('match 2 remis : recréé même si l’ouverture est passée', lateSlot.length === 1 && lateSlot[0].cancelled_at === null)
   await t.admin('delete from matches where group_id = $1 and slot > 1', [GROUP])
   await t.admin(`update groups set max_matches_per_week = 1, extra_matches = '[]' where id = $1`, [GROUP])
+
+  // 052 : suppression d'un groupe avec délai de 30 jours annulable
+  const [{ gid: bye }] = await t.as(boss, `select create_group('Groupe Adieu') as gid`)
+  const [{ invite_code: byeCode }] = await t.admin('select invite_code from groups where id = $1', [bye])
+  const joinBye = 'select join_group($1, $2, null, null, null, \'Milieu\', true, null) as gid'
+  const duo = await signUp('deux-groupes@example.com')
+  const [{ invite_code: mainCode }] = await t.admin('select invite_code from groups where id = $1', [GROUP])
+  await t.as(duo, joinBye, [mainCode, 'Duo'])
+  await t.as(duo, joinBye, [byeCode, 'Duo'])
+  const tardy = await signUp('trop-tard@example.com')
+  const solo = await signUp('seul-groupe-adieu@example.com')
+  await t.as(solo, joinBye, [byeCode, 'Solo'])
+  const [{ id: soloPid }] = await t.admin('select id from players where user_id = $1 and group_id = $2', [solo, bye])
+  await t.admin(`insert into storage.objects (bucket_id, name) values ('avatars', $1)`, [`${bye}/${soloPid}-1.jpg`])
+  const [{ wb }] = await t.admin(`select (date_trunc('week', now())::date + 2 + 91) as wb`)
+
+  await t.rejects('suppression : refusée à un membre', duo, `select request_group_deletion($1, 'Groupe Adieu')`, [bye])
+  await t.rejects('suppression : nom mal tapé refusé', boss, `select request_group_deletion($1, 'Groupe')`, [bye])
+  await t.rejects('suppression : refusée depuis un autre groupe', boss, `select request_group_deletion($1, 'Groupe Adieu')`, [GROUP])
+  await t.as(boss, `select request_group_deletion($1, '  groupe adieu ')`, [bye])
+  const [state] = await t.admin(
+    `select deletion_scheduled_for > now() + interval '29 days' as later from groups where id = $1`, [bye])
+  t.check('suppression : prévue dans 30 jours', state.later === true)
+  t.check('suppression : membres prévenus', (await t.admin(
+    `select 1 from notifications_feed where group_id = $1 and type = 'group_deletion'`, [bye])).length === 1)
+  t.check('suppression : le membre voit la date prévue', (await t.as(duo,
+    'select deletion_scheduled_for from groups where id = $1', [bye]))[0]?.deletion_scheduled_for != null)
+  await t.rejects('groupe gelé : plus de match créé', boss, 'select ensure_week_matches($1, $2)', [bye, wb])
+  await t.rejects('groupe gelé : plus de nouveau membre', tardy, joinBye, [byeCode, 'Tard'])
+  await t.admin('select private.availability_tick()')
+  t.check('groupe gelé : la tâche planifiée ne crée pas de match',
+    (await t.admin('select 1 from matches where group_id = $1', [bye])).length === 0)
+  t.check('groupe gelé : autres groupes intacts',
+    (await t.as(boss, 'select ensure_week_matches($1, $2)', [GROUP, wb])) !== null)
+
+  await t.rejects('annulation : refusée à un membre', duo, 'select cancel_group_deletion($1)', [bye])
+  await t.as(boss, 'select cancel_group_deletion($1)', [bye])
+  t.check('annulation : groupe de nouveau actif', (await t.admin(
+    'select deletion_scheduled_for from groups where id = $1', [bye]))[0].deletion_scheduled_for === null)
+  await t.as(boss, 'select ensure_week_matches($1, $2)', [bye, wb])
+  t.check('annulation : les matchs reviennent', (await t.admin('select 1 from matches where group_id = $1', [bye])).length > 0)
+
+  const leaver = await signUp('part-avant@example.com')
+  await t.as(leaver, joinBye, [byeCode, 'Pressé'])
+  const [{ id: leaverPid }] = await t.admin('select id from players where user_id = $1', [leaver])
+  await t.as(boss, `select request_group_deletion($1, 'Groupe Adieu')`, [bye])
+  const [{ id: byeMatch }] = await t.admin('select id from matches where group_id = $1 limit 1', [bye])
+  await t.rejects('groupe gelé : l’admin ne modifie plus les matchs', boss,
+    'update matches set cancelled_at = now() where id = $1', [byeMatch])
+  await t.as(leaver, 'select anonymize_player($1)', [leaverPid])
+  t.check('groupe gelé : un membre peut encore supprimer son compte',
+    (await t.admin('select 1 from auth.users where id = $1', [leaver])).length === 0)
+  await t.admin(`select private.gdpr_nightly()`)
+  t.check('avant 30 jours : rien n’est effacé', (await t.admin('select 1 from groups where id = $1', [bye])).length === 1)
+  await t.admin(`update groups set deletion_scheduled_for = now() - interval '1 minute' where id = $1`, [bye])
+  const [{ r: nightly }] = await t.admin('select private.gdpr_nightly() as r')
+  t.check('après 30 jours : groupe effacé', nightly.groups === 1
+    && (await t.admin('select 1 from groups where id = $1', [bye])).length === 0
+    && (await t.admin('select 1 from players where group_id = $1', [bye])).length === 0
+    && (await t.admin('select 1 from matches where group_id = $1', [bye])).length === 0)
+  t.check('après 30 jours : photos effacées', (await t.admin(
+    `select 1 from storage.objects where name like $1`, [`${bye}/%`])).length === 0)
+  t.check('après 30 jours : compte sans autre groupe supprimé',
+    (await t.admin('select 1 from auth.users where id = $1', [solo])).length === 0)
+  t.check('après 30 jours : compte d’un membre d’un autre groupe gardé',
+    (await t.admin('select 1 from auth.users where id = $1', [duo])).length === 1
+    && Boolean(await playerOf(duo)))
 }

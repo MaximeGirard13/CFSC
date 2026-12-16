@@ -14,7 +14,7 @@ type NotificationRecord = {
   id: string
   group_id: string
   match_id?: string | null
-  type: 'match_rescheduled' | 'selection_published' | 'composition_final' | 'availability_opened'
+  type: 'match_rescheduled' | 'selection_published' | 'composition_final' | 'availability_opened' | 'group_deletion'
   payload: Record<string, unknown>
   /** Destinataires (ex. joueurs cochés en mode Sélection) ; absent = tout le groupe */
   recipient_ids?: string[] | null
@@ -48,6 +48,14 @@ const missingStarters = (starters: unknown, capacity = 10) => {
 function describe(record: NotificationRecord, timeZone: string) {
   const { payload } = record
   switch (record.type) {
+    case 'group_deletion': {
+      const name = typeof payload.group_name === 'string' ? payload.group_name : 'Le groupe'
+      if (payload.cancelled) return { title: 'Suppression du groupe annulée', body: `${name} continue, tout redevient normal.` }
+      const day = typeof payload.scheduled_for === 'string'
+        ? new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(new Date(payload.scheduled_for))
+        : ''
+      return { title: 'Le groupe va être supprimé', body: `${name} sera effacé le ${day}. Exporte tes données d’ici là si tu veux les garder (Mon compte › Données & RGPD).` }
+    }
     case 'match_rescheduled':
       if (payload.cancelled) return { title: 'Match annulé', body: `Le match du ${when(payload.old, timeZone)} est annulé.` }
       // Annulation annulée : même date avant et après
@@ -74,6 +82,7 @@ const PATHS: Record<NotificationRecord['type'], string> = {
   selection_published: '/les-10',
   availability_opened: '/dispos',
   match_rescheduled: '/',
+  group_deletion: '/',
 }
 
 Deno.serve(async (request) => {
@@ -92,7 +101,9 @@ Deno.serve(async (request) => {
   const targeted = Array.isArray(record.recipient_ids) ? new Set(record.recipient_ids) : null
   const wanted = (players ?? [])
     .filter((p) => !targeted || targeted.has(p.id))
-    .filter((p) => (p.notification_prefs as Record<string, { push?: boolean }>)?.[record.type]?.push !== false)
+    // La suppression du groupe est toujours envoyée (pas de réglage pour la couper)
+    .filter((p) => record.type === 'group_deletion'
+      || (p.notification_prefs as Record<string, { push?: boolean }>)?.[record.type]?.push !== false)
     .map((p) => p.id)
   if (wanted.length === 0) return new Response('nobody', { status: 200 })
 

@@ -6,6 +6,7 @@ const PATHS: Record<NotificationType, string> = {
   selection_published: '/les-10',
   availability_opened: '/dispos',
   match_rescheduled: '/',
+  group_deletion: '/',
 }
 
 /** Adresse ouverte au toucher : l'onglet, et le match concerné (?match=…) pour l'afficher directement */
