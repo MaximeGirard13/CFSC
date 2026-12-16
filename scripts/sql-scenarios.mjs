@@ -1,4 +1,5 @@
 // Scénarios de bout en bout sur la base : accès, droits, règles métier.
+import { readFileSync } from 'node:fs'
 const GROUP = 'c1a551c0-0000-4000-8000-000000000001'
 
 export async function scenarios(t) {
@@ -1130,4 +1131,91 @@ export async function scenarios(t) {
   const frozenUser = await signUp('arrive-pendant-gel@example.com')
   await t.admin(`update players set user_id = $1 where group_id = $2 and first_name = 'Gelé'`, [frozenUser, arr])
   t.check('arrivée : groupe gelé par une suppression, pas de notification', (await joinedIn(arr)).length === 2)
+
+  // 058 : profil commun à tous les groupes d'un même compte
+  const [{ gid: pr1 }] = await t.as(boss, `select create_group('Groupe Profil Un') as gid`)
+  const [{ gid: pr2 }] = await t.as(boss, `select create_group('Groupe Profil Deux') as gid`)
+  const codeOf = async (gid) => (await t.admin('select invite_code from groups where id = $1', [gid]))[0].invite_code
+  const prof = await signUp('profil-commun@example.com')
+  await t.as(prof, 'select join_group($1, $2, $3, $4, null, \'Milieu\', true, null)', [await codeOf(pr1), 'Zinedine', 'Zidane', 'Zizou'])
+  await t.as(prof, 'select join_group($1, $2, $3, null, null, \'Gardien\', true, null)', [await codeOf(pr2), 'Autre', 'Nom'])
+  const profPid1 = await pidIn(prof, pr1)
+  const profPid2 = await pidIn(prof, pr2)
+  const fiche = async (pid) => (await t.admin('select * from players where id = $1', [pid]))[0]
+  let f2 = await fiche(profPid2)
+  t.check('profil commun : un nouveau groupe reprend le profil existant', f2.first_name === 'Zinedine'
+    && f2.last_name === 'Zidane' && f2.nickname === 'Zizou' && f2.position === 'Milieu')
+
+  await t.as(prof, 'select update_my_profile($1, $2)', [profPid1, JSON.stringify({
+    nickname: 'ZZ', phone: '0600000000', home_address: '1 rue du Stade', home_lat: 43.3, home_lon: 5.4,
+    is_injured: true, share_contact_with_group: true, position: 'Attaquant',
+  })])
+  f2 = await fiche(profPid2)
+  t.check('profil commun : une modification s’applique à toutes mes fiches', f2.nickname === 'ZZ'
+    && f2.phone === '0600000000' && f2.home_address === '1 rue du Stade' && f2.home_lat === 43.3
+    && f2.is_injured && f2.injured_since !== null && f2.share_contact_with_group && f2.position === 'Attaquant')
+  await t.as(prof, 'select update_my_profile($1, $2)', [profPid2, JSON.stringify({ nickname: null, is_injured: false })])
+  const f1 = await fiche(profPid1)
+  t.check('profil commun : effacer un champ s’applique aussi partout', f1.nickname === null && !f1.is_injured
+    && f1.injured_since === null && f1.phone === '0600000000')
+
+  await t.rejects('profil commun : un champ propre au groupe est refusé (admin)', prof,
+    'select update_my_profile($1, $2)', [profPid1, JSON.stringify({ is_admin: true })])
+  await t.rejects('profil commun : les notifications ne passent pas par le profil', prof,
+    'select update_my_profile($1, $2)', [profPid1, JSON.stringify({ notification_prefs: {} })])
+  await t.rejects('profil commun : impossible de modifier la fiche d’un autre', member,
+    'select update_my_profile($1, $2)', [profPid1, JSON.stringify({ nickname: 'Pirate' })])
+
+  await t.as(prof, `update players set notification_prefs = notification_prefs || '{"selection_published":{"push":false,"email":false}}' where id = $1`, [profPid1])
+  t.check('profil commun : les préférences de notification restent propres au groupe',
+    (await fiche(profPid1)).notification_prefs.selection_published.push === false
+    && (await fiche(profPid2)).notification_prefs.selection_published?.push !== false)
+  await t.as(boss, `update players set nickname = 'Donné par l’admin' where id = $1`, [profPid1])
+  t.check('profil commun : une modification par un admin reste dans son groupe',
+    (await fiche(profPid2)).nickname === null)
+
+  // Rattrapage : on recrée des fiches divergentes puis on rejoue la partie 3 de la migration
+  await t.admin(`update players set nickname = null, phone = null, birth_date = '1990-01-02',
+    share_contact_with_group = true, allow_external_geocoding = true where id = $1`, [profPid1])
+  await t.admin(`update players set nickname = 'Récent', phone = '0611111111', birth_date = null,
+    share_contact_with_group = false, allow_external_geocoding = true where id = $1`, [profPid2])
+  const migration = readFileSync(new URL('../supabase/migrations/058_profil_commun.sql', import.meta.url), 'utf8')
+  await t.db.exec(migration.slice(migration.indexOf('-- 3. Rattrapage')))
+  const [a1, a2] = [await fiche(profPid1), await fiche(profPid2)]
+  t.check('rattrapage : les fiches d’un même compte sont alignées', a1.nickname === 'Récent' && a2.nickname === 'Récent'
+    && a1.phone === '0611111111' && a2.phone === '0611111111')
+  t.check('rattrapage : une info remplie dans un seul groupe n’est pas perdue',
+    String(a1.birth_date).length > 0 && a1.birth_date !== null && a2.birth_date !== null)
+  t.check('rattrapage : un consentement n’est gardé que s’il était donné partout',
+    !a1.share_contact_with_group && !a2.share_contact_with_group && a1.allow_external_geocoding && a2.allow_external_geocoding)
+
+  await t.as(boss, `select request_group_deletion($1, 'Groupe Profil Deux')`, [pr2])
+  await t.as(prof, 'select update_my_profile($1, $2)', [profPid1, JSON.stringify({ nickname: 'Après gel' })])
+  t.check('profil commun : un groupe en cours de suppression n’est plus modifié',
+    (await fiche(profPid1)).nickname === 'Après gel' && (await fiche(profPid2)).nickname === 'Récent')
+
+  // 058 : supprimer mon compte efface toutes mes fiches (tous mes groupes)
+  const [{ gid: del1 }] = await t.as(boss, `select create_group('Groupe Efface Un') as gid`)
+  const [{ gid: del2 }] = await t.as(boss, `select create_group('Groupe Efface Deux') as gid`)
+  const wiper = await signUp('efface-partout@example.com')
+  await t.as(wiper, 'select join_group($1, $2, $3, null, null, \'Milieu\', true, null)', [await codeOf(del1), 'Efface', 'Partout'])
+  await t.as(wiper, 'select join_group($1, $2, $3, null, null, \'Milieu\', true, null)', [await codeOf(del2), 'Efface', 'Partout'])
+  t.check('effacement : un simple membre peut supprimer son compte',
+    (await t.as(wiper, 'select account_deletion_blocker() as b'))[0].b === null)
+  await t.as(boss, 'update players set is_admin = true where id = $1', [await pidIn(wiper, del2)])
+  const [{ b: notLast }] = await t.as(wiper, 'select account_deletion_blocker() as b')
+  t.check('effacement : admin parmi d’autres admins, pas de blocage', notLast === null)
+  t.check('effacement : l’administrateur principal est bloqué',
+    /administrateur principal/.test((await t.as(boss, 'select account_deletion_blocker() as b'))[0].b ?? ''))
+  const chief = await signUp('president-efface@example.com')
+  await t.as(chief, 'select join_group($1, $2, $3, null, null, \'Milieu\', true, null)', [await codeOf(del1), 'Chef', 'Efface'])
+  await t.as(chief, `select create_group('Groupe Présidé')`)
+  t.check('effacement : le président d’un groupe est bloqué, avec le nom du groupe',
+    /président du groupe « Groupe Présidé »/.test((await t.as(chief, 'select account_deletion_blocker() as b'))[0].b ?? ''))
+  await t.rejects('effacement : refusé tant qu’un blocage existe', boss, 'select delete_my_account()')
+  await t.as(wiper, 'select delete_my_account()')
+  t.check('effacement : toutes les fiches sont anonymisées et le compte supprimé',
+    !(await pidIn(wiper, del1)) && !(await pidIn(wiper, del2))
+    && (await t.admin('select 1 from auth.users where id = $1', [wiper])).length === 0
+    && (await t.admin(`select 1 from players where group_id in ($1, $2) and first_name = 'Joueur anonymisé'`, [del1, del2])).length === 2)
 }

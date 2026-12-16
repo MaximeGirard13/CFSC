@@ -6,7 +6,7 @@ import { Field, Input, Toggle } from '@/components/ui/forms'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { DELETE_CONFIRMATION, deletionBlocker } from '@/domain/gdpr'
-import { removeAvatarFile } from '@/lib/avatars'
+import { setPhotoEverywhere } from '@/lib/avatars'
 import { supabase, unwrap } from '@/lib/supabase'
 import { GdprCharter } from './GdprCharter'
 import { useUpdateMe } from './useUpdateMe'
@@ -31,21 +31,24 @@ export function GdprPanel() {
   const eraseOptional = async () => {
     if (!(await confirm({
       title: 'Effacer tes données facultatives ?',
-      message: 'Surnom, photo, date de naissance, téléphone et adresse seront effacés.',
+      message: 'Surnom, photo, date de naissance, téléphone et adresse seront effacés dans tous tes groupes.',
       warning: 'C’est irréversible.',
       confirmLabel: 'Effacer',
     }))) return
-    void removeAvatarFile(me.avatar_path)
+    void setPhotoEverywhere(me.user_id ?? '', null)
     void update({
-      avatar_path: null, nickname: null, birth_date: null, phone: null, home_address: null, home_lat: null, home_lon: null,
+      nickname: null, birth_date: null, phone: null, home_address: null, home_lat: null, home_lon: null,
       share_contact_with_group: false, allow_external_geocoding: false,
     }, 'Données facultatives effacées')
   }
 
   const deleteAccount = () =>
     action.run(async () => {
-      await removeAvatarFile(me.avatar_path)
-      await unwrap(supabase.rpc('anonymize_player', { p_player_id: me.id }))
+      // Un autre groupe peut bloquer (président, dernier admin) : on vérifie avant d'effacer la photo
+      const otherBlocker = await unwrap(supabase.rpc('account_deletion_blocker'))
+      if (otherBlocker) throw new Error(otherBlocker)
+      await setPhotoEverywhere(me.user_id ?? '', null)
+      await unwrap(supabase.rpc('delete_my_account'))
       await supabase.auth.signOut({ scope: 'local' })
     })
 
@@ -74,7 +77,8 @@ export function GdprPanel() {
         ) : (
           <div className="space-y-3">
             <p className="text-sm text-slate-300">
-              Suppression définitive. Dans les archives des matchs, ton nom devient « Joueur anonymisé ».
+              Suppression définitive de ton compte et de tes fiches dans tous tes groupes. Dans les archives des
+              matchs, ton nom devient « Joueur anonymisé ». Pour ne quitter que ce groupe, utilise « Quitter le groupe ».
             </p>
             <Field label={`Écris ${DELETE_CONFIRMATION} pour confirmer`}>
               <Input value={confirmation} onChange={(e) => setConfirmation(e.target.value)} />

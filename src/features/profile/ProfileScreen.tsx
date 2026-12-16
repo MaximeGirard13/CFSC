@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { EditorContactDetails } from '@/components/layout/EditorContact'
 import { Card } from '@/components/ui/basics'
+import { HelpToggle } from '@/components/ui/HelpToggle'
 import { Tabs } from '@/components/ui/Tabs'
 import { useApp } from '@/context/AppContext'
 import { DeleteGroupCard } from './DeleteGroupCard'
@@ -38,6 +39,16 @@ export default function ProfileScreen() {
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === 'profile' && (
         <>
+          <HelpToggle label="Un seul profil pour tous tes groupes">
+            <p>
+              Ton profil est commun à tous tes groupes : une modification s’applique partout (photo, prénom, nom,
+              surnom, date de naissance, poste, téléphone, adresse, blessure, absence longue durée et consentements).
+            </p>
+            <p>
+              Restent propres à chaque groupe : les notifications, ton rôle (admin, président), tes disponibilités,
+              tes sélections et tes votes.
+            </p>
+          </HelpToggle>
           <ProfileForm />
           <PresidentCard />
           <NotificationPrefs />

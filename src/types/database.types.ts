@@ -228,6 +228,9 @@ export type Database = {
       update_history_teams: Fn<{ p_history_id: string; p_turquoise: string[]; p_noire: string[] }, null>
       anonymize_player: Fn<{ p_player_id: string }, null>
       leave_group: Fn<{ p_group_id: string }, null>
+      update_my_profile: Fn<{ p_player_id: string; p_profile: Partial<PlayerRow> }, null>
+      account_deletion_blocker: Fn<Record<string, never>, string | null>
+      delete_my_account: Fn<Record<string, never>, null>
       export_my_data: Fn<Record<string, never>, Record<string, unknown>>
       purge_gdpr_data: Fn<{ p_group_id: string }, { requests: number; logs: number }>
       remind_availability: Fn<{ p_match_id: string }, { recipients: number }>

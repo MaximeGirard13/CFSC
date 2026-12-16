@@ -42,4 +42,11 @@ describe('Préférences de notification', () => {
       .notification_prefs
     expect(Object.values(prefs).filter((p) => !p.push)).toHaveLength(1)
   })
+
+  it('explique, replié par défaut, que les notifications se règlent groupe par groupe', async () => {
+    render(<NotificationPrefs />)
+    expect(screen.queryByText(/groupe par groupe :/)).toBeNull()
+    await userEvent.setup().click(screen.getByRole('button', { name: /Réglées groupe par groupe/ }))
+    expect(screen.getByText(/groupe par groupe :/)).toBeTruthy()
+  })
 })
