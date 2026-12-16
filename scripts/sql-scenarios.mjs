@@ -1179,6 +1179,23 @@ export async function scenarios(t) {
   f2 = await fiche(profPid2)
   t.check('profil commun : une modification par un admin s’applique à tous les groupes du membre',
     f2.nickname === 'Donné par l’admin' && f2.position === 'Défenseur' && f2.is_long_absent)
+  // 060 : le membre est prévenu, avec les champs modifiés
+  const profEdits = async () => t.admin(`select payload, recipient_ids, group_id from notifications_feed
+    where type = 'profile_edited' and $1 = any(recipient_ids) order by created_at, id`, [profPid1])
+  let edits = await profEdits()
+  t.check('fiche modifiée par un admin : le membre est prévenu avec les champs et le nom de l’admin',
+    edits.length === 1 && edits[0].group_id === pr1 && edits[0].recipient_ids.join() === profPid1
+    && edits[0].payload.admin === 'Admin Local'
+    && edits[0].payload.fields.join() === 'surnom,poste,absence longue durée')
+  t.check('fiche modifiée par un admin : le membre voit la notification', (await t.as(prof,
+    `select 1 from notifications_feed where type = 'profile_edited'`)).length === 1)
+  t.check('fiche modifiée par un admin : l’admin ne la voit pas', (await t.as(adm1,
+    `select 1 from notifications_feed where type = 'profile_edited'`)).length === 0)
+  await t.as(adm1, 'select update_profile($1, $2)', [profPid1, JSON.stringify({
+    nickname: 'Donné par l’admin', position: 'Défenseur', first_name: 'Zinedine' })])
+  t.check('fiche enregistrée sans changement : pas de notification', (await profEdits()).length === 1)
+  await t.as(prof, 'select update_my_profile($1, $2)', [profPid1, JSON.stringify({ nickname: 'Moi-même' })])
+  t.check('modification par le membre lui-même : pas de notification', (await profEdits()).length === 1)
   await t.rejects('profil commun : un admin ne modifie pas le téléphone d’un membre', adm1,
     'select update_profile($1, $2)', [profPid1, JSON.stringify({ phone: '0700000000' })])
   await t.rejects('profil commun : un admin ne modifie pas les consentements d’un membre', adm1,

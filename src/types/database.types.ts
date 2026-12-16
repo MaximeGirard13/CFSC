@@ -13,8 +13,10 @@ export type NotificationType =
   | 'member_left'
   /** Quelqu'un a rejoint le groupe (migration 057) : envoyée aux admins, réglable dans Mon compte */
   | 'member_joined'
+  /** Un administrateur a modifié ma fiche (migration 060) : envoyée au membre seul, pas de réglage */
+  | 'profile_edited'
 /** Notifications que chacun peut couper dans Mon compte */
-export type ConfigurableNotification = Exclude<NotificationType, 'group_deletion' | 'member_left'>
+export type ConfigurableNotification = Exclude<NotificationType, 'group_deletion' | 'member_left' | 'profile_edited'>
 export type NotificationPrefs = Record<ConfigurableNotification, { push: boolean; email: boolean }>
 export type SnapshotItem = { key: string; name: string }
 
@@ -127,6 +129,8 @@ export type NotificationRow = {
     scheduled_for?: string; group_name?: string
     /** Membre parti (055) */
     name?: string
+    /** Fiche modifiée par un admin (060) : son nom et les champs modifiés */
+    admin?: string; fields?: string[]
   }
   recipient_ids: string[] | null
   created_at: string
