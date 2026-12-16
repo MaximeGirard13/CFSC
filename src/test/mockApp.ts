@@ -22,6 +22,7 @@ const prefs: NotificationPrefs = {
   selection_published: { push: true, email: false },
   composition_final: { push: true, email: false },
   availability_opened: { push: true, email: false },
+  member_joined: { push: true, email: false },
 }
 
 export function me(overrides: Partial<PlayerRow> = {}): PlayerRow {

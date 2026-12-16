@@ -11,6 +11,8 @@ export type NotificationType =
   | 'group_deletion'
   /** Un membre a quitté le groupe (migration 055) : envoyée aux admins seulement, pas de réglage */
   | 'member_left'
+  /** Quelqu'un a rejoint le groupe (migration 057) : envoyée aux admins, réglable dans Mon compte */
+  | 'member_joined'
 /** Notifications que chacun peut couper dans Mon compte */
 export type ConfigurableNotification = Exclude<NotificationType, 'group_deletion' | 'member_left'>
 export type NotificationPrefs = Record<ConfigurableNotification, { push: boolean; email: boolean }>

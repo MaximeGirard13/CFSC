@@ -12,6 +12,7 @@ const PATHS: Record<NotificationType, string> = {
   match_rescheduled: '/',
   group_deletion: '/',
   member_left: '/admin',
+  member_joined: '/admin',
 }
 
 /** Adresse ouverte au toucher : l'onglet, et le match concerné (?match=…) pour l'afficher directement */
