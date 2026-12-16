@@ -12,3 +12,11 @@ export function isContactEmail(value: string) {
 export function contactMailto(email: string, subject = CONTACT_SUBJECT) {
   return `mailto:${email}?subject=${encodeURIComponent(subject)}`
 }
+
+/**
+ * Qui peut modifier l'adresse de contact (migration 053) : l'éditeur seul, c'est-à-dire
+ * l'administrateur principal non supprimable. Les autres administrateurs la voient sans la changer.
+ */
+export function canEditEditorContact(me: { is_admin?: boolean; is_protected_default?: boolean }): boolean {
+  return Boolean(me.is_admin && me.is_protected_default)
+}
