@@ -686,33 +686,50 @@ export async function scenarios(t) {
   t.check('nuit : fiches actives et admins intacts',
     (await t.admin('select 1 from players where id = any($1) and anonymized_at is null', [[recentId, bossId]])).length === 2)
   t.check('nuit : relançable sans effet', (await t.admin('select private.gdpr_nightly() as n'))[0].n.inactive === 0)
-  // Contact de l'éditeur : réglé par un admin, lisible de tous (mentions légales publiques)
+  // 054 : contact de l'éditeur UNIVERSEL (une adresse pour toute l'appli), seul l'éditeur (admin principal) le change
   const contact = async () => {
     await t.db.exec('set role anon')
     try { return (await t.db.query('select editor_contact_email() as e')).rows[0].e } finally { await t.db.exec('reset role') }
   }
-  t.check('contact éditeur : vide par défaut', (await contact()) === null)
-  await t.as(boss, `update groups set contact_email = 'contact@five.example' where id = $1`, [GROUP])
-  t.check('contact éditeur : visible sans connexion', (await contact()) === 'contact@five.example')
-  await t.as(member, `update groups set contact_email = 'pirate@example.com' where id = $1`, [GROUP])
-  t.check('contact éditeur : réservé aux admins', (await contact()) === 'contact@five.example')
-  await t.rejects('contact éditeur : email invalide refusé', boss, `update groups set contact_email = 'pas un email' where id = $1`, [GROUP])
-  // 053 : seul l'éditeur (admin principal) change l'adresse ; les autres admins non, même via l'API
+  const setContact = 'select set_editor_contact_email($1) as e'
+  t.check('contact éditeur : five.cfsc@gmail.com par défaut, visible sans connexion', (await contact()) === 'five.cfsc@gmail.com')
+  t.check('contact éditeur : lisible directement par un visiteur', await (async () => {
+    await t.db.exec('set role anon')
+    try { return (await t.db.query('select editor_contact_email from app_settings')).rows.length === 1 }
+    finally { await t.db.exec('reset role') }
+  })())
+  t.check('contact éditeur : même adresse vue d’un autre groupe',
+    (await t.as(newbie2, 'select editor_contact_email() as e'))[0].e === 'five.cfsc@gmail.com')
+  t.check('contact éditeur : plus de colonne par groupe', (await t.admin(
+    `select 1 from information_schema.columns where table_name = 'groups' and column_name = 'contact_email'`)).length === 0)
+  await t.rejects('contact éditeur : refusé à un membre', member, setContact, ['pirate@example.com'])
+  await t.rejects('contact éditeur : refusé à l’admin d’un autre groupe', newbie2, setContact, ['lions@example.com'])
+  t.check('contact éditeur : refusé sans connexion', await (async () => {
+    await t.db.exec('set role anon')
+    try { await t.db.query(setContact, ['anonyme@example.com']); return false } catch { return true }
+    finally { await t.db.exec('reset role') }
+  })())
+  await t.rejects('contact éditeur : pas d’écriture directe dans la table', boss,
+    `update app_settings set editor_contact_email = 'direct@example.com'`)
+  await t.rejects('contact éditeur : pas de seconde ligne', boss,
+    `insert into app_settings (id, editor_contact_email) values (true, 'x@example.com')`)
   await t.admin(`insert into players (group_id, first_name, email, is_admin) values ($1, 'Coadmin', 'coadmin@example.com', true)`, [GROUP])
   const coadmin = await signUp('coadmin@example.com')
   const coadminId = await playerOf(coadmin)
-  await t.rejects('contact éditeur : admin ordinaire ne peut pas le changer', coadmin,
-    `update groups set contact_email = 'autre@five.example' where id = $1`, [GROUP])
-  await t.rejects('contact éditeur : admin ordinaire ne peut pas l’effacer', coadmin,
-    `update groups set contact_email = null where id = $1`, [GROUP])
-  await t.as(coadmin, `update groups set name = name, contact_email = 'contact@five.example' where id = $1`, [GROUP])
-  t.check('contact éditeur : admin ordinaire enregistre ses réglages sans toucher au contact',
-    (await contact()) === 'contact@five.example')
+  await t.rejects('contact éditeur : refusé à un admin ordinaire', coadmin, setContact, ['autre@five.example'])
+  await t.as(coadmin, `update groups set name = name where id = $1`, [GROUP])
+  t.check('contact éditeur : un admin ordinaire enregistre ses réglages sans toucher au contact',
+    (await contact()) === 'five.cfsc@gmail.com')
   await t.admin('update players set is_admin = false where id = $1', [coadminId])
-  await t.as(boss, `update groups set contact_email = 'editeur@five.example' where id = $1`, [GROUP])
-  t.check('contact éditeur : l’admin principal le modifie', (await contact()) === 'editeur@five.example')
-  await t.admin(`update groups set contact_email = 'contact@five.example' where id = $1`, [GROUP])
-  t.check('contact éditeur : la maintenance serveur peut le corriger', (await contact()) === 'contact@five.example')
+  await t.rejects('contact éditeur : email invalide refusé', boss, setContact, ['pas un email'])
+  await t.rejects('contact éditeur : adresse vide refusée', boss, setContact, ['  '])
+  await t.as(boss, setContact, [' Editeur@Five.example '])
+  t.check('contact éditeur : l’éditeur le change pour tous les groupes', (await contact()) === 'editeur@five.example'
+    && (await t.as(newbie2, 'select editor_contact_email() as e'))[0].e === 'editeur@five.example')
+  t.check('contact éditeur : auteur du changement noté',
+    (await t.admin('select updated_by from app_settings'))[0].updated_by === boss)
+  await t.as(boss, setContact, ['five.cfsc@gmail.com'])
+  t.check('contact éditeur : remis à five.cfsc@gmail.com', (await contact()) === 'five.cfsc@gmail.com')
 
   // Annuler puis rétablir un match : dispos conservées, groupe prévenu des deux changements
   const [{ farWeek }] = await t.admin(`select (date_trunc('week', now())::date + 58) as "farWeek"`)
@@ -812,7 +829,7 @@ export async function scenarios(t) {
       match_duration_min = match_duration_min, open_days_before = open_days_before,
       default_open_time = default_open_time, mvp_vote_enabled = mvp_vote_enabled,
       venue_name = venue_name, venue_address = venue_address, venue_lat = venue_lat, venue_lon = venue_lon,
-      logo_url = logo_url, video_share_url = null, contact_email = null where id = $1`,
+      logo_url = logo_url, video_share_url = null where id = $1`,
     [GROUP, JSON.stringify([{ weekday: 4, kickoff: '20:00', duration_min: 60, open_days_before: 3, open_time: '10:00', mvp_vote: true }])])
   const [g42] = await t.admin('select short_name, max_matches_per_week, extra_matches from groups where id = $1', [GROUP])
   t.check('admin : enregistre les réglages avec abréviation et match 2',
@@ -987,4 +1004,5 @@ export async function scenarios(t) {
   t.check('après 30 jours : compte d’un membre d’un autre groupe gardé',
     (await t.admin('select 1 from auth.users where id = $1', [duo])).length === 1
     && Boolean(await playerOf(duo)))
+  t.check('après 30 jours : contact de l’éditeur inchangé (054)', (await contact()) === 'five.cfsc@gmail.com')
 }

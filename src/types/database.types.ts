@@ -31,7 +31,6 @@ export type GroupRow = {
   /** Valeurs par défaut des matchs 2 et 3 de la semaine (migration 038) */
   extra_matches?: MatchSlot[]
   default_open_weekday: number; default_open_time: string; open_days_before: number; video_share_url: string | null
-  contact_email: string | null
   /** Abréviation du club, pour le titre « Président CSC » (migration 041) */
   short_name?: string | null
   invite_code: string; timezone: string; is_default: boolean; roster_version: number; created_at: string
@@ -165,6 +164,8 @@ export type Database = {
     Functions: {
       claim_player_profile: Fn<Record<string, never>, null>
       editor_contact_email: Fn<Record<string, never>, string | null>
+      /** Adresse universelle de l'éditeur, réservée à l'administrateur principal (migration 054) */
+      set_editor_contact_email: Fn<{ p_email: string }, string>
       join_group: Fn<{
         p_invite_code: string; p_first_name: string; p_last_name: string | null; p_nickname: string | null
         p_birth_date: string | null; p_position: PlayerPosition; p_consent: boolean
