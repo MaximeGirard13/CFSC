@@ -211,6 +211,11 @@ export async function scenarios(t) {
   await t.admin('delete from compositions where id <> $1', [first.r.id])
   await t.admin('delete from composition_votes where composition_id = $1 and player_id not in ($2, $3)', [first.r.id, bossId, memberId])
   await t.as(boss, 'select set_final_composition($1)', [first.r.id])
+  // 051 : la compo définitive verrouille les 10 ; on rouvre pour la suite des scénarios
+  const isLocked = async (mid) => (await t.admin('select locked_at from weekly_selections where match_id = $1', [mid]))[0]?.locked_at != null
+  const unlock = (mid) => t.as(boss, 'select set_selection_lock($1, false)', [mid])
+  t.check('compo définitive : les 10 se verrouillent tout seuls', await isLocked(match.id))
+  await unlock(match.id)
 
   // Compo définitive : votes et propositions fermés, annulable par un admin
   const removeVote = 'delete from composition_votes where composition_id = $1 and player_id = $2 returning 1'
@@ -225,6 +230,7 @@ export async function scenarios(t) {
   t.check('votes rouverts', (await t.as(member, removeVote, [first.r.id, memberId])).length === 1)
   await t.as(member, propose, [match.id, ...teams])
   await t.as(boss, 'select set_final_composition($1)', [first.r.id])
+  await unlock(match.id)
   await t.rejects('archivage avant le match refusé', boss, 'select archive_composition($1)', [first.r.id])
 
   const starter = ids[0]
@@ -326,6 +332,7 @@ export async function scenarios(t) {
     (await t.admin('select 1 from composition_votes v join compositions c on c.id = v.composition_id where c.match_id = $1', [again.id])).length === 1)
   const [systemNow] = (await compos()).filter((c) => c.is_system)
   await t.as(boss, 'select set_final_composition($1)', [systemNow.id])
+  await unlock(again.id)
   const invert = 'select invert_final_composition($1)'
   await t.rejects('inverser les couleurs : réservé aux admins', member, invert, [systemNow.id])
   const [beforeInvert] = await t.admin('select team_turquoise, team_noire from compositions where id = $1', [systemNow.id])
