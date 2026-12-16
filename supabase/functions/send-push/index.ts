@@ -1,4 +1,5 @@
-// Fonction Edge Supabase : envoie une notification push aux téléphones abonnés du groupe.
+// Fonction Edge Supabase : envoie une notification push aux téléphones abonnés du groupe
+// (et aux téléphones de ses membres abonnés depuis un autre de leurs groupes).
 // Appelée par la base (trigger sur notifications_feed) avec l'en-tête secret x-webhook-secret.
 //
 // Secrets à définir (Supabase > Edge Functions > Secrets) :
@@ -94,7 +95,7 @@ Deno.serve(async (request) => {
 
   const { data: group } = await supabase.from('groups').select('timezone, logo_url').eq('id', record.group_id).single()
   const { data: players } = await supabase
-    .from('players').select('id, notification_prefs')
+    .from('players').select('id, user_id, notification_prefs')
     .eq('group_id', record.group_id).is('deleted_at', null).is('anonymized_at', null)
 
   // Une personne qui a désactivé ce type de notification n'est pas dérangée
@@ -104,13 +105,20 @@ Deno.serve(async (request) => {
     // La suppression du groupe est toujours envoyée (pas de réglage pour la couper)
     .filter((p) => record.type === 'group_deletion'
       || (p.notification_prefs as Record<string, { push?: boolean }>)?.[record.type]?.push !== false)
-    .map((p) => p.id)
   if (wanted.length === 0) return new Response('nobody', { status: 200 })
 
-  const { data: subscriptions } = await supabase
-    .from('push_subscriptions').select('id, endpoint, p256dh, auth').in('player_id', wanted)
+  // Un téléphone est abonné via une seule fiche (celle du groupe ouvert en dernier) : il reçoit aussi
+  // les notifications des autres groupes de la même personne, d'où la recherche par compte.
+  const users = [...new Set(wanted.map((p) => p.user_id).filter((id): id is string => Boolean(id)))]
+  const { data: sameUser } = users.length
+    ? await supabase.from('players').select('id').in('user_id', users).is('deleted_at', null).is('anonymized_at', null)
+    : { data: [] }
+  const playerIds = [...new Set([...wanted.map((p) => p.id), ...(sameUser ?? []).map((p) => p.id)])]
 
-  const message = JSON.stringify({ ...describe(record, group?.timezone ?? 'Europe/Paris'), tag: record.id, type: record.type, url: (PATHS[record.type] ?? '/') + (record.match_id ? `?match=${encodeURIComponent(record.match_id)}` : ''), match: record.match_id ?? undefined, icon: group?.logo_url ?? undefined })
+  const { data: subscriptions } = await supabase
+    .from('push_subscriptions').select('id, endpoint, p256dh, auth').in('player_id', playerIds)
+
+  const message = JSON.stringify({ ...describe(record, group?.timezone ?? 'Europe/Paris'), tag: record.id, type: record.type, url: (PATHS[record.type] ?? '/') + (record.match_id ? `?match=${encodeURIComponent(record.match_id)}` : ''), match: record.match_id ?? undefined, group: record.group_id, icon: group?.logo_url ?? undefined })
   const expired: string[] = []
   let sent = 0
 

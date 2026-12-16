@@ -60,4 +60,11 @@ describe('lien vers un match (notification touchée)', () => {
     expect(week.goToWeek).not.toHaveBeenCalled()
     expect(screen.getByTestId('url').textContent).toBe('/dispos')
   })
+
+  it('attend que le groupe de la notification soit ouvert avant d’afficher le match', async () => {
+    const week = setup(`/dispos?match=${M30}&group=${N1}`)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.getByTestId('url').textContent).toBe(`/dispos?match=${M30}&group=${N1}`)
+    expect(week.goToWeek).not.toHaveBeenCalled()
+  })
 })

@@ -51,6 +51,15 @@ describe('Notifications push : onglet ouvert', () => {
     expect(self.notificationUrl({ title: 'Les dispos sont ouvertes', tag: 'pas-un-id' })).toBe('/dispos')
   })
 
+  it('ajoute le groupe de la notification pour ouvrir le bon groupe', () => {
+    const { self } = loadWorker()
+    const m = '11111111-2222-4333-8444-555555555555'
+    const g = '77777777-2222-4333-8444-555555555555'
+    expect(self.notificationUrl({ url: `/dispos?match=${m}`, group: g })).toBe(`/dispos?match=${m}&group=${g}`)
+    expect(self.notificationUrl({ url: '/', type: 'group_deletion', group: g })).toBe(`/?group=${g}`)
+    expect(self.notificationUrl({ url: '/compos', group: 'pas-un-id' })).toBe('/compos')
+  })
+
   it('appli fermée : toucher la notif l’ouvre directement sur Les 10', async () => {
     const { self, handlers } = loadWorker()
     let done: Promise<unknown> = Promise.resolve()
