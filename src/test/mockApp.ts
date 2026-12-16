@@ -60,6 +60,11 @@ export function roster(players: DirectoryRow[]) {
       const p = byId.get(key)
       return p ? displayName(p) : 'Ancien joueur'
     },
+    currentName: (key: string | null, saved: string) => {
+      if (!key || isGuest(key)) return saved
+      const p = byId.get(key)
+      return p ? displayName(p) : saved
+    },
     loading: false, data: players, error: undefined, refresh: async () => {},
   }
 }

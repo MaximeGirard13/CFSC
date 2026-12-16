@@ -38,7 +38,7 @@ export function MvpSection({ entry, api }: { entry: HistoryRow; api: ReturnType<
             () => api.voteMvp(entry.match_id, me.id, e.target.value), 'Vote enregistré')}>
           <option value="">Mon vote…</option>
           {players.filter((p) => p.key !== me.id).map((p) => (
-            <option key={p.key} value={p.key}>{p.name}</option>
+            <option key={p.key} value={p.key}>{roster.currentName(p.key, p.name)}</option>
           ))}
         </Select>
       )}

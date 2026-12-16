@@ -18,7 +18,7 @@ import { ScoreInputs, toScore } from './ScoreInputs'
 export function HistoryCard({ entry, api, defaultOpen = true }: {
   entry: HistoryRow; api: ReturnType<typeof useHistory>; defaultOpen?: boolean
 }) {
-  const { me, week, timezone, group } = useApp()
+  const { me, week, timezone, group, roster } = useApp()
   const navigate = useNavigate()
   const [open, setOpen] = useState(defaultOpen)
   const [editing, setEditing] = useState(false)
@@ -61,8 +61,9 @@ export function HistoryCard({ entry, api, defaultOpen = true }: {
         <div id={bodyId} className="mt-3">
           <Matchup entry={entry} mvpIds={mvpIds} />
           <p className="mt-2 text-xs text-slate-400">
-            « {entry.title} » par {entry.author_name}
-            {entry.voters.length > 0 && ` · Votes : ${entry.voters.map((v) => v.name).join(', ')}`}
+            « {entry.title} » par {roster.currentName(entry.author_player_id, entry.author_name)}
+            {entry.voters.length > 0
+              && ` · Votes : ${entry.voters.map((v) => roster.currentName(v.key, v.name)).join(', ')}`}
           </p>
 
           <MvpSection entry={entry} api={api} />
@@ -162,7 +163,7 @@ function TeamList({ side, team, won, mvpIds }: { side: Side; team: SnapshotItem[
         {team.map((p) => (
           <li key={p.key} className={`flex items-center gap-1.5 ${p.key === me.id ? 'font-bold text-emerald-300' : ''}`}>
             <Avatar {...roster.avatarInfo(p.key)} size="xs" />
-            <span className="truncate">{p.name}</span>
+            <span className="truncate">{roster.currentName(p.key, p.name)}</span>
             {mvpIds.includes(p.key) && <Trophy aria-label="Homme du match" className="size-3.5 shrink-0 text-amber-300" />}
           </li>
         ))}

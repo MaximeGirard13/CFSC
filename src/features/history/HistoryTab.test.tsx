@@ -23,8 +23,9 @@ function entry(id: string, t: number | null, n: number | null, over: Partial<His
   }
 }
 
-function show(history: HistoryRow[], mvpVotes: MvpVoteRow[] = [], mvp = false, now?: Date) {
-  const app = setApp({ roster: roster([player('me'), player('a'), player('b'), player('c')]) })
+function show(history: HistoryRow[], mvpVotes: MvpVoteRow[] = [], mvp = false, now?: Date,
+  players = [player('me'), player('a'), player('b'), player('c')]) {
+  const app = setApp({ roster: roster(players) })
   Object.assign(app.group, { mvp_vote_enabled: mvp })
   Object.assign(app.week, { matches: [match()], goToWeek: vi.fn(), selectMatch: vi.fn(), ...(now && { now }) })
   hooks.history = { loading: false, history, mvpVotes, videos: [] }
@@ -32,6 +33,23 @@ function show(history: HistoryRow[], mvpVotes: MvpVoteRow[] = [], mvp = false, n
 }
 
 afterEach(cleanup)
+
+describe('Historique : noms à jour', () => {
+  it('affiche le surnom actuel des joueurs, du proposeur et des votants, pas celui de l’archivage', () => {
+    show([entry('1', 5, 3, {
+      author_name: 'Ancien prénom', voters: [{ key: 'b', name: 'Ancien surnom' }, { key: 'guest:Zed', name: 'Zed' }],
+    })], [], false, undefined,
+    [player('me'), player('a', { nickname: 'Nouveau A' }), player('b', { nickname: 'Nouveau B' }), player('c')])
+    expect(screen.getByText(/« Compo 1 » par Nouveau A · Votes : Nouveau B, Zed/)).toBeTruthy()
+    expect(screen.getAllByText('Nouveau B').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/Ancien/)).toBeNull()
+  })
+
+  it('garde le nom enregistré pour un joueur qui n’est plus dans le groupe', () => {
+    show([entry('1', 5, 3, { author_player_id: 'x', author_name: 'Parti', voters: [{ key: 'y', name: 'Absent' }] })])
+    expect(screen.getByText(/par Parti · Votes : Absent/)).toBeTruthy()
+  })
+})
 
 describe('Historique : maillots', () => {
   it('affiche le score sur chaque maillot et désigne le vainqueur', () => {

@@ -47,5 +47,16 @@ export function usePlayers(groupId: string) {
     return player ? displayName(player) : formerNames.get(key) ?? 'Ancien joueur'
   }
 
-  return { ...query, players, byId, nameOf, avatarOf, photoOf, isPresident, avatarInfo }
+  /**
+   * Nom d'un joueur figé dans l'historique (équipes, votants, auteur) : toujours son
+   * surnom actuel s'il est encore là, son prénom s'il est parti, sinon le nom enregistré
+   * à l'archivage (invité, joueur anonymisé).
+   */
+  const currentName = (key: string | null, saved: string) => {
+    if (!key || isGuest(key)) return saved
+    const player = byId.get(key)
+    return player ? displayName(player) : formerNames.get(key) ?? saved
+  }
+
+  return { ...query, players, byId, nameOf, currentName, avatarOf, photoOf, isPresident, avatarInfo }
 }
