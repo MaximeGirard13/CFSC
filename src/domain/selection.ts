@@ -114,3 +114,11 @@ export function replacements(before: SlotKey[], after: SlotKey[]): Replacement[]
   if (before.length !== MAX_STARTERS || after.length !== MAX_STARTERS || outgoing.length > MAX_REPLACEMENTS) return null
   return outgoing.map((out, i) => ({ out, in: incoming[i]! }))
 }
+
+/**
+ * Les « anciens » 10 pour repérer un remplacement (migration 063) : les titulaires publiés, plus les joueurs
+ * encore dans les compos mais retirés sans remplaçant (blessé, absent, départ).
+ */
+export function startersBefore(published: SlotKey[], compoKeys: SlotKey[] | undefined): SlotKey[] {
+  return [...published, ...(compoKeys ?? []).filter((k) => !published.includes(k))]
+}

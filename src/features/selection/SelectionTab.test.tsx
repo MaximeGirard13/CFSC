@@ -13,11 +13,12 @@ const selection = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 const availabilities = vi.hoisted(() => ({ byPlayer: new Map<string, string>() }))
 vi.mock('@/hooks/useSelection', () => ({ useSelection: () => selection.current }))
 vi.mock('@/hooks/useAvailabilities', () => ({ useAvailabilities: () => availabilities }))
-const compositions = vi.hoisted(() => ({ current: [] as { is_final: boolean }[] }))
+const compositions = vi.hoisted(() => ({ current: [] as { is_final: boolean; team_turquoise: string[]; team_noire: string[] }[] }))
 vi.mock('@/hooks/useCompositions', () => ({ useCompositions: () => ({ compositions: compositions.current }) }))
 
 const ids = Array.from({ length: 12 }, (_, i) => `p${i + 1}`)
 const players = ids.map((id) => player(id))
+const compo = (is_final: boolean) => ({ is_final, team_turquoise: ids.slice(0, 5), team_noire: ids.slice(5, 10) })
 const user = userEvent.setup()
 
 function mockSelection(over: {
@@ -117,7 +118,7 @@ describe('Sélection des 10 : admin', () => {
   })
 
   it('remplacer un des 10 garde les compos : le nouveau prend la place du sortant', async () => {
-    compositions.current = [{ is_final: true }, { is_final: false }]
+    compositions.current = [compo(true), compo(false)]
     const published = { starters: ids.slice(0, 10), substitutes: [] }
     const swap = mockSelection({ published, publishedAt: '2026-12-14T09:00:00Z',
       saved: { starters: [...ids.slice(0, 9), 'p11'], substitutes: [] }, savedAt: '2026-12-14T10:00:00Z' })
@@ -133,8 +134,21 @@ describe('Sélection des 10 : admin', () => {
     cleanup()
   })
 
+  it('joueur retiré sans remplaçant (9 titulaires) : le 10e ajouté prend sa place dans les compos', async () => {
+    compositions.current = [compo(true)]
+    const api = mockSelection({ published: { starters: ids.slice(0, 9), substitutes: [] }, publishedAt: '2026-12-14T09:00:00Z',
+      saved: { starters: [...ids.slice(0, 9), 'p11'], substitutes: [] }, savedAt: '2026-12-14T10:00:00Z' })
+    render(<SelectionTab />)
+    await user.click(screen.getByRole('button', { name: 'Publier' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent).toMatch(/P11 remplace P10/)
+    await user.click(within(dialog).getByRole('button', { name: 'Publier le remplacement' }))
+    expect(api.publish).toHaveBeenCalledOnce()
+    cleanup()
+  })
+
   it('prévient qu’une autre équipe (pas un simple remplacement) efface les compos', async () => {
-    compositions.current = [{ is_final: true }, { is_final: false }]
+    compositions.current = [compo(true), compo(false)]
     const published = { starters: ids.slice(0, 10), substitutes: [] }
     const api = mockSelection({ published, publishedAt: '2026-12-14T09:00:00Z',
       saved: { starters: ids.slice(0, 9), substitutes: [] }, savedAt: '2026-12-14T10:00:00Z' })

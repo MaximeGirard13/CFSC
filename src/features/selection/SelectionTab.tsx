@@ -5,7 +5,7 @@ import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
 import { absenceOn, effectiveStatus } from '@/domain/availability'
 import { selectionMessage, whatsappUrl } from '@/domain/whatsapp'
-import { MAX_REPLACEMENTS, MAX_STARTERS, replacements } from '@/domain/selection'
+import { MAX_REPLACEMENTS, MAX_STARTERS, replacements, startersBefore } from '@/domain/selection'
 import { isLocked, localParts } from '@/domain/weeks'
 import { useAvailabilities } from '@/hooks/useAvailabilities'
 import { useCompositions } from '@/hooks/useCompositions'
@@ -55,7 +55,10 @@ function MatchSelection({ match }: { match: MatchRow }) {
 
   const publish = async () => {
     // Les 10 changent : remplacement (1 à 4, compos gardées) ou autre équipe (compos effacées), migration 061
-    const swaps = selection.publishedAt ? replacements(selection.published.starters, draft.starters) : []
+    const reference = compositions.find((c) => c.is_final) ?? compositions[0]
+    const before = startersBefore(selection.published.starters,
+      reference && [...reference.team_turquoise, ...reference.team_noire])
+    const swaps = selection.publishedAt ? replacements(before, draft.starters) : []
     const n = compositions.length
     const final = compositions.some((c) => c.is_final)
     if (swaps && swaps.length > 0 && n > 0) {
