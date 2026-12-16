@@ -60,10 +60,11 @@ export function GroupSwitcher({ onClose }: { onClose: () => void }) {
       {view === 'join' && (
         <>
           <p className="text-sm text-slate-300">
-            Entre le code d’invitation du groupe (ou ouvre son lien). Tes informations actuelles sont reprises.
+            Colle le lien d’invitation du groupe (ou juste son code). Tes informations actuelles sont reprises.
           </p>
           <JoinGroupForm
             initialCode=""
+            memberGroupIds={groups.map((g) => g.id)}
             onJoined={open}
             initial={{
               firstName: me.first_name, lastName: me.last_name ?? '', nickname: me.nickname ?? '',
