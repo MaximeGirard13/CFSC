@@ -17,6 +17,8 @@ export type NotificationType =
   | 'profile_edited'
   /** Les 10 refermés après un remplacement : les joueurs du match revotent pour la compo (migration 062) */
   | 'composition_revote'
+  /** Match terminé avec des compos, pas encore archivé : rappel aux admins, une fois (migration 064) */
+  | 'archive_reminder'
 /** Notifications que chacun peut couper dans Mon compte : toutes sauf la suppression du groupe (information obligatoire) */
 export type ConfigurableNotification = Exclude<NotificationType, 'group_deletion'>
 /** Clé absente = activée (anciennes fiches) */
@@ -134,6 +136,8 @@ export type NotificationRow = {
     name?: string
     /** Fiche modifiée par un admin (060) : son nom et les champs modifiés */
     admin?: string; fields?: string[]
+    /** Rappel d'archivage (064) : vote de l'homme du match activé pour ce match */
+    mvp?: boolean
   }
   recipient_ids: string[] | null
   created_at: string
@@ -243,6 +247,7 @@ export type Database = {
       purge_gdpr_data: Fn<{ p_group_id: string }, { requests: number; logs: number }>
       remind_availability: Fn<{ p_match_id: string }, { recipients: number }>
       reannounce_availability: Fn<{ p_match_id: string }, 'sent' | 'cooldown' | 'queued' | 'scheduled' | 'closed'>
+      schema_version: Fn<Record<string, never>, number>
       reset_upcoming_weeks: Fn<{ p_group_id: string; p_from: string }, { from_week: string; weeks: string[]; skipped: number }>
     }
     Enums: Record<string, never>

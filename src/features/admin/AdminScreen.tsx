@@ -5,6 +5,7 @@ import { GdprDashboard } from './GdprDashboard'
 import { GroupSettings } from './GroupSettings'
 import { InvitePanel } from './InvitePanel'
 import { MatchAdmin } from './MatchAdmin'
+import { SchemaWarning } from './SchemaWarning'
 
 const tabs = [
   { id: 'match', label: 'Match & dispos' },
@@ -28,6 +29,7 @@ export default function AdminScreen() {
   return (
     <>
       <h1 className="text-xl font-black">Administration</h1>
+      <SchemaWarning />
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === 'members' && (
         <>

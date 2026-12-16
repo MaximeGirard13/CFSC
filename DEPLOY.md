@@ -7,6 +7,8 @@ Hébergement : **Cloudflare Pages** (site), **Supabase Free** (base et connexion
 
 1. Projet **Free**, région **Paris**, Postgres par défaut.
 2. **SQL Editor** : exécuter dans l'ordre les fichiers de `supabase/migrations/`, puis `supabase/seed.sql`.
+   Depuis la 064, chaque migration s'inscrit dans un registre (`select private.record_migration(N);` à la fin
+   du fichier) : si une migration manque, l'onglet Administration l'affiche aux admins.
 3. **Authentication > Sign In / Providers > Email** : **Confirm email** activé (obligatoire pour la sécurité).
 4. Noter l'**URL du projet** et la clé **publishable** (*Project Settings > API Keys*).
 

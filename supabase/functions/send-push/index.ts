@@ -15,7 +15,7 @@ type NotificationRecord = {
   id: string
   group_id: string
   match_id?: string | null
-  type: 'match_rescheduled' | 'selection_published' | 'composition_final' | 'availability_opened' | 'group_deletion' | 'member_left' | 'member_joined' | 'profile_edited' | 'composition_revote'
+  type: 'match_rescheduled' | 'selection_published' | 'composition_final' | 'availability_opened' | 'group_deletion' | 'member_left' | 'member_joined' | 'profile_edited' | 'composition_revote' | 'archive_reminder'
   payload: Record<string, unknown>
   /** Destinataires (ex. joueurs cochés en mode Sélection) ; absent = tout le groupe */
   recipient_ids?: string[] | null
@@ -49,6 +49,13 @@ const missingStarters = (starters: unknown, capacity = 10) => {
 function describe(record: NotificationRecord, timeZone: string) {
   const { payload } = record
   switch (record.type) {
+    case 'archive_reminder':
+      // Même texte que describeArchiveReminder dans l'appli
+      return {
+        title: 'Match terminé : pense à l’archiver',
+        body: `Archive la compo et le score dans l’Historique (onglet Compos)${
+          payload.mvp === true ? ' pour ouvrir le vote de l’homme du match, jusqu’à minuit' : ''}.`,
+      }
     case 'composition_revote':
       // Même texte que REVOTE_TEXT dans l'appli
       return {
@@ -100,6 +107,7 @@ function describe(record: NotificationRecord, timeZone: string) {
 const PATHS: Record<NotificationRecord['type'], string> = {
   composition_final: '/compos',
   composition_revote: '/compos',
+  archive_reminder: '/compos',
   selection_published: '/les-10',
   availability_opened: '/dispos',
   match_rescheduled: '/',

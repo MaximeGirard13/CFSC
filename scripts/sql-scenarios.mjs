@@ -245,6 +245,13 @@ export async function scenarios(t) {
   t.check('061 : blessé remplacé à sa place exacte dans la compo définitive',
     finalNow.team_turquoise[0] === ids[10] && !finalNow.team_turquoise.includes(starter) &&
     finalNow.team_turquoise.slice(1).join() === ids.slice(1, 5).join())
+  // 064 : remplacement automatique (blessure) = même règle qu'un remplacement publié (062)
+  t.check('064 : blessé remplacé, la compo définitive redevient une proposition',
+    (await t.admin('select 1 from compositions where match_id = $1 and is_final', [match.id])).length === 0)
+  t.check('064 : blessé remplacé, tous les votes remis à zéro',
+    (await t.admin('select 1 from composition_votes v join compositions c on c.id = v.composition_id where c.match_id = $1', [match.id])).length === 0)
+  t.check('064 : 10 ouverts, la demande de revote attendra le cadenas',
+    (await t.admin('select revote_pending from weekly_selections where match_id = $1', [match.id]))[0].revote_pending === true)
 
   await t.admin('alter table matches disable trigger matches_guard')
   await t.admin(`update matches set scheduled_at = now() - interval '3 hours' where id = $1`, [match.id])
@@ -252,6 +259,16 @@ export async function scenarios(t) {
   await t.rejects('match passé : date verrouillée', boss,
     `update matches set scheduled_at = now() + interval '1 hour' where id = $1`, [match.id])
   await t.rejects('match passé : dispos verrouillées', boss, setAvailable, [match.id, bossId])
+  // (le fil ne garde que les 5 dernières notifications du groupe : on relève avant le rappel aux admins)
+  const types = [...new Set((await t.as(member, 'select type from notifications_feed')).map((r) => r.type))].sort()
+  // 064 : rappel d'archivage aux admins, une seule fois
+  await t.admin('select private.remind_archive()')
+  const archiveReminders = () => t.admin(`select recipient_ids from notifications_feed where match_id = $1 and type = 'archive_reminder'`, [match.id])
+  const [archiveReminder] = await archiveReminders()
+  t.check('064 : match terminé non archivé, rappel aux admins seulement',
+    Boolean(archiveReminder) && archiveReminder.recipient_ids.includes(bossId) && !archiveReminder.recipient_ids.includes(memberId))
+  await t.admin('select private.remind_archive()')
+  t.check('064 : un seul rappel d’archivage par match', (await archiveReminders()).length === 1)
   await t.as(boss, 'select archive_composition($1, 5::smallint, 3::smallint)', [first.r.id])
   t.check('historique archivé', (await t.as(member, 'select * from composition_history')).length === 1)
 
@@ -279,7 +296,6 @@ export async function scenarios(t) {
     fixed.noire.some((p) => p.key === 'guest:Karim' && p.name === 'Karim') &&
     !fixed.noire.some((p) => p.key === ids[5]) && fixed.score_turquoise === 5)
   t.check('votes du joueur retiré supprimés', (await t.admin('select * from mvp_votes')).length === 0)
-  const types = [...new Set((await t.as(member, 'select type from notifications_feed')).map((r) => r.type))].sort()
   t.check('notifications créées', types.join() ===
     'availability_opened,match_rescheduled,selection_published,composition_final'.split(',').sort().join())
 
@@ -1351,4 +1367,12 @@ export async function scenarios(t) {
     !(await pidIn(wiper, del1)) && !(await pidIn(wiper, del2))
     && (await t.admin('select 1 from auth.users where id = $1', [wiper])).length === 0
     && (await t.admin(`select 1 from players where group_id in ($1, $2) and first_name = 'Joueur anonymisé'`, [del1, del2])).length === 2)
+
+  // 064 : registre des migrations, lisible par un membre connecté seulement
+  const [{ v }] = await t.as(boss, 'select schema_version() as v')
+  t.check('064 : registre des migrations à jour', v >= 64)
+  for (const fn of ['schema_version()', 'invert_final_composition(uuid)', 'suggest_past_compositions(uuid, boolean)', 'set_editor_contact_email(text)']) {
+    const [{ ok }] = await t.admin(`select has_function_privilege('anon', 'public.${fn}', 'execute') as ok`)
+    t.check(`064 : ${fn.split('(')[0]} non appelable sans connexion`, !ok)
+  }
 }
