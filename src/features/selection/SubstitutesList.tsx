@@ -14,7 +14,7 @@ export function SubstitutesList({ draft, editable, apply }: SelectionProps) {
       <ol className="space-y-2">
         {draft.substitutes.map((key, i) => (
           <li key={key} className="flex items-center gap-2 rounded-xl bg-slate-800 py-1 pr-1 pl-3 text-sm">
-            <span className="text-xs font-bold text-amber-400">{i + 1}</span>
+            <span className="w-4 shrink-0 text-center text-xs font-bold text-amber-400">{i + 1}</span>
             <Avatar {...roster.avatarInfo(key)} size="sm" />
             <span className="min-h-9 flex-1 content-center truncate font-semibold">{roster.nameOf(key)}</span>
             {editable && (
