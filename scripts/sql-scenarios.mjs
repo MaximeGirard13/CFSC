@@ -241,6 +241,10 @@ export async function scenarios(t) {
     !after.some((e) => e.player_id === starter) &&
     after.find((e) => e.player_id === ids[10]).slot_type === 'starter' &&
     after.find((e) => e.player_id === ids[11]).rank === 1)
+  const [finalNow] = await t.admin('select team_turquoise, team_noire from compositions where id = $1', [first.r.id])
+  t.check('061 : blessé remplacé à sa place exacte dans la compo définitive',
+    finalNow.team_turquoise[0] === ids[10] && !finalNow.team_turquoise.includes(starter) &&
+    finalNow.team_turquoise.slice(1).join() === ids.slice(1, 5).join())
 
   await t.admin('alter table matches disable trigger matches_guard')
   await t.admin(`update matches set scheduled_at = now() - interval '3 hours' where id = $1`, [match.id])
@@ -344,10 +348,68 @@ export async function scenarios(t) {
     inverted.signature.startsWith([...beforeInvert.team_noire].sort().join(',')))
   await t.rejects('inverser une compo non définitive refusé', boss, invert,
     [(await compos()).find((c) => !c.is_final).id])
-  const newcomer = ids.find((id) => ![...pastTeams[0], ...pastTeams[1]].includes(id))
-  await publishAgain([...pastTeams[0], ...pastTeams[1].slice(0, 4), newcomer])
-  t.check('10 changés : compos effacées, définitive comprise, avec leurs votes', (await compos()).length === 0 &&
+  // 061 : remplacer 1 à 4 joueurs garde les compos, l'entrant prend la place exacte du sortant
+  const ten = [...pastTeams[0], ...pastTeams[1]]
+  const outsiders = ids.filter((id) => !ten.includes(id))
+  const newcomer = outsiders[0]
+  const [{ c: nineLock }] = await t.admin('select count(*)::int as c from selection_entries e join weekly_selections w on w.id = e.selection_id where w.match_id = $1', [again.id])
+  t.check('061 : 10 titulaires publiés avant le test du cadenas', nineLock === 10)
+  await t.as(boss, 'select set_selection_lock($1, true)', [again.id])
+  await t.rejects('061 : verrouillé, pas de remplacement sans ouvrir le cadenas', boss, 'select publish_selection($1, $2)',
+    [again.id, JSON.stringify(ten.map((k) => (k === ten[0] ? newcomer : k)).map(asEntry))])
+  await unlock(again.id)
+  const out = ten.includes(memberId) ? memberId : ten[0]
+  const voteOf = (pid) => t.admin('select 1 from composition_votes v join compositions c on c.id = v.composition_id where c.match_id = $1 and v.player_id = $2', [again.id, pid])
+  await t.admin('insert into composition_votes (composition_id, player_id) values ($1, $2) on conflict do nothing', [mineAgain.r.id, out])
+  const stayer = ten.find((k) => k !== out && !k.startsWith('guest:'))
+  await t.admin('insert into composition_votes (composition_id, player_id) values ($1, $2) on conflict do nothing', [mineAgain.r.id, stayer])
+  const beforeSwap = await t.admin('select id, team_turquoise, team_noire from compositions where match_id = $1 order by id', [again.id])
+  await publishAgain(ten.map((k) => (k === out ? newcomer : k)))
+  const afterSwap = await t.admin('select id, team_turquoise, team_noire, is_final, signature, selection_signature from compositions where match_id = $1 order by id', [again.id])
+  const swapKey = (k) => (k === out ? newcomer : k)
+  const [{ sig: tenSig }] = await t.admin('select private.starter_signature($1) as sig', [again.id])
+  t.check('061 : 1 remplacement, compos gardées (définitive comprise), sortant remplacé à sa place exacte',
+    afterSwap.length === 2 && afterSwap.some((c) => c.is_final) && afterSwap.every((c, i) =>
+      c.id === beforeSwap[i].id &&
+      c.team_turquoise.join() === beforeSwap[i].team_turquoise.map(swapKey).join() &&
+      c.team_noire.join() === beforeSwap[i].team_noire.map(swapKey).join() &&
+      c.selection_signature === tenSig &&
+      c.signature === [...c.team_turquoise].sort().join(',') + '|' + [...c.team_noire].sort().join(',')))
+  t.check('061 : votes du sortant retirés, ceux des autres gardés',
+    (await voteOf(out)).length === 0 && (await voteOf(stayer)).length === 1)
+  t.check('061 : compo définitive toujours là, les 10 se reverrouillent', await isLocked(again.id))
+  await unlock(again.id)
+  // Deux remplacements : le sortant le plus haut dans la liste est remplacé par l'entrant le plus haut
+  const current = ten.map(swapKey)
+  const [o1, o2] = [current[1], current[7]]
+  const [i1, i2] = [outsiders[1], outsiders[2]]
+  const before2 = await t.admin('select id, team_turquoise, team_noire from compositions where match_id = $1 order by id', [again.id])
+  await publishAgain(current.map((k) => (k === o1 ? i1 : k === o2 ? i2 : k)))
+  const after2 = await t.admin('select team_turquoise, team_noire from compositions where match_id = $1 order by id', [again.id])
+  const map2 = (k) => (k === o1 ? i1 : k === o2 ? i2 : k)
+  t.check('061 : 2 remplacements appariés dans l’ordre de la liste', after2.length === 2 && after2.every((c, i) =>
+    c.team_turquoise.join() === before2[i].team_turquoise.map(map2).join() &&
+    c.team_noire.join() === before2[i].team_noire.map(map2).join()))
+  await unlock(again.id)
+  await t.as(boss, 'select set_selection_lock($1, true)', [again.id])
+  t.check('061 : cadenas refermé à la main avec 10 titulaires', await isLocked(again.id))
+  await unlock(again.id)
+  await publishAgain(ten.slice(0, 9))
+  await t.rejects('061 : pas de cadenas avec 9 titulaires', boss, 'select set_selection_lock($1, true)', [again.id])
+  t.check('10 changés (9 titulaires) : compos effacées, définitive comprise, avec leurs votes', (await compos()).length === 0 &&
     (await t.admin('select 1 from composition_votes v join compositions c on c.id = v.composition_id where c.match_id = $1', [again.id])).length === 0)
+  await publishAgain(ten)
+  const [mine5] = await t.as(member, propose, [again.id, ...swappedTeams.map((x) => JSON.stringify(x))])
+  await publishAgain([...ten.slice(0, 5), ...outsiders.slice(0, 5)])
+  t.check('061 : 5 changements = autre équipe, compos effacées', Boolean(mine5) && (await compos()).length === 0)
+  const [{ scheduled_at: againAt }] = await t.admin('select scheduled_at from matches where id = $1', [again.id])
+  await t.admin('alter table matches disable trigger all')
+  await t.admin(`update matches set scheduled_at = now() - interval '5 minutes' where id = $1`, [again.id])
+  await t.admin('update weekly_selections set locked_at = now() where match_id = $1', [again.id])
+  await t.rejects('061 : match commencé, plus de déverrouillage', boss, 'select set_selection_lock($1, false)', [again.id])
+  await t.admin('update matches set scheduled_at = $2 where id = $1', [again.id, againAt])
+  await t.admin('alter table matches enable trigger all')
+  await unlock(again.id)
   await publishAgain([...pastTeams[0], ...pastTeams[1]])
   const backAgain = await compos()
   t.check('retour aux 10 d’un match archivé : compo du système reproposée', backAgain.length === 1 && backAgain[0].is_system && !backAgain[0].is_final)
