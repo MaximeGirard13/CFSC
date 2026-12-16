@@ -130,7 +130,12 @@ export function MemberEditor({ playerId, onClose }: { playerId: string | null; o
           {player.first_name} est {title} : on ne peut pas le retirer du groupe tant qu’il n’a pas transmis son titre.
         </p>
       )}
-      {player && !locked && !player.is_president && (
+      {player && !locked && !player.is_president && player.id === me.id && (
+        <p className="border-t border-slate-800 pt-3 text-xs text-slate-400">
+          Pour partir toi-même, utilise « Quitter le groupe » dans Mon compte › Données &amp; RGPD.
+        </p>
+      )}
+      {player && !locked && !player.is_president && player.id !== me.id && (
         <div className="space-y-2 border-t border-slate-800 pt-3">
           <Field label="Motif de suppression">
             <Input maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />

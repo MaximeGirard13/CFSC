@@ -9,8 +9,10 @@ export type NotificationType =
   | 'match_rescheduled' | 'selection_published' | 'composition_final' | 'availability_opened'
   /** Suppression du groupe prévue ou annulée (migration 052) : toujours envoyée, pas de réglage */
   | 'group_deletion'
+  /** Un membre a quitté le groupe (migration 055) : envoyée aux admins seulement, pas de réglage */
+  | 'member_left'
 /** Notifications que chacun peut couper dans Mon compte */
-export type ConfigurableNotification = Exclude<NotificationType, 'group_deletion'>
+export type ConfigurableNotification = Exclude<NotificationType, 'group_deletion' | 'member_left'>
 export type NotificationPrefs = Record<ConfigurableNotification, { push: boolean; email: boolean }>
 export type SnapshotItem = { key: string; name: string }
 
@@ -119,6 +121,8 @@ export type NotificationRow = {
     old?: string; new?: string; cancelled?: boolean; title?: string; starters?: number; scheduled_at?: string; reminder?: boolean
     /** Suppression du groupe (052) */
     scheduled_for?: string; group_name?: string
+    /** Membre parti (055) */
+    name?: string
   }
   recipient_ids: string[] | null
   created_at: string
@@ -215,6 +219,7 @@ export type Database = {
       unset_final_composition: Fn<{ p_composition_id: string }, null>
       update_history_teams: Fn<{ p_history_id: string; p_turquoise: string[]; p_noire: string[] }, null>
       anonymize_player: Fn<{ p_player_id: string }, null>
+      leave_group: Fn<{ p_group_id: string }, null>
       export_my_data: Fn<Record<string, never>, Record<string, unknown>>
       purge_gdpr_data: Fn<{ p_group_id: string }, { requests: number; logs: number }>
       remind_availability: Fn<{ p_match_id: string }, { recipients: number }>

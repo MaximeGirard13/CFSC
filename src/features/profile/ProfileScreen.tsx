@@ -5,6 +5,7 @@ import { Tabs } from '@/components/ui/Tabs'
 import { useApp } from '@/context/AppContext'
 import { DeleteGroupCard } from './DeleteGroupCard'
 import { GdprPanel } from './GdprPanel'
+import { LeaveGroupCard } from './LeaveGroupCard'
 import { NotificationPrefs } from './NotificationPrefs'
 import { PresidentCard } from './PresidentCard'
 import { ProfileForm } from './ProfileForm'
@@ -47,6 +48,7 @@ export default function ProfileScreen() {
       {tab === 'gdpr' && (
         <>
           <GdprPanel />
+          <LeaveGroupCard />
           <DeleteGroupCard />
           <ContactEditorCard />
         </>

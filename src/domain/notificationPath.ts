@@ -1,4 +1,8 @@
-import type { NotificationType } from '@/types/database.types'
+import type { ConfigurableNotification, NotificationType } from '@/types/database.types'
+
+/** Notifications toujours envoyées, sans réglage pour les couper (suppression du groupe, départ d'un membre) */
+export const isAlwaysSent = (type: NotificationType): type is Exclude<NotificationType, ConfigurableNotification> =>
+  type === 'group_deletion' || type === 'member_left'
 
 /** Onglet à ouvrir quand on touche une notification (même table dans la fonction send-push) */
 const PATHS: Record<NotificationType, string> = {
@@ -7,6 +11,7 @@ const PATHS: Record<NotificationType, string> = {
   availability_opened: '/dispos',
   match_rescheduled: '/',
   group_deletion: '/',
+  member_left: '/admin',
 }
 
 /** Adresse ouverte au toucher : l'onglet, et le match concerné (?match=…) pour l'afficher directement */
