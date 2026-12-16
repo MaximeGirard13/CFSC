@@ -5,19 +5,30 @@ import { useApp } from '@/context/AppContext'
 import { takeReturnPath } from '@/features/auth/returnPath'
 import { PushInvite } from '@/features/profile/PushInvite'
 import { useMatchLink } from '@/hooks/useMatchLink'
+import { alignPhotos } from '@/lib/avatars'
 import { BottomNav } from './BottomNav'
 import { Copyright } from './Copyright'
 import { GroupDeletionBanner } from './GroupDeletionBanner'
 import { Header } from './Header'
 
+const alignedUsers = new Set<string>()
+
 export function AppShell() {
-  const { week, roster } = useApp()
+  const { me, week, roster, refreshSession } = useApp()
   const error = week.error ?? roster.error
   const navigate = useNavigate()
   const { pathname } = useLocation()
 
   // Notification touchée : semaine et match de la notification
   useMatchLink(week)
+
+  // Photo commune à tous mes groupes : rattrape les groupes où elle manque (une fois par ouverture)
+  useEffect(() => {
+    if (!me.user_id || alignedUsers.has(me.user_id)) return
+    alignedUsers.add(me.user_id)
+    void alignPhotos(me.user_id).then(async (changed) => { if (changed) await Promise.all([refreshSession(), roster.refresh()]) })
+      .catch(() => undefined)
+  }, [me.user_id])
 
   // Après la connexion, rouvre l'onglet du lien d'origine (ex. lien WhatsApp vers /dispos)
   useEffect(() => {

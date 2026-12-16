@@ -3,18 +3,18 @@ import { useRef } from 'react'
 import { Avatar, Button, Card } from '@/components/ui/basics'
 import { useAction } from '@/components/ui/Toast'
 import { useApp } from '@/context/AppContext'
-import { removeAvatarFile } from '@/lib/avatars'
+import { setPhotoEverywhere } from '@/lib/avatars'
 import { squareJpeg } from '@/lib/images'
 import { supabase, unwrap } from '@/lib/supabase'
 
-/** Ma photo de profil : visible des membres du groupe uniquement (stockage privé) */
+/** Ma photo de profil, commune à tous mes groupes ; chaque groupe n'en voit que sa copie (stockage privé) */
 export function ProfilePhoto() {
   const { me, group, roster, refreshSession } = useApp()
   const { busy, run } = useAction()
   const input = useRef<HTMLInputElement>(null)
 
   const save = async (path: string | null) => {
-    await unwrap(supabase.from('players').update({ avatar_path: path }).eq('id', me.id))
+    await setPhotoEverywhere(me.user_id ?? '', path)
     await Promise.all([refreshSession(), roster.refresh()])
   }
 
@@ -24,19 +24,13 @@ export function ProfilePhoto() {
       const blob = await squareJpeg(file, 256)
       const path = `${group.id}/${me.id}-${Date.now()}.jpg`
       await unwrap(supabase.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg' }))
-      const previous = me.avatar_path
       await save(path)
-      await removeAvatarFile(previous)
     }, 'Photo enregistrée')
     if (input.current) input.current.value = ''
   }
 
   const remove = () =>
-    run(async () => {
-      const previous = me.avatar_path
-      await save(null)
-      await removeAvatarFile(previous)
-    }, 'Photo supprimée')
+    run(() => save(null), 'Photo supprimée')
 
   return (
     <Card title="Ma photo">
@@ -54,7 +48,7 @@ export function ProfilePhoto() {
           )}
         </div>
       </div>
-      <p className="mt-2 text-xs text-slate-400">Visible uniquement par les membres de ton groupe.</p>
+      <p className="mt-2 text-xs text-slate-400">Visible uniquement par les membres de tes groupes.</p>
     </Card>
   )
 }
