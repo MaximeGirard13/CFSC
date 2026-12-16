@@ -14,7 +14,7 @@ export function StartersGrid({ draft, editable, apply, statusOf, locked, notice,
 }) {
   const { me, roster } = useApp()
   const slots = Array.from({ length: MAX_STARTERS }, (_, i) => draft.starters[i])
-  const iconButton = 'rounded-lg p-1.5 text-slate-400 hover:bg-slate-700'
+  const iconButton = 'rounded-lg p-1 text-slate-400 hover:bg-slate-700'
 
   return (
     <Card title="Les 10" action={
@@ -24,15 +24,15 @@ export function StartersGrid({ draft, editable, apply, statusOf, locked, notice,
       </span>
     }>
       {notice}
-      <ol className="grid grid-cols-2 gap-2">
+      <ol className="grid auto-rows-fr grid-cols-2 gap-2">
         {slots.map((key, i) => (
-          <li key={key ?? `empty-${i}`} className={`flex min-h-14 items-center gap-2 rounded-xl px-2 text-sm ${
+          <li key={key ?? `empty-${i}`} className={`flex min-h-14 items-center gap-1.5 rounded-xl px-2 py-1.5 text-sm ${
             key ? 'bg-slate-800' : 'border border-dashed border-slate-700 text-slate-500'
           } ${key === me.id ? 'ring-2 ring-emerald-500' : ''}`}>
-            <span className="text-xs font-bold text-slate-500">{i + 1}</span>
+            <span className="w-4 shrink-0 text-center text-xs font-bold text-slate-500">{i + 1}</span>
             {key && <Avatar {...roster.avatarInfo(key)} size="sm" />}
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold">{key ? roster.nameOf(key) : 'Libre'}</span>
+              <span className="line-clamp-2 leading-tight font-semibold">{key ? roster.nameOf(key) : 'Libre'}</span>
               {key && !isGuest(key) && statusOf(key) === 'unavailable' && (
                 <span className="block text-xs text-rose-400">Indisponible</span>
               )}
