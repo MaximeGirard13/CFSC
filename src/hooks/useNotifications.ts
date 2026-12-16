@@ -4,7 +4,7 @@ import { formatLongDate, formatTime } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import { showNotification } from '@/services/notifier'
 import { claimPushSubscription, pushEnabledHere } from '@/services/push'
-import type { ConfigurableNotification, NotificationRow, PlayerRow } from '@/types/database.types'
+import type { ConfigurableNotification, NotificationRow, NotificationType, PlayerRow } from '@/types/database.types'
 import { useRealtimeQuery } from './useRealtimeQuery'
 
 export const NOTIFICATION_LABELS: Record<ConfigurableNotification, string> = {
@@ -12,11 +12,23 @@ export const NOTIFICATION_LABELS: Record<ConfigurableNotification, string> = {
   selection_published: 'Les 10 sont publiés',
   composition_final: 'Compo définitive enregistrée',
   availability_opened: 'Les dispos sont ouvertes (et rappels)',
+  composition_revote: 'Les 10 ont changé : vote à nouveau pour la compo',
+  profile_edited: 'Un admin a modifié ma fiche',
   member_joined: 'Nouveau membre dans le groupe',
+  member_left: 'Départ d’un membre',
 }
 
 /** Notifications réservées aux administrateurs : leur réglage n'est montré qu'à eux */
-export const ADMIN_ONLY_NOTIFICATIONS: ConfigurableNotification[] = ['member_joined']
+export const ADMIN_ONLY_NOTIFICATIONS: ConfigurableNotification[] = ['member_joined', 'member_left']
+
+/** Réglage de Mon compte (activé par défaut) ; la suppression du groupe passe toujours */
+export const isWanted = (prefs: PlayerRow['notification_prefs'], type: NotificationType) =>
+  isAlwaysSent(type) || (prefs[type]?.push ?? true)
+
+export const REVOTE_TEXT = {
+  title: 'Vote à nouveau pour la compo',
+  body: 'Les 10 ont changé après un remplacement : les votes repartent de zéro. Choisis ta compo dans l’onglet Compos !',
+}
 
 /** Un match annulé puis rétabli garde sa date : seul le statut « annulé » a changé */
 export const isRestored = (p: { old?: string; new?: string; cancelled?: boolean }) =>
@@ -47,6 +59,7 @@ export function describeNotification(n: NotificationRow, timezone: string) {
     return { title: 'Nouveau membre', body: `${n.payload.name ?? 'Quelqu’un'} a rejoint le groupe.` }
   }
   if (n.type === 'profile_edited') return describeProfileEdit(n.payload)
+  if (n.type === 'composition_revote') return REVOTE_TEXT
   if (n.type === 'member_left') {
     return { title: 'Départ d’un membre', body: `${n.payload.name ?? 'Un membre'} a quitté le groupe.` }
   }
@@ -94,7 +107,8 @@ export function useNotifications(me: PlayerRow, timezone: string, logoUrl?: stri
     claimPushSubscription(me.id).catch(() => {})
   }, [me.id])
 
-  const items = query.data ?? []
+  // Une notification coupée dans Mon compte n'apparaît pas non plus dans la cloche
+  const items = (query.data ?? []).filter((n) => isWanted(me.notification_prefs, n.type))
   const unread = items.filter((n) => n.created_at > me.notifications_read_at)
 
   // Notification système pour les nouveautés arrivées pendant la session
@@ -103,7 +117,7 @@ export function useNotifications(me: PlayerRow, timezone: string, logoUrl?: stri
     if (!query.data) return
     if (seen.current) {
       for (const n of query.data.filter((item) => !seen.current!.has(item.id))) {
-        if (!pushEnabledHere() && (isAlwaysSent(n.type) || (me.notification_prefs[n.type]?.push ?? true))) {
+        if (!pushEnabledHere() && isWanted(me.notification_prefs, n.type)) {
           const { title, body } = describeNotification(n, timezone)
           void showNotification(title, body, n.id, notificationPath(n.type, n.match_id), logoUrl)
         }

@@ -368,16 +368,28 @@ export async function scenarios(t) {
   const afterSwap = await t.admin('select id, team_turquoise, team_noire, is_final, signature, selection_signature from compositions where match_id = $1 order by id', [again.id])
   const swapKey = (k) => (k === out ? newcomer : k)
   const [{ sig: tenSig }] = await t.admin('select private.starter_signature($1) as sig', [again.id])
-  t.check('061 : 1 remplacement, compos gardées (définitive comprise), sortant remplacé à sa place exacte',
-    afterSwap.length === 2 && afterSwap.some((c) => c.is_final) && afterSwap.every((c, i) =>
+  t.check('061 : 1 remplacement, compos gardées, sortant remplacé à sa place exacte',
+    afterSwap.length === 2 && afterSwap.every((c, i) =>
       c.id === beforeSwap[i].id &&
       c.team_turquoise.join() === beforeSwap[i].team_turquoise.map(swapKey).join() &&
       c.team_noire.join() === beforeSwap[i].team_noire.map(swapKey).join() &&
       c.selection_signature === tenSig &&
       c.signature === [...c.team_turquoise].sort().join(',') + '|' + [...c.team_noire].sort().join(',')))
-  t.check('061 : votes du sortant retirés, ceux des autres gardés',
-    (await voteOf(out)).length === 0 && (await voteOf(stayer)).length === 1)
-  t.check('061 : compo définitive toujours là, les 10 se reverrouillent', await isLocked(again.id))
+  t.check('062 : remplacement, la compo définitive redevient une compo proposée', !afterSwap.some((c) => c.is_final))
+  t.check('062 : remplacement, tous les votes remis à zéro',
+    (await voteOf(out)).length === 0 && (await voteOf(stayer)).length === 0)
+  t.check('062 : après remplacement, les 10 restent ouverts', !(await isLocked(again.id)))
+  const revotes = () => t.admin(`select recipient_ids from notifications_feed where match_id = $1 and type = 'composition_revote'`, [again.id])
+  t.check('062 : pas de demande de revote tant que le cadenas est ouvert', (await revotes()).length === 0)
+  await t.as(boss, 'select set_selection_lock($1, true)', [again.id])
+  const [revote] = await revotes()
+  const [{ n: matchPlayers }] = await t.admin(`select count(*)::int as n from selection_entries e join weekly_selections w on w.id = e.selection_id
+    where w.match_id = $1 and e.player_id is not null`, [again.id])
+  t.check('062 : cadenas refermé, les joueurs du match (titulaires et remplaçants) sont invités à revoter',
+    Boolean(revote) && revote.recipient_ids.length === matchPlayers && revote.recipient_ids.includes(newcomer) && !revote.recipient_ids.includes(out))
+  await unlock(again.id)
+  await t.as(boss, 'select set_selection_lock($1, true)', [again.id])
+  t.check('062 : refermer encore sans remplacement : pas de 2e demande', (await revotes()).length === 1)
   await unlock(again.id)
   // Deux remplacements : le sortant le plus haut dans la liste est remplacé par l'entrant le plus haut
   const current = ten.map(swapKey)
@@ -390,7 +402,6 @@ export async function scenarios(t) {
   t.check('061 : 2 remplacements appariés dans l’ordre de la liste', after2.length === 2 && after2.every((c, i) =>
     c.team_turquoise.join() === before2[i].team_turquoise.map(map2).join() &&
     c.team_noire.join() === before2[i].team_noire.map(map2).join()))
-  await unlock(again.id)
   await t.as(boss, 'select set_selection_lock($1, true)', [again.id])
   t.check('061 : cadenas refermé à la main avec 10 titulaires', await isLocked(again.id))
   await unlock(again.id)

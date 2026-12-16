@@ -15,7 +15,7 @@ type NotificationRecord = {
   id: string
   group_id: string
   match_id?: string | null
-  type: 'match_rescheduled' | 'selection_published' | 'composition_final' | 'availability_opened' | 'group_deletion' | 'member_left' | 'member_joined' | 'profile_edited'
+  type: 'match_rescheduled' | 'selection_published' | 'composition_final' | 'availability_opened' | 'group_deletion' | 'member_left' | 'member_joined' | 'profile_edited' | 'composition_revote'
   payload: Record<string, unknown>
   /** Destinataires (ex. joueurs cochés en mode Sélection) ; absent = tout le groupe */
   recipient_ids?: string[] | null
@@ -49,6 +49,12 @@ const missingStarters = (starters: unknown, capacity = 10) => {
 function describe(record: NotificationRecord, timeZone: string) {
   const { payload } = record
   switch (record.type) {
+    case 'composition_revote':
+      // Même texte que REVOTE_TEXT dans l'appli
+      return {
+        title: 'Vote à nouveau pour la compo',
+        body: 'Les 10 ont changé après un remplacement : les votes repartent de zéro. Choisis ta compo dans l’onglet Compos !',
+      }
     case 'profile_edited': {
       // Même texte que describeProfileEdit dans l'appli
       const who = typeof payload.admin === 'string' && payload.admin ? payload.admin : 'Un administrateur'
@@ -93,6 +99,7 @@ function describe(record: NotificationRecord, timeZone: string) {
 /** Onglet ouvert au toucher de la notification (même table que notificationPath dans l'appli) */
 const PATHS: Record<NotificationRecord['type'], string> = {
   composition_final: '/compos',
+  composition_revote: '/compos',
   selection_published: '/les-10',
   availability_opened: '/dispos',
   match_rescheduled: '/',
@@ -118,9 +125,8 @@ Deno.serve(async (request) => {
   const targeted = Array.isArray(record.recipient_ids) ? new Set(record.recipient_ids) : null
   const wanted = (players ?? [])
     .filter((p) => !targeted || targeted.has(p.id))
-    // La suppression du groupe, le départ d'un membre (admins seulement) et la fiche modifiée par un admin
-    // (membre concerné seulement) sont toujours envoyés
-    .filter((p) => record.type === 'group_deletion' || record.type === 'member_left' || record.type === 'profile_edited'
+    // Seule la suppression du groupe est toujours envoyée (information obligatoire) ; le reste suit Mon compte
+    .filter((p) => record.type === 'group_deletion'
       || (p.notification_prefs as Record<string, { push?: boolean }>)?.[record.type]?.push !== false)
   if (wanted.length === 0) return new Response('nobody', { status: 200 })
 

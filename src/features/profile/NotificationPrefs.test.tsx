@@ -22,16 +22,21 @@ describe('Préférences de notification', () => {
     render(<NotificationPrefs />)
     expect(screen.queryByText(/email/i)).toBeNull()
     expect(screen.queryByText('Notification sur l’appareil')).toBeNull()
-    expect(screen.getAllByRole('switch')).toHaveLength(4)
+    // Match, 10 publiés, compo définitive, dispos, revote, fiche modifiée
+    expect(screen.getAllByRole('switch')).toHaveLength(6)
+    expect(screen.getByRole('switch', { name: 'Un admin a modifié ma fiche' })).toBeTruthy()
+    expect(screen.getByRole('switch', { name: 'Les 10 ont changé : vote à nouveau pour la compo' })).toBeTruthy()
   })
 
-  it('« Nouveau membre » : réglage montré aux admins seulement, activé par défaut', () => {
+  it('« Nouveau membre » et « Départ » : réglages montrés aux admins seulement, activés par défaut', () => {
     render(<NotificationPrefs />)
     expect(screen.queryByText('Nouveau membre dans le groupe')).toBeNull()
+    expect(screen.queryByText('Départ d’un membre')).toBeNull()
     cleanup()
     setApp({ me: { ...me(), is_admin: true } })
     render(<NotificationPrefs />)
-    expect(screen.getAllByRole('switch')).toHaveLength(5)
+    expect(screen.getAllByRole('switch')).toHaveLength(8)
+    expect(screen.getByRole('switch', { name: 'Départ d’un membre' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('switch', { name: 'Nouveau membre dans le groupe' }).getAttribute('aria-checked')).toBe('true')
   })
 
@@ -48,5 +53,6 @@ describe('Préférences de notification', () => {
     expect(screen.queryByText(/groupe par groupe :/)).toBeNull()
     await userEvent.setup().click(screen.getByRole('button', { name: /Réglées groupe par groupe/ }))
     expect(screen.getByText(/groupe par groupe :/)).toBeTruthy()
+    expect(screen.getByText(/suppression du groupe .* est toujours envoyée/)).toBeTruthy()
   })
 })

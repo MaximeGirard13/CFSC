@@ -9,15 +9,18 @@ export type NotificationType =
   | 'match_rescheduled' | 'selection_published' | 'composition_final' | 'availability_opened'
   /** Suppression du groupe prévue ou annulée (migration 052) : toujours envoyée, pas de réglage */
   | 'group_deletion'
-  /** Un membre a quitté le groupe (migration 055) : envoyée aux admins seulement, pas de réglage */
+  /** Un membre a quitté le groupe (migration 055) : envoyée aux admins seulement, réglable (062) */
   | 'member_left'
   /** Quelqu'un a rejoint le groupe (migration 057) : envoyée aux admins, réglable dans Mon compte */
   | 'member_joined'
-  /** Un administrateur a modifié ma fiche (migration 060) : envoyée au membre seul, pas de réglage */
+  /** Un administrateur a modifié ma fiche (migration 060) : envoyée au membre seul, réglable (062) */
   | 'profile_edited'
-/** Notifications que chacun peut couper dans Mon compte */
-export type ConfigurableNotification = Exclude<NotificationType, 'group_deletion' | 'member_left' | 'profile_edited'>
-export type NotificationPrefs = Record<ConfigurableNotification, { push: boolean; email: boolean }>
+  /** Les 10 refermés après un remplacement : les joueurs du match revotent pour la compo (migration 062) */
+  | 'composition_revote'
+/** Notifications que chacun peut couper dans Mon compte : toutes sauf la suppression du groupe (information obligatoire) */
+export type ConfigurableNotification = Exclude<NotificationType, 'group_deletion'>
+/** Clé absente = activée (anciennes fiches) */
+export type NotificationPrefs = Partial<Record<ConfigurableNotification, { push: boolean; email: boolean }>>
 export type SnapshotItem = { key: string; name: string }
 
 /** Valeurs par défaut d'un match de la semaine (jour ISO 1-7, heure HH:MM) */
