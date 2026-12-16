@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { Card, Spinner } from '@/components/ui/basics'
 import { useApp } from '@/context/AppContext'
 import { aperoNote } from '@/domain/aperoNote'
-import { formatShortDate, formatTime, localParts, toInstant } from '@/domain/weeks'
+import { formatShortDate, formatTime } from '@/domain/weeks'
 import { errorMessage } from '@/lib/supabase'
 import { matchForecast, type WeatherSlot } from '@/services/weatherApi'
 
@@ -22,13 +22,11 @@ function weatherIcon(code: number, isDay: boolean) {
   return CloudLightning
 }
 
-/** Heure de début des prévisions le jour du match (heure locale du groupe) */
-const WEATHER_START_TIME = '20:30'
-
 export function WeatherStrip({ kickoff }: { kickoff: string | undefined }) {
   const { group, timezone } = useApp()
   const [state, setState] = useState<{ slots?: WeatherSlot[]; error?: string }>({})
-  const start = kickoff && toInstant(localParts(kickoff, timezone).day, WEATHER_START_TIME, timezone)
+  // Prévisions à partir du coup d'envoi du match (pendant le match puis l'apéro)
+  const start = kickoff
 
   useEffect(() => {
     setState({})
