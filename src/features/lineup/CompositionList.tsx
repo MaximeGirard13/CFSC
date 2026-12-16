@@ -28,14 +28,23 @@ export function CompositionList({ match, starters, api, replays = [], playedBefo
   const { timezone } = useApp()
   const total = api.compositions.length + replays.length
   if (!total) return <EmptyState>Aucune compo proposée pour ce match.</EmptyState>
+  const card = (composition: Composition) => (
+    <CompositionCard key={composition.id} match={match} composition={composition}
+      playedBefore={playedBefore?.get(teamsSignature({ turquoise: composition.team_turquoise, noire: composition.team_noire }))}
+      starters={starters} api={api} locked={locked} played={played} />
+  )
+  // La compo définitive passe en tête, séparée des autres propositions
+  const final = api.compositions.find((c) => c.is_final)
+  const others = api.compositions.filter((c) => c !== final)
   return (
     <section className="space-y-3">
-      <h2 className="text-base font-bold">Compos proposées ({total})</h2>
-      {api.compositions.map((composition) => (
-        <CompositionCard key={composition.id} match={match} composition={composition}
-          playedBefore={playedBefore?.get(teamsSignature({ turquoise: composition.team_turquoise, noire: composition.team_noire }))}
-          starters={starters} api={api} locked={locked} played={played} />
-      ))}
+      {final && card(final)}
+      {(others.length > 0 || replays.length > 0) && (
+        <h2 className={`text-base font-bold ${final ? 'pt-2 text-slate-400' : ''}`}>
+          {final ? 'Autres compos proposées' : 'Compos proposées'} ({total - (final ? 1 : 0)})
+        </h2>
+      )}
+      {others.map(card)}
       {replays.map((past) => (
         <CompositionCard key={past.historyId} match={match} composition={replayComposition(match, past, timezone)}
           virtual playedBefore={past} starters={starters} api={api} locked={locked} played={played} />
