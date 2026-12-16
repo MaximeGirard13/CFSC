@@ -7,7 +7,11 @@ export type RequestStatus = 'pending' | 'approved' | 'rejected'
 export type SlotType = 'starter' | 'substitute'
 export type NotificationType =
   | 'match_rescheduled' | 'selection_published' | 'composition_final' | 'availability_opened'
-export type NotificationPrefs = Record<NotificationType, { push: boolean; email: boolean }>
+  /** Suppression du groupe prévue ou annulée (migration 052) : toujours envoyée, pas de réglage */
+  | 'group_deletion'
+/** Notifications que chacun peut couper dans Mon compte */
+export type ConfigurableNotification = Exclude<NotificationType, 'group_deletion'>
+export type NotificationPrefs = Record<ConfigurableNotification, { push: boolean; email: boolean }>
 export type SnapshotItem = { key: string; name: string }
 
 /** Valeurs par défaut d'un match de la semaine (jour ISO 1-7, heure HH:MM) */
@@ -31,6 +35,8 @@ export type GroupRow = {
   /** Abréviation du club, pour le titre « Président CSC » (migration 041) */
   short_name?: string | null
   invite_code: string; timezone: string; is_default: boolean; roster_version: number; created_at: string
+  /** Suppression prévue (migration 052) : groupe gelé jusqu'à deletion_scheduled_for, puis effacé */
+  deletion_requested_at?: string | null; deletion_scheduled_for?: string | null; deletion_requested_by?: string | null
 }
 
 export type DirectoryRow = {
@@ -112,6 +118,8 @@ export type NotificationRow = {
   id: string; group_id: string; match_id: string | null; type: NotificationType
   payload: {
     old?: string; new?: string; cancelled?: boolean; title?: string; starters?: number; scheduled_at?: string; reminder?: boolean
+    /** Suppression du groupe (052) */
+    scheduled_for?: string; group_name?: string
   }
   recipient_ids: string[] | null
   created_at: string
@@ -177,6 +185,8 @@ export type Database = {
       approve_account_request: Fn<{ p_request_id: string; p_merge_player_id: string | null }, string>
       reject_account_request: Fn<{ p_request_id: string }, null>
       set_president: Fn<{ p_group_id: string; p_player_id: string | null }, null>
+      request_group_deletion: Fn<{ p_group_id: string; p_confirm_name: string }, string>
+      cancel_group_deletion: Fn<{ p_group_id: string }, null>
       remove_player: Fn<{ p_player_id: string; p_reason: string }, null>
       bulk_create_players: Fn<{ p_group_id: string; p_names: string[] }, number>
       regenerate_invite_code: Fn<{ p_group_id: string }, string>

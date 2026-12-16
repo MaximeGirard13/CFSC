@@ -3,6 +3,7 @@ import { EditorContactDetails } from '@/components/layout/EditorContact'
 import { Card } from '@/components/ui/basics'
 import { Tabs } from '@/components/ui/Tabs'
 import { useApp } from '@/context/AppContext'
+import { DeleteGroupCard } from './DeleteGroupCard'
 import { GdprPanel } from './GdprPanel'
 import { NotificationPrefs } from './NotificationPrefs'
 import { PresidentCard } from './PresidentCard'
@@ -46,6 +47,7 @@ export default function ProfileScreen() {
       {tab === 'gdpr' && (
         <>
           <GdprPanel />
+          <DeleteGroupCard />
           <ContactEditorCard />
         </>
       )}
