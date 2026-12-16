@@ -13,6 +13,7 @@ import type { MatchRow } from '@/types/database.types'
 import { BenchList } from './BenchList'
 import { DraftBar } from './DraftBar'
 import { GuestPlayerForm } from './GuestPlayerForm'
+import { SelectionLock } from './SelectionLock'
 import { StartersGrid } from './StartersGrid'
 import { SubstitutesList } from './SubstitutesList'
 import { useSelectionDraft } from './useSelectionDraft'
@@ -31,15 +32,18 @@ function MatchSelection({ match }: { match: MatchRow }) {
   const locked = isLocked(match, week.now)
   const day = localParts(match.scheduled_at, timezone).day
 
+  // Cadenas posé : on montre la version publiée, le brouillon éventuel attend l'ouverture du cadenas
+  const frozen = Boolean(selection.lockedAt)
   const absentIds = useMemo(
-    // Les matchs passés restent tels qu'ils ont été enregistrés
-    () => new Set(locked ? [] : roster.players.filter((p) => absenceOn(p, day)).map((p) => p.id)),
-    [roster.players, day, locked],
+    // Les matchs passés et les 10 verrouillés restent tels qu'ils ont été enregistrés
+    () => new Set(locked || frozen ? [] : roster.players.filter((p) => absenceOn(p, day)).map((p) => p.id)),
+    [roster.players, day, locked, frozen],
   )
-  const { draft, dirty, apply, reset } = useSelectionDraft(selection.saved ?? selection.published, absentIds)
+  const { draft, dirty, apply, reset } = useSelectionDraft(
+    frozen ? selection.published : selection.saved ?? selection.published, absentIds)
   const { busy, run } = useAction()
   const [confirm, confirmDialog] = useConfirm()
-  const editable = me.is_admin && !locked
+  const editable = me.is_admin && !locked && !frozen
 
   if (selection.loading) return <Spinner />
 
@@ -75,6 +79,9 @@ function MatchSelection({ match }: { match: MatchRow }) {
   const saveDraft = async () => {
     if (await run(() => selection.saveDraft(draft), 'Brouillon enregistré')) reset()
   }
+  const toggleLock = async () => {
+    await run(() => selection.setLocked(!frozen), frozen ? 'Les 10 sont déverrouillés' : 'Les 10 sont verrouillés')
+  }
   const discardDraft = async () => {
     if (!(await confirm({
       title: 'Abandonner le brouillon ?',
@@ -91,14 +98,18 @@ function MatchSelection({ match }: { match: MatchRow }) {
     selection.published.substitutes.map(roster.nameOf),
   )
   // Partage : seulement la version publiée et à jour (les places manquantes sont dans la notification)
-  const shareable = me.is_admin && Boolean(selection.publishedAt) && !dirty && !selection.saved
+  const shareable = me.is_admin && Boolean(selection.publishedAt) && !dirty && (frozen || !selection.saved)
 
   return (
     <>
       {!selection.publishedAt && !editable && <EmptyState>Les 10 ne sont pas encore publiés.</EmptyState>}
       {(selection.publishedAt || editable) && (
         <>
-          <StartersGrid draft={draft} editable={editable} apply={apply} statusOf={statusOf}
+          <StartersGrid draft={draft} editable={editable} apply={apply} statusOf={statusOf} locked={frozen}
+            notice={(
+              <SelectionLock locked={frozen} dirty={dirty} busy={busy} onToggle={() => void toggleLock()}
+                canToggle={me.is_admin && !locked && Boolean(selection.publishedAt)} />
+            )}
             actions={editable && (
               <DraftBar dirty={dirty} savedAt={selection.savedAt} published={Boolean(selection.publishedAt)}
                 empty={draft.starters.length === 0} busy={busy} timezone={timezone}

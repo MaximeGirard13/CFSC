@@ -78,7 +78,11 @@ export type AvailabilityRow = {
   match_id: string; player_id: string; status: AvailabilityStatus
   updated_by: string | null; updated_at: string
 }
-export type SelectionRow = { id: string; match_id: string; published_at: string; published_by: string | null }
+export type SelectionRow = {
+  id: string; match_id: string; published_at: string; published_by: string | null
+  /** Cadenas posé par un admin (migration 050) : les 10 ne bougent plus */
+  locked_at: string | null; locked_by: string | null
+}
 export type DraftEntry = { slot_type: SlotType; player_id: string | null; guest_name: string | null }
 export type SelectionDraftRow = {
   match_id: string; entries: DraftEntry[]; updated_by: string | null; updated_at: string
@@ -184,6 +188,7 @@ export type Database = {
       }, null>
       save_selection_draft: Fn<{ p_match_id: string; p_entries: DraftEntry[] }, null>
       discard_selection_draft: Fn<{ p_match_id: string }, null>
+      set_selection_lock: Fn<{ p_match_id: string; p_locked: boolean }, null>
       suggest_past_compositions: Fn<{ p_match_id: string; p_force?: boolean }, number>
       invert_final_composition: Fn<{ p_composition_id: string }, null>
       propose_composition: Fn<

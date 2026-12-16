@@ -42,15 +42,20 @@ export function useSelection(matchId: string | undefined) {
   const saveDraft = (draft: Draft) =>
     run(supabase.rpc('save_selection_draft', { p_match_id: matchId!, p_entries: toEntries(draft) }))
   const discardDraft = () => run(supabase.rpc('discard_selection_draft', { p_match_id: matchId! }))
+  const setLocked = (locked: boolean) =>
+    run(supabase.rpc('set_selection_lock', { p_match_id: matchId!, p_locked: locked }))
 
   return {
     ...query,
     published,
     publishedAt: query.data?.selection?.published_at,
+    /** Avant la migration 050, la colonne n'existe pas : jamais verrouillé */
+    lockedAt: query.data?.selection?.locked_at ?? null,
     saved,
     savedAt: query.data?.draft?.updated_at,
     publish,
     saveDraft,
     discardDraft,
+    setLocked,
   }
 }

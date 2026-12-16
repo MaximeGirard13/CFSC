@@ -119,6 +119,31 @@ export async function scenarios(t) {
   await t.as(boss, 'select publish_selection($1, $2)', [match.id, JSON.stringify(entries)])
   t.check('publier efface le brouillon', (await draftOf(boss)).length === 0)
 
+  // 050 : cadenas sur les 10 (admins seulement)
+  const lock = 'select set_selection_lock($1, $2)'
+  const lockedAt = async () => (await t.admin('select locked_at from weekly_selections where match_id = $1', [match.id]))[0].locked_at
+  await t.rejects('cadenas : réservé aux admins', member, lock, [match.id, true])
+  await t.as(boss, saveDraft, [match.id, JSON.stringify(entries.slice(0, 4))])
+  await t.as(boss, lock, [match.id, true])
+  await t.as(boss, 'update weekly_selections set locked_at = null where match_id = $1', [match.id])
+  t.check('cadenas posé (écriture directe sans effet), brouillon conservé', (await lockedAt()) !== null && (await draftOf(boss))[0]?.entries.length === 4)
+  await t.rejects('verrouillé : pas de nouvelle publication', boss, 'select publish_selection($1, $2)',
+    [match.id, JSON.stringify(entries.slice(1))])
+  await t.rejects('verrouillé : pas de brouillon', boss, saveDraft, [match.id, JSON.stringify(entries)])
+  const [{ id: injuredId }] = await t.admin(`select s.player_id as id from selection_entries s
+    join weekly_selections w on w.id = s.selection_id where w.match_id = $1 and s.slot_type = 'starter' and s.player_id not in ($2, $3) limit 1`,
+  [match.id, bossId, memberId])
+  await t.admin('update players set is_injured = true where id = $1', [injuredId])
+  const stillIn = async () => (await t.admin(`select 1 from selection_entries s join weekly_selections w on w.id = s.selection_id
+    where w.match_id = $1 and s.player_id = $2`, [match.id, injuredId])).length === 1
+  t.check('verrouillé : un blessé reste dans les 10', await stillIn())
+  await t.admin('update players set is_injured = false where id = $1', [injuredId])
+  await t.as(boss, lock, [match.id, false])
+  t.check('cadenas retiré', (await lockedAt()) === null)
+  await t.as(boss, saveDraft, [match.id, JSON.stringify(entries)])
+  t.check('déverrouillé : brouillon de nouveau possible', (await draftOf(boss))[0]?.entries.length === entries.length)
+  await t.as(boss, 'select discard_selection_draft($1)', [match.id])
+
   // Homme du match : vote fermé à minuit le soir du match (heure de Paris)
   const deadline = 'select private.mvp_vote_deadline($1, $2) as d'
   const [{ d: winter }] = await t.admin(deadline, ['2026-12-16T18:30:00Z', 'Europe/Paris'])
