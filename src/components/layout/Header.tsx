@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useApp } from '@/context/AppContext'
+import { clearInviteCode, INVITE_EVENT, readInviteCode } from '@/features/auth/invite'
 import { GroupSwitcher } from '@/features/group/GroupSwitcher'
 import { supabase } from '@/lib/supabase'
 import { GroupLogoImage } from './GroupLogoImage'
@@ -20,10 +21,29 @@ function useRealtimeStatus() {
   return connected
 }
 
+/**
+ * Lien d'invitation suivi alors qu'on est déjà membre d'un groupe : sans ça, le code était
+ * enregistré puis ignoré (seul l'écran « aucun groupe » le relisait).
+ */
+function usePendingInvite() {
+  const [code, setCode] = useState(readInviteCode)
+  useEffect(() => {
+    const sync = () => setCode(readInviteCode())
+    window.addEventListener(INVITE_EVENT, sync)
+    return () => window.removeEventListener(INVITE_EVENT, sync)
+  }, [])
+  const dismiss = () => {
+    clearInviteCode()
+    setCode(null)
+  }
+  return [code, dismiss] as const
+}
+
 export function Header() {
   const { me, group } = useApp()
   const [confirm, confirmDialog] = useConfirm()
   const [switching, setSwitching] = useState(false)
+  const [inviteCode, dismissInvite] = usePendingInvite()
   const { pathname, search } = useLocation()
   // Pas de bandeau semaine/match sur Groupe ni Historique ; en Administration, seulement dans « Match & dispos »
   const hideWeek = pathname === '/' || pathname === '/historique'
@@ -67,7 +87,11 @@ export function Header() {
         {/* Groupe et Historique ne dépendent pas d'une semaine : pas de sélecteur */}
         {!hideWeek && <WeekSelector />}
       </div>
-      {switching && <GroupSwitcher onClose={() => setSwitching(false)} />}
+      {switching && !inviteCode && <GroupSwitcher onClose={() => setSwitching(false)} />}
+      {inviteCode && (
+        <GroupSwitcher key={inviteCode} inviteCode={inviteCode}
+          onClose={() => { dismissInvite(); setSwitching(false) }} />
+      )}
       {confirmDialog}
     </header>
   )

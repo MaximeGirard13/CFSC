@@ -12,9 +12,15 @@ import { supabase, unwrap } from '@/lib/supabase'
 type View = 'list' | 'join' | 'create'
 
 /** Changer de groupe, en rejoindre un autre avec un code, ou en créer un */
-export function GroupSwitcher({ onClose }: { onClose: () => void }) {
+type Props = {
+  onClose: () => void
+  /** Code d'un lien d'invitation suivi : ouvre directement « Rejoindre un groupe », pré-rempli */
+  inviteCode?: string
+}
+
+export function GroupSwitcher({ onClose, inviteCode }: Props) {
   const { me, group, groups, selectGroup, refreshSession } = useApp()
-  const [view, setView] = useState<View>('list')
+  const [view, setView] = useState<View>(inviteCode ? 'join' : 'list')
   const [name, setName] = useState('')
   const { busy, run } = useAction()
 
@@ -63,7 +69,7 @@ export function GroupSwitcher({ onClose }: { onClose: () => void }) {
             Colle le lien d’invitation du groupe (ou juste son code). Tes informations actuelles sont reprises.
           </p>
           <JoinGroupForm
-            initialCode=""
+            initialCode={inviteCode ?? ''}
             memberGroupIds={groups.map((g) => g.id)}
             onJoined={open}
             initial={{
