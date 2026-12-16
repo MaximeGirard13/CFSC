@@ -25,11 +25,10 @@ export function NotificationPrefs() {
         Seules les 5 dernières notifications sont conservées dans la cloche.
       </p>
       {(Object.keys(NOTIFICATION_LABELS) as NotificationType[]).map((type) => (
-        <fieldset key={type} className="mt-3 border-t border-slate-800 pt-2">
-          <legend className="text-sm font-bold">{NOTIFICATION_LABELS[type]}</legend>
-          <Toggle label="Notification sur l’appareil" checked={me.notification_prefs[type]?.push ?? true} disabled={busy}
+        <div key={type} className="mt-1 border-t border-slate-800">
+          <Toggle label={NOTIFICATION_LABELS[type]} checked={me.notification_prefs[type]?.push ?? true} disabled={busy}
             onChange={(v) => toggle(type, v)} />
-        </fieldset>
+        </div>
       ))}
     </Card>
   )

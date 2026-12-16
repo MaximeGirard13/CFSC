@@ -21,7 +21,8 @@ describe('Préférences de notification', () => {
   it('ne propose plus de notification par email', () => {
     render(<NotificationPrefs />)
     expect(screen.queryByText(/email/i)).toBeNull()
-    expect(screen.getAllByText('Notification sur l’appareil')).toHaveLength(4)
+    expect(screen.queryByText('Notification sur l’appareil')).toBeNull()
+    expect(screen.getAllByRole('switch')).toHaveLength(4)
   })
 
   it('coupe la notification sur l’appareil pour un seul type', async () => {
