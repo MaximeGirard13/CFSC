@@ -47,8 +47,8 @@ export function SelectionLock({ locked, canToggle, dirty, busy, onToggle }: Prop
       {help && (
         <div id="aide-cadenas" className="space-y-1 text-xs text-slate-400">
           <p>
-            Le cadenas fige la liste des 10 et des remplaçants, par exemple une fois la compo définitive validée.
-            Seuls les admins peuvent le fermer ou l’ouvrir, à tout moment.
+            Le cadenas fige la liste des 10 et des remplaçants. Il se ferme tout seul dès qu’un admin choisit la
+            compo définitive. Les admins peuvent aussi le fermer ou l’ouvrir à la main, à tout moment.
           </p>
           <p>
             Tant qu’il est fermé, personne ne peut changer, republier ni mettre en brouillon les 10. Les compos
