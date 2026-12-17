@@ -10,6 +10,17 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Fenêtre ouverte (Notifications, changement de groupe, confirmations…) : la page derrière
+   ne défile plus. Sans ça, sur Android, un glissé sur la feuille fait défiler la page
+   en arrière-plan dès que la liste est au bout (ou trop courte pour défiler). */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
+dialog {
+  overscroll-behavior: contain;
+}
+
 button:focus-visible,
 a:focus-visible,
 [role='switch']:focus-visible {
