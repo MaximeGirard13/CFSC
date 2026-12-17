@@ -9,6 +9,9 @@ import { clearInviteCode, parseInviteCode } from './invite'
 export type JoinInitial = {
   firstName: string; lastName: string; nickname: string; birthDate: string; position: PlayerPosition
 }
+/** Choix « Je ne suis pas dans la liste » (pas de fiche préparée à reprendre) */
+const NEW_FICHE = 'new'
+
 type Claimable = {
   id: string; first_name: string; nickname: string | null; position: PlayerPosition
   has_last_name: boolean; has_birth_date: boolean
@@ -34,6 +37,9 @@ export function JoinGroupForm({ initial, initialCode, memberGroupIds = [], onJoi
   const code = parseInviteCode(form.code)
   // Fiche préparée par l'admin : ce qu'il a rempli est gardé, on ne demande que ce qui manque
   const claim = claimable.find((p) => p.id === form.claimId) ?? null
+  // S'il existe des fiches à reprendre, le joueur doit choisir lui-même (pas de « nouvelle fiche » par défaut).
+  // Sans fiche préparée, la question n'apparaît pas et l'inscription reste directe.
+  const mustChoose = claimable.length > 0 && form.claimId === ''
   const hasProfile = memberGroupIds.length > 0
   useEffect(() => {
     set({ claimId: '' })
@@ -54,7 +60,7 @@ export function JoinGroupForm({ initial, initialCode, memberGroupIds = [], onJoi
           p_last_name: claim?.has_last_name ? null : form.lastName.trim() || null,
           p_nickname: claim?.nickname ? null : form.nickname.trim() || null,
           p_birth_date: claim?.has_birth_date ? null : form.birthDate || null,
-          p_position: claim?.position ?? form.position, p_consent: form.consent, p_claim_player_id: form.claimId || null,
+          p_position: claim?.position ?? form.position, p_consent: form.consent, p_claim_player_id: claim?.id ?? null,
         }),
       )
       clearInviteCode()
@@ -69,51 +75,57 @@ export function JoinGroupForm({ initial, initialCode, memberGroupIds = [], onJoi
         <Input required autoCapitalize="none" autoCorrect="off" spellCheck={false} value={form.code} onChange={(e) => set({ code: e.target.value })} />
       </Field>
       {claimable.length > 0 && (
-        <Field label="Tu es déjà dans la liste ?" hint="L’admin a déjà créé ta fiche : reprends-la pour garder ton historique.">
-          <Select value={form.claimId} onChange={(e) => set({ claimId: e.target.value })}>
-            <option value="">Non, créer une nouvelle fiche</option>
+        <Field label="Tu es déjà dans la liste ?"
+          hint="L’admin a peut-être déjà créé ta fiche : si ton nom y est, choisis-le pour garder ton historique. Sinon, choisis « Je ne suis pas dans la liste ».">
+          <Select required value={form.claimId} onChange={(e) => set({ claimId: e.target.value })}>
+            <option value="" disabled>Choisis ta fiche…</option>
             {claimable.map((p) => (
               <option key={p.id} value={p.id}>{p.nickname ? `${p.first_name} « ${p.nickname} »` : p.first_name}</option>
             ))}
+            <option value={NEW_FICHE}>Je ne suis pas dans la liste, créer ma fiche</option>
           </Select>
         </Field>
       )}
-      {claim && <ClaimSummary claim={claim} hasProfile={hasProfile} />}
-      {!claim && (
-        <Field label="Prénom">
-          <Input required maxLength={60} value={form.firstName} onChange={(e) => set({ firstName: e.target.value })} />
-        </Field>
+      {!mustChoose && (
+        <>
+          {claim && <ClaimSummary claim={claim} hasProfile={hasProfile} />}
+          {!claim && (
+            <Field label="Prénom">
+              <Input required maxLength={60} value={form.firstName} onChange={(e) => set({ firstName: e.target.value })} />
+            </Field>
+          )}
+          {!claim?.has_last_name && (
+            <Field label="Nom de famille">
+              <Input required maxLength={60} autoComplete="family-name" value={form.lastName}
+                onChange={(e) => set({ lastName: e.target.value })} />
+            </Field>
+          )}
+          {!claim?.nickname && (
+            <Field label="Surnom (facultatif)">
+              <Input maxLength={40} value={form.nickname} onChange={(e) => set({ nickname: e.target.value })} />
+            </Field>
+          )}
+          {!claim?.has_birth_date && (
+            <Field label="Date de naissance (facultative)">
+              <Input type="date" value={form.birthDate} onChange={(e) => set({ birthDate: e.target.value })} />
+            </Field>
+          )}
+          {!claim && (
+            <Field label="Poste">
+              <PositionSelect value={form.position} onChange={(e) => set({ position: e.target.value as PlayerPosition })} />
+            </Field>
+          )}
+          <label className="flex gap-3 text-sm text-slate-300">
+            <input type="checkbox" required checked={form.consent} className="mt-1 size-5 accent-emerald-500"
+              onChange={(e) => set({ consent: e.target.checked })} />
+            <span>
+              J’accepte que mon email et ces informations soient enregistrés et visibles des membres du groupe
+              pour organiser les matchs. Je pourrai les exporter ou les effacer à tout moment.
+            </span>
+          </label>
+          <Button type="submit" disabled={busy} className="w-full">Rejoindre le groupe</Button>
+        </>
       )}
-      {!claim?.has_last_name && (
-        <Field label="Nom de famille">
-          <Input required maxLength={60} autoComplete="family-name" value={form.lastName}
-            onChange={(e) => set({ lastName: e.target.value })} />
-        </Field>
-      )}
-      {!claim?.nickname && (
-        <Field label="Surnom (facultatif)">
-          <Input maxLength={40} value={form.nickname} onChange={(e) => set({ nickname: e.target.value })} />
-        </Field>
-      )}
-      {!claim?.has_birth_date && (
-        <Field label="Date de naissance (facultative)">
-          <Input type="date" value={form.birthDate} onChange={(e) => set({ birthDate: e.target.value })} />
-        </Field>
-      )}
-      {!claim && (
-        <Field label="Poste">
-          <PositionSelect value={form.position} onChange={(e) => set({ position: e.target.value as PlayerPosition })} />
-        </Field>
-      )}
-      <label className="flex gap-3 text-sm text-slate-300">
-        <input type="checkbox" required checked={form.consent} className="mt-1 size-5 accent-emerald-500"
-          onChange={(e) => set({ consent: e.target.checked })} />
-        <span>
-          J’accepte que mon email et ces informations soient enregistrés et visibles des membres du groupe
-          pour organiser les matchs. Je pourrai les exporter ou les effacer à tout moment.
-        </span>
-      </label>
-      <Button type="submit" disabled={busy} className="w-full">Rejoindre le groupe</Button>
     </form>
   )
 }
