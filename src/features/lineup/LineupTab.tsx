@@ -85,7 +85,8 @@ function MatchLineups({ match }: { match: MatchRow }) {
         <RestorePast count={deleted.length} onRestore={compositions.restorePast} />
       )}
       <CompositionList match={match} starters={starters} api={compositions} replays={replays} playedBefore={playedBefore}
-        locked={locked} open={open} played={isPlayed(match, week.now)} />
+        locked={locked} open={open} played={isPlayed(match, week.now)}
+        archived={archived.some((a) => a.match_id === match.id)} />
     </>
   )
 }

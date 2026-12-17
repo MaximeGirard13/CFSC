@@ -23,9 +23,11 @@ function pastScore(past: PastLineup, turquoise: SlotKey[]) {
   return same ? `${t}-${n}` : `${n}-${t}`
 }
 
-export function CompositionCard({ match, composition: c, playedBefore, virtual, starters, api, locked, open = true, played }: {
+export function CompositionCard({ match, composition: c, playedBefore, virtual, starters, api, locked, open = true, played, archived = false }: {
   match: MatchRow; composition: Composition; starters: SlotKey[]
   api: ReturnType<typeof useCompositions>; locked: boolean; played: boolean
+  /** Match déjà dans l'Historique : plus d'archivage, sauf si un admin l'en retire (migration 068) */
+  archived?: boolean
   /** Les 10 verrouillés : votes et compo définitive possibles (migration 065) */
   open?: boolean
   /** Dernier match joué avec cette répartition (mêmes 10, maillots inversés compris) */
@@ -162,7 +164,8 @@ export function CompositionCard({ match, composition: c, playedBefore, virtual, 
               <Undo2 className="size-4" /> Annuler la compo définitive
             </Button>
           )}
-          {!virtual && me.is_admin && played && (
+          {/* Seule la compo définitive s'archive, une seule fois par match (migration 068) */}
+          {!virtual && me.is_admin && played && c.is_final && !archived && (
             <Button small variant="secondary" onClick={() => setArchiving(true)}>Archiver dans l’Historique</Button>
           )}
         </div>

@@ -115,7 +115,7 @@ describe('Compos : avant la compo définitive', () => {
     await user.click(toggle)
     expect(screen.getByText(help)).toBeTruthy()
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.getByText(/match terminé, s’il a été jugé équilibré, un admin peut archiver la compo et le score/)).toBeTruthy()
+    expect(screen.getByText(/match terminé, s’il a été jugé équilibré, un admin peut archiver la compo définitive et le score/)).toBeTruthy()
     expect(screen.queryByText(/archiver le match le soir même/)).toBeNull()
     await user.click(toggle)
     expect(screen.queryByText(help)).toBeNull()
@@ -387,6 +387,23 @@ describe('Compos : après le coup d’envoi', () => {
     expect(screen.queryByRole('button', { name: 'Supprimer la compo' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Archiver dans l’Historique' })).toBeTruthy()
     expect(screen.queryByText('Partager')).toBeNull()
+  })
+
+  it('pas de bouton Archiver pour une compo non définitive', () => {
+    asAdmin('2026-12-16T19:45:00Z')
+    mockHooks([compo('a', { is_final: true }), compo('b')])
+    renderTab()
+    expect(within(card('Compo a')).getByRole('button', { name: 'Archiver dans l’Historique' })).toBeTruthy()
+    expect(within(card('Compo b')).queryByRole('button', { name: 'Archiver dans l’Historique' })).toBeNull()
+  })
+
+  it('match déjà dans l’Historique : plus de bouton Archiver', () => {
+    asAdmin('2026-12-16T19:45:00Z')
+    mockHooks([compo('a', { is_final: true })])
+    hooks.archived = [{ id: 'h1', match_id: 'm1', played_at: '2026-12-16T18:30:00Z', turquoise: [], noire: [],
+      score_turquoise: 3, score_noire: 2 }]
+    renderTab()
+    expect(screen.queryByRole('button', { name: 'Archiver dans l’Historique' })).toBeNull()
   })
 })
 
