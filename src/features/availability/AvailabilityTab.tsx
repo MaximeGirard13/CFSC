@@ -28,7 +28,8 @@ export function AvailabilityTab() {
   const earlyIds = week.earlyIds(match.id)
   const rows = roster.players.map((player) => ({
     player,
-    status: effectiveStatus(player, availabilities.byPlayer.get(player.id), day),
+    status: effectiveStatus(player, availabilities.byPlayer.get(player.id), day,
+      past ? availabilities.recordedAbsence(player.id) : undefined),
   }))
   // Ma ligne en premier, puis les autres par ordre alphabétique
   rows.sort((a, b) => Number(b.player.id === me.id) - Number(a.player.id === me.id) || compareByName(a.player, b.player))

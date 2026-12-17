@@ -8,7 +8,7 @@ import { AvailabilityTab } from './AvailabilityTab'
 vi.mock('@/context/AppContext', () => import('@/test/mockApp'))
 vi.mock('@/hooks/useAvailabilities', () => ({
   useAvailabilities: () => ({
-    loading: false, byPlayer: new Map([['z', 'available'], ['e', 'unavailable']]), setStatus: async () => {},
+    loading: false, byPlayer: new Map([['z', 'available'], ['e', 'unavailable']]), recordedAbsence: () => undefined, setStatus: async () => {},
   }),
 }))
 

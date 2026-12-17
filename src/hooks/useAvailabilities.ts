@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { supabase, unwrap } from '@/lib/supabase'
-import type { AvailabilityRow, AvailabilityStatus } from '@/types/database.types'
+import type { AvailabilityRow, AvailabilityStatus, MatchAbsenceRow } from '@/types/database.types'
 import { useRealtimeQuery } from './useRealtimeQuery'
 
 export function useAvailabilities(matchId: string | undefined) {
@@ -13,6 +13,18 @@ export function useAvailabilities(matchId: string | undefined) {
     () => new Map((query.data ?? []).map((a) => [a.player_id, a.status])),
     [query.data],
   )
+  // Blessés / absents notés pour ce match (migration 067) : lisibles par les admins seulement
+  const absencesQuery = useRealtimeQuery<MatchAbsenceRow[]>(
+    matchId ? `match_absences:${matchId}` : null,
+    async () => (await supabase.from('match_absences').select('*').eq('match_id', matchId!)).data ?? [],
+    ['match_absences'],
+  )
+  const recorded = useMemo(() => {
+    const rows = absencesQuery.data ?? []
+    return rows.length ? new Map(rows.map((a) => [a.player_id, a.reason])) : null
+  }, [absencesQuery.data])
+  /** Absence notée pour ce match, undefined si le match n'en a pas (à venir, ancien, non admin) */
+  const recordedAbsence = (playerId: string) => (recorded ? recorded.get(playerId) ?? null : undefined)
 
   const setStatus = async (playerId: string, status: AvailabilityStatus | null) => {
     if (!matchId) return
@@ -27,5 +39,5 @@ export function useAvailabilities(matchId: string | undefined) {
     await query.refresh()
   }
 
-  return { ...query, byPlayer, setStatus }
+  return { ...query, byPlayer, recordedAbsence, setStatus }
 }

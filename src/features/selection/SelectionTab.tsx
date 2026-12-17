@@ -29,7 +29,7 @@ export function SelectionTab() {
 function MatchSelection({ match }: { match: MatchRow }) {
   const { me, group, roster, week, timezone } = useApp()
   const selection = useSelection(match.id)
-  const { byPlayer } = useAvailabilities(match.id)
+  const { byPlayer, recordedAbsence } = useAvailabilities(match.id)
   const { compositions } = useCompositions(match.id, me.id)
   const locked = isLocked(match, week.now)
   const day = localParts(match.scheduled_at, timezone).day
@@ -51,7 +51,7 @@ function MatchSelection({ match }: { match: MatchRow }) {
 
   const statusOf = (id: string) => {
     const player = roster.byId.get(id)
-    return player ? effectiveStatus(player, byPlayer.get(id), day) : 'none'
+    return player ? effectiveStatus(player, byPlayer.get(id), day, locked ? recordedAbsence(id) : undefined) : 'none'
   }
 
   const publish = async (lock = false) => {
