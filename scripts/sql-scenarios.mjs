@@ -1466,4 +1466,29 @@ export async function scenarios(t) {
     const [{ ok }] = await t.admin(`select has_function_privilege('anon', 'public.${fn}', 'execute') as ok`)
     t.check(`064 : ${fn.split('(')[0]} non appelable sans connexion`, !ok)
   }
+  // 067 : blessés et absents longue durée relevés au coup d'envoi, lisibles par les admins seulement
+  const [{ id: injured067 }] = await t.admin(`insert into players (group_id, first_name, is_injured, injured_since)
+    values ($1, 'Blessé067', true, current_date - 30) returning id`, [GROUP])
+  const [{ id: absent067 }] = await t.admin(`insert into players (group_id, first_name, is_long_absent, long_absent_since)
+    values ($1, 'Absent067', true, current_date - 30) returning id`, [GROUP])
+  const [{ id: match067 }] = await t.admin(`insert into matches (group_id, week_key, scheduled_at)
+    values ($1, '2026-11-25', '2026-11-25 18:30+00') returning id`, [GROUP])
+  await t.admin('select private.record_match_absences()')
+  const rows067 = await t.admin('select player_id, reason from match_absences where match_id = $1', [match067])
+  t.check('067 : absences relevées au coup d’envoi', rows067.length === 2
+    && rows067.find((r) => r.player_id === injured067)?.reason === 'injured'
+    && rows067.find((r) => r.player_id === absent067)?.reason === 'long_absent')
+  await t.admin('update players set is_long_absent = false where id = $1', [absent067])
+  await t.admin('select private.record_match_absences()')
+  t.check('067 : relevé figé, la fin d’absence ne l’efface pas',
+    (await t.admin('select 1 from match_absences where match_id = $1', [match067])).length === 2)
+  t.check('067 : un admin lit les absences du groupe',
+    (await t.as(boss, 'select 1 from match_absences where match_id = $1', [match067])).length === 2)
+  t.check('067 : un membre ne les voit pas',
+    (await t.as(member, 'select 1 from match_absences where match_id = $1', [match067])).length === 0)
+  await t.rejects('067 : un admin ne peut pas en écrire', boss,
+    `insert into match_absences values ($1, $2, 'injured')`, [match067, bossId])
+  await t.admin('update players set deleted_at = now() where id = $1', [injured067])
+  t.check('067 : départ du joueur, son historique de blessures est effacé',
+    (await t.admin('select 1 from match_absences where player_id = $1', [injured067])).length === 0)
 }

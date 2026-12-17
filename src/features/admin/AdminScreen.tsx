@@ -5,12 +5,14 @@ import { GdprDashboard } from './GdprDashboard'
 import { GroupSettings } from './GroupSettings'
 import { InvitePanel } from './InvitePanel'
 import { MatchAdmin } from './MatchAdmin'
+import { Participations } from './Participations'
 import { SchemaWarning } from './SchemaWarning'
 
 const tabs = [
   { id: 'match', label: 'Match & dispos' },
   { id: 'settings', label: 'Réglages' },
   { id: 'members', label: 'Membres' },
+  { id: 'participations', label: 'Participations' },
   { id: 'gdpr', label: 'RGPD' },
 ] as const
 
@@ -38,6 +40,7 @@ export default function AdminScreen() {
         </>
       )}
       {tab === 'match' && <MatchAdmin />}
+      {tab === 'participations' && <Participations />}
       {tab === 'gdpr' && <GdprDashboard />}
       {tab === 'settings' && <GroupSettings />}
     </>
