@@ -124,6 +124,8 @@ export type HistoryRow = {
   author_player_id: string | null; author_name: string; voters: SnapshotItem[]
   archived_by: string | null; archived_at: string
 }
+/** Blessés et absents longue durée relevés au coup d'envoi, lisibles par les admins (migration 067) */
+export type MatchAbsenceRow = { match_id: string; player_id: string; reason: 'injured' | 'long_absent' }
 export type MatchVideoRow = { id: string; match_id: string; label: string; url: string; position: number; created_at: string }
 export type MvpVoteRow = { match_id: string; voter_player_id: string; voted_player_id: string; created_at: string }
 export type NotificationRow = {
@@ -178,6 +180,7 @@ export type Database = {
       composition_history: Table<HistoryRow>
       mvp_votes: Table<MvpVoteRow>
       match_videos: Table<MatchVideoRow>
+      match_absences: Table<MatchAbsenceRow>
       notifications_feed: Table<NotificationRow>
       gdpr_audit_logs: Table<AuditLogRow>
       footbar_connections: Table<FootbarConnectionRow>

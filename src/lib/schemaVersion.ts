@@ -2,7 +2,7 @@
 // Si la base est en retard (migration pas encore lancée dans Supabase), les admins sont prévenus.
 
 /** Numéro de la dernière migration du dépôt (vérifié par un test à chaque ajout dans supabase/migrations) */
-export const EXPECTED_SCHEMA_VERSION = 66
+export const EXPECTED_SCHEMA_VERSION = 67
 
 /** Migrations attendues par l'appli mais pas encore lancées en base (vide si tout est à jour) */
 export function missingMigrations(dbVersion: number | null, expected = EXPECTED_SCHEMA_VERSION): number[] {
