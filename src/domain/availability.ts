@@ -54,13 +54,20 @@ export function absenceOn(player: Absences, day: DayKey): 'injured' | 'long_abse
   return null
 }
 
-/** Une absence ou une blessure prime sur la disponibilité saisie */
+/**
+ * Une absence ou une blessure prime sur la disponibilité saisie.
+ * `recorded` = absence notée pour ce match (match_absences, figée au coup d'envoi) :
+ * null si le joueur n'était pas absent ce jour-là, undefined si on ne la connaît pas
+ * (match à venir, match d'avant la migration 067, membre non admin) : on se fie alors à sa fiche.
+ */
 export function effectiveStatus(
   player: Absences,
   saved: AvailabilityStatus | undefined,
   matchDay: DayKey,
+  recorded?: 'injured' | 'long_absent' | null,
 ): EffectiveStatus {
-  return absenceOn(player, matchDay) ?? saved ?? 'none'
+  const absence = recorded === undefined ? absenceOn(player, matchDay) : recorded
+  return absence ?? saved ?? 'none'
 }
 
 export function countStatuses(statuses: EffectiveStatus[]) {

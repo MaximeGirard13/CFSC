@@ -18,7 +18,7 @@ vi.mock('@/lib/supabase', () => ({
 // Seul « a » a répondu ; « b » est blessé ; « c » et « d » n'ont rien dit
 vi.mock('@/hooks/useAvailabilities', () => ({
   useAvailabilities: () => ({
-    loading: false, byPlayer: new Map([['a', 'available']]), setStatus: async () => {},
+    loading: false, byPlayer: new Map([['a', 'available']]), recordedAbsence: () => undefined, setStatus: async () => {},
   }),
 }))
 

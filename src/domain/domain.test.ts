@@ -61,6 +61,15 @@ describe('disponibilités', () => {
     expect(effectiveStatus(player, 'available', '2026-12-09')).toBe('injured')
     expect(effectiveStatus(player, 'available', '2026-12-16')).toBe('available')
   })
+  it("match passé : l'absence notée pour le match prime sur la fiche actuelle", () => {
+    const healthy = {
+      is_injured: false, injured_since: null, injured_until: null,
+      is_long_absent: false, long_absent_since: null, long_absent_until: null,
+    }
+    expect(effectiveStatus(healthy, undefined, '2026-12-16', 'injured')).toBe('injured')
+    expect(effectiveStatus({ ...healthy, is_injured: true }, 'available', '2026-12-16', null)).toBe('available')
+    expect(effectiveStatus({ ...healthy, is_injured: true }, 'available', '2026-12-16', undefined)).toBe('injured')
+  })
 })
 
 describe('les 10', () => {

@@ -10,7 +10,7 @@ import { SelectionTab } from './SelectionTab'
 vi.mock('@/context/AppContext', () => import('@/test/mockApp'))
 
 const selection = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
-const availabilities = vi.hoisted(() => ({ byPlayer: new Map<string, string>() }))
+const availabilities = vi.hoisted(() => ({ byPlayer: new Map<string, string>(), recordedAbsence: (_id: string): 'injured' | 'long_absent' | null | undefined => undefined }))
 vi.mock('@/hooks/useSelection', () => ({ useSelection: () => selection.current }))
 vi.mock('@/hooks/useAvailabilities', () => ({ useAvailabilities: () => availabilities }))
 const compositions = vi.hoisted(() => ({ current: [] as { is_final: boolean; team_turquoise: string[]; team_noire: string[] }[] }))
