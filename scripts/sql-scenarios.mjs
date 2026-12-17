@@ -263,9 +263,14 @@ export async function scenarios(t) {
   await t.rejects('match passé : dispos verrouillées', boss, setAvailable, [match.id, bossId])
   // (le fil ne garde que les 5 dernières notifications du groupe : on relève avant le rappel aux admins)
   const types = [...new Set((await t.as(member, 'select type from notifications_feed')).map((r) => r.type))].sort()
+  // 068 : pas de compo définitive (le blessé l'a annulée) = ni rappel ni archivage
+  const archiveReminders = () => t.admin(`select recipient_ids from notifications_feed where match_id = $1 and type = 'archive_reminder'`, [match.id])
+  await t.admin('select private.remind_archive()')
+  t.check('068 : pas de rappel d’archivage sans compo définitive', (await archiveReminders()).length === 0)
+  await t.rejects('068 : compo non définitive pas archivable', boss, 'select archive_composition($1)', [first.r.id])
+  await t.admin('update compositions set is_final = true where id = $1', [first.r.id])
   // 064 : rappel d'archivage aux admins, une seule fois
   await t.admin('select private.remind_archive()')
-  const archiveReminders = () => t.admin(`select recipient_ids from notifications_feed where match_id = $1 and type = 'archive_reminder'`, [match.id])
   const [archiveReminder] = await archiveReminders()
   t.check('064 : match terminé non archivé, rappel aux admins seulement',
     Boolean(archiveReminder) && archiveReminder.recipient_ids.includes(bossId) && !archiveReminder.recipient_ids.includes(memberId))
@@ -273,6 +278,11 @@ export async function scenarios(t) {
   t.check('064 : un seul rappel d’archivage par match', (await archiveReminders()).length === 1)
   await t.as(boss, 'select archive_composition($1, 5::smallint, 3::smallint)', [first.r.id])
   t.check('historique archivé', (await t.as(member, 'select * from composition_history')).length === 1)
+  await t.rejects('068 : match déjà archivé, pas de second archivage', boss, 'select archive_composition($1)', [first.r.id])
+  await t.as(boss, 'delete from composition_history where match_id = $1', [match.id])
+  await t.as(boss, 'select archive_composition($1, 5::smallint, 3::smallint)', [first.r.id])
+  t.check('068 : retiré de l’Historique par un admin, de nouveau archivable',
+    (await t.as(member, 'select * from composition_history')).length === 1)
 
 
   // Correction des équipes d'un match archivé

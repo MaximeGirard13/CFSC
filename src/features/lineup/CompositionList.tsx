@@ -17,13 +17,15 @@ function replayComposition(match: MatchRow, past: PastLineup, timezone: string):
   }
 }
 
-export function CompositionList({ match, starters, api, replays = [], playedBefore, locked, open = true, played }: {
+export function CompositionList({ match, starters, api, replays = [], playedBefore, locked, open = true, played, archived = false }: {
   match: MatchRow; starters: SlotKey[]; api: ReturnType<typeof useCompositions>
   /** Compos déjà jouées pas encore proposées (seulement si le serveur n'a pas pu les ajouter) */
   replays?: PastLineup[]
   /** Dernier match joué avec chaque répartition, par signature */
   playedBefore?: Map<string, PastLineup>
   locked: boolean; played: boolean
+  /** Match déjà dans l'Historique */
+  archived?: boolean
   /** Les 10 verrouillés : votes et compo définitive possibles (migration 065) */
   open?: boolean
 }) {
@@ -33,7 +35,7 @@ export function CompositionList({ match, starters, api, replays = [], playedBefo
   const card = (composition: Composition) => (
     <CompositionCard key={composition.id} match={match} composition={composition}
       playedBefore={playedBefore?.get(teamsSignature({ turquoise: composition.team_turquoise, noire: composition.team_noire }))}
-      starters={starters} api={api} locked={locked} open={open} played={played} />
+      starters={starters} api={api} locked={locked} open={open} played={played} archived={archived} />
   )
   // La compo définitive passe en tête, séparée des autres propositions
   const final = api.compositions.find((c) => c.is_final)
