@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { precacheIndexAsRoot, SW_NAVIGATE_FALLBACK } from './src/lib/swNavigation'
 
 export default defineConfig({
   plugins: [
@@ -45,7 +46,9 @@ export default defineConfig({
         // ne peut plus réclamer un fichier d'une ancienne version supprimé du serveur (page noire).
         // Les données Supabase ne sont jamais mises en cache.
         globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff2}'],
-        navigateFallback: 'index.html',
+        // Page en cache sous / (voir src/lib/swNavigation.ts : /index.html est redirigé par Cloudflare)
+        manifestTransforms: [precacheIndexAsRoot],
+        navigateFallback: SW_NAVIGATE_FALLBACK,
         cleanupOutdatedCaches: true,
         // Réception des notifications push, même appli fermée
         importScripts: ['push-sw.js'],
