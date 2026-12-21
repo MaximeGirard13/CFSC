@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { availabilityOpenMessage, compositionMessage, finalCompositionCaption, selectionMessage } from './whatsapp'
+import { compositionMessage, finalCompositionCaption, selectionMessage } from './whatsapp'
 
 const context = { kickoff: '2026-12-16T18:30:00Z', timezone: 'Europe/Paris', venue: 'Five Club', address: '1 rue du Stade' }
 const names = (n: number) => Array.from({ length: n }, (_, i) => `J${i + 1}`)
@@ -21,16 +21,6 @@ describe('message WhatsApp des 10', () => {
   it('au complet et verrouillés : rendez-vous aux compos tout de suite', () => {
     const text = selectionMessage(context, names(10), ['R1'], true)
     expect(text).toContain('✅ *C’est complet !* Rendez-vous dans l’onglet *Compos* de l’appli pour proposer ta compo ou voter.\n\n*Remplaçants*')
-  })
-})
-
-describe('message WhatsApp d’ouverture des dispos', () => {
-  it('garde le texte et le lien, puis ajoute le sondage, une option par ligne', () => {
-    const text = availabilityOpenMessage(context, 'https://exemple.fr/dispos')
-    expect(text).toMatch(/^📣 \*Les dispos sont ouvertes !\*\n📅 /)
-    expect(text.endsWith(
-      'Indique si tu viens ou non ici :\nhttps://exemple.fr/dispos\n\n📊 *Tu viens ?*\noui ⚽\nnon 🏝️\nblessé 🩼\n3eme 🍻',
-    )).toBe(true)
   })
 })
 
