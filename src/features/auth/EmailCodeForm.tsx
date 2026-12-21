@@ -41,6 +41,7 @@ export function EmailCodeForm({ email, purpose, onBack }: {
     <form onSubmit={submit} className="space-y-3">
       <p className="text-sm text-slate-300">
         Saisis le code envoyé à <strong className="break-all">{email}</strong>. Pense à regarder dans les indésirables.
+        Si l’email contient un lien au lieu d’un code, touche ce lien.
       </p>
       <Field label="Code reçu par email">
         <Input inputMode="numeric" autoComplete="one-time-code" required minLength={6} maxLength={10} value={code}
