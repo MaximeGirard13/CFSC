@@ -49,12 +49,17 @@ export function compositionMessage(context: Context, title: string, turquoise: s
 export const finalCompositionCaption = (kickoff: string, timezone: string) =>
   `Voici la compo définitive pour le ${formatDayMonth(kickoff, timezone)}`
 
+/** Sondage habituel du groupe, en texte : un lien wa.me ne peut pas créer de sondage natif */
+const availabilityPoll = ['📊 *Tu viens ?*', 'oui ⚽', 'non 🏝️', 'blessé 🩼', '3eme 🍻']
+
 export const availabilityOpenMessage = (context: Context, link: string) =>
   [
     '📣 *Les dispos sont ouvertes !*',
     ...header(context),
     '',
     `Indique si tu viens ou non ici :\n${link}`,
+    '',
+    ...availabilityPoll,
   ].join('\n')
 
 export const inviteMessage = (groupName: string, link: string) =>
