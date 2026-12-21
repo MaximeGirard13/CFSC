@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { isAlwaysSent, notificationPath } from '@/domain/notificationPath'
+import { missingStartersText } from '@/domain/selection'
 import { formatLongDate, formatTime } from '@/domain/weeks'
 import { supabase, unwrap } from '@/lib/supabase'
 import { showNotification } from '@/services/notifier'
@@ -53,9 +54,9 @@ export const isRestored = (p: { old?: string; new?: string; cancelled?: boolean 
 /** « Il manque X joueur(s) » sous 10 titulaires ; à 10, les compos ouvriront au verrouillage (065) ; vide pour un payload ancien */
 export function missingStarters(starters: unknown, capacity = 10) {
   if (typeof starters !== 'number') return ''
-  const left = capacity - starters
-  return left > 0
-    ? ` Il manque ${left} joueur${left > 1 ? 's' : ''} pour atteindre ${capacity}.`
+  const missing = missingStartersText(starters, capacity)
+  return missing
+    ? ` ${missing}`
     : ' Les compos ouvriront quand un admin aura verrouillé les 10.'
 }
 

@@ -5,22 +5,22 @@ const context = { kickoff: '2026-12-16T18:30:00Z', timezone: 'Europe/Paris', ven
 const names = (n: number) => Array.from({ length: n }, (_, i) => `J${i + 1}`)
 
 describe('message WhatsApp des 10', () => {
-  it('liste les 10 puis les remplaçants, sans mention des places restantes', () => {
+  it('incomplets : dit combien de joueurs manquent, comme la notification, avant les remplaçants', () => {
     const text = selectionMessage(context, names(7), ['R1'])
-    expect(text).toContain('7. J7\n\n*Remplaçants*\n1. R1')
-    expect(text).not.toContain('place')
-    expect(text).not.toContain('compos')
-  })
-})
-
-describe('message WhatsApp des 10 au complet', () => {
-  it('pas encore verrouillés : pas d’invitation aux compos', () => {
-    expect(selectionMessage(context, names(10), ['R1'])).not.toContain('Proposez vos compos')
+    expect(text).toContain('7. J7\n\n⏳ Il manque 3 joueurs pour atteindre 10.\n\n*Remplaçants*\n1. R1')
+    expect(text).not.toContain('complet')
+    expect(selectionMessage(context, names(9), [])).toContain('Il manque 1 joueur pour atteindre 10.')
   })
 
-  it('verrouillés : invite à proposer des compos, avant les remplaçants', () => {
+  it('au complet mais pas verrouillés : rendez-vous aux compos après le verrouillage', () => {
+    const text = selectionMessage(context, names(10), [])
+    expect(text).toContain('10. J10\n\n✅ *C’est complet !* Rendez-vous dans l’onglet *Compos* de l’appli dès qu’un admin aura verrouillé les 10.')
+    expect(text).not.toContain('Il manque')
+  })
+
+  it('au complet et verrouillés : rendez-vous aux compos tout de suite', () => {
     const text = selectionMessage(context, names(10), ['R1'], true)
-    expect(text).toContain('10. J10\n\n👉 Proposez vos compos dans l’onglet *Compos* de l’appli !\n\n*Remplaçants*')
+    expect(text).toContain('✅ *C’est complet !* Rendez-vous dans l’onglet *Compos* de l’appli pour proposer ta compo ou voter.\n\n*Remplaçants*')
   })
 })
 
