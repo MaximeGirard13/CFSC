@@ -155,7 +155,7 @@ function MatchSelection({ match }: { match: MatchRow }) {
     selection.published.substitutes.map(roster.nameOf),
     frozen,
   )
-  // Partage : seulement la version publiée et à jour (les places manquantes sont dans la notification)
+  // Partage : seulement la version publiée et à jour
   const shareable = me.is_admin && Boolean(selection.publishedAt) && !dirty && (frozen || !selection.saved)
 
   return (

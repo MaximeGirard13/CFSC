@@ -1,4 +1,4 @@
-import { MAX_STARTERS } from './selection'
+import { missingStartersText } from './selection'
 import { formatDayMonth, formatLongDate, formatTime } from './weeks'
 
 type Context = { kickoff: string; timezone: string; venue: string; address: string }
@@ -10,6 +10,15 @@ const header = ({ kickoff, timezone, venue, address }: Context) => [
 
 const numbered = (names: string[]) => names.map((name, i) => `${i + 1}. ${name}`)
 
+/** Même règle que la notification « Les 10 sont publiés » : joueurs manquants, ou complet et rendez-vous aux compos */
+const selectionStatus = (starters: number, locked: boolean) => {
+  const missing = missingStartersText(starters)
+  if (missing) return `⏳ ${missing}`
+  return locked
+    ? '✅ *C’est complet !* Rendez-vous dans l’onglet *Compos* de l’appli pour proposer ta compo ou voter.'
+    : '✅ *C’est complet !* Rendez-vous dans l’onglet *Compos* de l’appli dès qu’un admin aura verrouillé les 10.'
+}
+
 /** `locked` : les 10 sont verrouillés, les compos sont ouvertes (migration 065) */
 export function selectionMessage(context: Context, starters: string[], substitutes: string[], locked = false) {
   return [
@@ -17,8 +26,8 @@ export function selectionMessage(context: Context, starters: string[], substitut
     ...header(context),
     '',
     ...numbered(starters),
-    // Les 10 au complet et verrouillés : place aux compos
-    ...(locked && starters.length >= MAX_STARTERS ? ['', '👉 Proposez vos compos dans l’onglet *Compos* de l’appli !'] : []),
+    '',
+    selectionStatus(starters.length, locked),
     ...(substitutes.length ? ['', '*Remplaçants*', ...numbered(substitutes)] : []),
   ].join('\n')
 }

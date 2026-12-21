@@ -3,6 +3,12 @@ import type { DraftEntry, SlotType } from '@/types/database.types'
 
 export const MAX_STARTERS = 10
 
+/** « Il manque X joueur(s) pour atteindre 10. », ou vide au complet (notification et partage WhatsApp) */
+export function missingStartersText(starters: number, capacity = MAX_STARTERS) {
+  const left = capacity - starters
+  return left > 0 ? `Il manque ${left} joueur${left > 1 ? 's' : ''} pour atteindre ${capacity}.` : ''
+}
+
 /** Clé d'un sélectionné : id du joueur, ou « guest:Nom » pour un invité */
 export type SlotKey = string
 export type Draft = { starters: SlotKey[]; substitutes: SlotKey[] }
