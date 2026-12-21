@@ -63,6 +63,30 @@ de l'équipe du projet). Pour les confirmations d'inscription et « mot de passe
 validation en deux étapes activée sur le compte Google, « mot de passe d'application » créé,
 hôte `smtp.gmail.com`, port `465`, identifiant = l'adresse Gmail.
 
+### Modèles d'email : un code, pas de lien
+
+Les filtres de messagerie d'entreprise (Mimecast, Safe Links…) bloquent les liens de confirmation ou les
+ouvrent avant le joueur. L'appli demande donc de saisir un code. Dans **Supabase > Authentication >
+Emails > Templates**, remplacer tout le contenu (*Body*) de ces deux modèles, sans y laisser de lien :
+
+**Confirm sign up**, objet `Ton code Classico Social Club` :
+
+```html
+<h2>Bienvenue au Classico Social Club</h2>
+<p>Voici ton code pour confirmer ton adresse email :</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
+<p>Saisis-le dans l'application. Si tu n'as pas créé de compte, ignore cet email.</p>
+```
+
+**Reset password**, objet `Ton code pour changer de mot de passe` :
+
+```html
+<h2>Changer ton mot de passe</h2>
+<p>Voici ton code :</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
+<p>Saisis-le dans l'application. Si tu n'as rien demandé, ignore cet email.</p>
+```
+
 ### Règles de mot de passe (CNIL)
 
 L'appli impose, à la création ou au changement d'un mot de passe : **12 caractères minimum** avec
@@ -214,3 +238,4 @@ Ensuite : **Administration > Membres > Inviter** et partage le lien dans le grou
 | Retour sur `localhost` après connexion Google | *Site URL* et *Redirect URLs* (étape 3) |
 | Google : « Accès bloqué » ou `redirect_uri_mismatch` | Origines du client Google (étape 3), ou application encore en mode Test |
 | Pas d'email reçu | SMTP (étape 4), dossier indésirables |
+| Email de confirmation sans code, ou « lien non sûr » | Modèles d'email à remplacer (étape 4) |
